@@ -1798,8 +1798,9 @@ async function loadLyrics(video,usePuter=false,identifiedTrack=null){
  }
  function artistScore(value,extraArtists=[]){
   if(!identity.artistKnown&&!extraArtists.length)return 55;
-  const got=normalize(value);
-  const names=[identity.artist,...(identity.artistAliases||[]),...(identity.isTopic?[channel]:[]),...extraArtists].filter(Boolean).map(normalize);
+  const got=canonicalArtistIdentity(value);
+  const names=[identity.artist,...(identity.artistAliases||[]),...(identity.isTopic?[channel]:[]),...extraArtists]
+   .filter(Boolean).map(canonicalArtistIdentity);
   if(!got)return 50;
   if(names.some(name=>got===name))return 100;
   if(names.some(name=>got.includes(name)||name.includes(got)))return 75;
