@@ -2444,6 +2444,63 @@ async function loadLyrics(video,usePuter=false,identifiedTrack=null){
    }
   }));
  })());
+ jobs.push((async()=>{
+  const provider="Lyrica";
+  const variants=identity.queries.filter(item=>item.artist).slice(0,3);
+  const seen=new Set();
+  for(const variant of variants){
+   if(lyricSignal.aborted)break;
+   const key=normalize(variant.title)+"|"+normalize(variant.artist);
+   if(seen.has(key))continue;seen.add(key);
+   try{
+    const url=new URL("https://wilooper-lyrica.hf.space/lyrics/");
+    url.searchParams.set("artist",variant.artist);
+    url.searchParams.set("song",variant.title);
+    url.searchParams.set("timestamps","true");
+    url.searchParams.set("word","true");
+    url.searchParams.set("fast","true");
+    url.searchParams.set("metadata","true");
+    const {data}=await fetchJson(url,{"Accept":"application/json"},8000,provider);
+    if(data?.status!=="success"||!data?.data||typeof data.data!=="object"){
+     record(provider,"LYRICA_NO_DATA","응답에 유효한 곡 데이터가 없습니다.");continue;
+    }
+    const payload=data.data;
+    const timed=Array.isArray(payload.timed_lyrics)?payload.timed_lyrics:[];
+    const lines=timed.map(line=>{
+     const time=providerMillisecondsToSeconds(line?.start_time);
+     const words=(Array.isArray(line?.words)?line.words:[]).map(word=>({
+      text:String(word?.text||word?.word||""),
+      start:providerMillisecondsToSeconds(word?.start),
+      end:providerMillisecondsToSeconds(word?.end)
+     })).filter(word=>word.text&&Number.isFinite(word.start)&&Number.isFinite(word.end)&&word.end>word.start);
+     return {time,text:String(line?.text||""),words};
+    }).filter(line=>Number.isFinite(line.time)&&line.time>=0&&line.text.trim());
+    const title=String(payload.title||payload.song||"").trim();
+    const singer=String(payload.artist||"").trim();
+    const duration=Number(payload.duration)||0;
+    const plain=String(payload.lyrics||payload.plainLyrics||"");
+    if(lines.length<2){
+     record(provider,"LYRICA_NO_VALID_TIMESTAMPS","타임스탬프 필드가 없거나 유효한 시간 행이 2개 미만입니다.");
+     continue;
+    }
+    if(requiresHangulLyricsScript(identity)&&!hasHangulText(lines.map(line=>line.text).join("\n"))){
+     record(provider,"LYRICA_NO_HANGUL_SYNC","싱크 가사는 있지만 한국어 원문이 아니어서 후보에서 제외했습니다.");
+     continue;
+    }
+    const valid=accept(provider,{trackName:title,artistName:singer,duration,
+     ttmlLines:lines,plainLyrics:plain,hasWordSync:lines.some(line=>line.words.length),
+     matchConfidence:0,upstreamProvider:String(payload.source||"")},
+     [variant.artist,...(identity.artistAliases||[])],[variant.title,...identity.titles]);
+    if(valid&&valid._synced&&(!requiresHangulLyricsScript(identity)||hasHangulTimedLyrics(valid)))break;
+   }catch(error){
+    if(error?.code==="CANCELLED")break;
+    if(error?.status!==404&&error?.status!==429)
+     record(provider,error?.code||"PROVIDER_ERROR",error?.message||"조회 실패",error?.elapsed||0,error?.status||"");
+    if(error?.status===429)break;
+   }
+   await delay(250);
+  }
+ })());
  const allJobs=Promise.allSettled(jobs);allJobs.then(()=>recordLyricFlow("provider_searches_settled",{requestId,candidateCount:candidates.length}));
   
  let searchDeadlineTimer;
