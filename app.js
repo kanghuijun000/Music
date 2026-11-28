@@ -2447,7 +2447,16 @@ async function loadLyrics(video,usePuter=false,identifiedTrack=null){
  })());
  jobs.push((async()=>{
   const provider="Lyrica";
-  const variants=identity.queries.filter(item=>item.artist).slice(0,3);
+  const variants=[];
+  for(const item of identity.queries.filter(item=>item.artist)){
+   const aliasGroup=ARTIST_IDENTITY_ALIASES.find(group=>
+    group.some(name=>canonicalArtistIdentity(name)===canonicalArtistIdentity(item.artist)));
+   for(const artistName of (aliasGroup||[item.artist])){
+    if(!variants.some(candidate=>normalize(candidate.title)===normalize(item.title)&&normalize(candidate.artist)===normalize(artistName)))
+     variants.push({title:item.title,artist:artistName});
+   }
+  }
+  variants.splice(3);
   const seen=new Set();
   for(const variant of variants){
    if(lyricSignal.aborted)break;
