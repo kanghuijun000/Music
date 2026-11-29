@@ -36,7 +36,7 @@ pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#111318;padding:14px;
 const STORAGE_KEY="music_lyrics_cache_v30";
 let exportText="";
 const $=id=>document.getElementById(id);
-const norm=value=>String(value||"").toLocaleLowerCase().replace(/[\\s\\p{P}\\p{S}]+/gu,"");
+const norm=value=>String(value||"").toLocaleLowerCase().replace(/[\s\p{P}\p{S}]+/gu,"");
 function scan(){
  const title=$("title").value.trim(),artist=$("artist").value.trim();
  if(!title){$("status").textContent="곡 제목을 입력해 주세요.";return;}
@@ -55,7 +55,7 @@ function scan(){
   const runLines=[];
   lines.forEach((line,index)=>{
    const txt=String(line&&line.text||"");
-   if(/\\brun\\b/i.test(txt))runLines.push({index,time:line.time,text:txt});
+   if(/\brun\b/i.test(txt))runLines.push({index,time:line.time,text:txt});
   });
   return {cacheKey:key,trackName:item.trackName||"",artistName:item.artistName||"",source:item.source||"",timingBasis:item.timingBasis||"",wordSynced:Boolean(item.wordSynced),duration:Number(item.duration)||0,savedAt:item.savedAt||null,lineCount:lines.length,runLineCount:runLines.length,runLines,lines:lines.map(line=>({time:line&&line.time,text:String(line&&line.text||"")}))};
  });
