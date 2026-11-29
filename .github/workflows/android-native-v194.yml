@@ -97,9 +97,10 @@ jobs:
           # Android adaptive icon foreground; keep the PWA artwork unchanged.
           # Remove Capacitor's default Android-robot vector. It otherwise wins
           # drawable selection over the PNG and appears as the installed app icon.
-          default_foreground = res / "drawable" / "ic_launcher_foreground.xml"
-          if default_foreground.exists():
+          default_foregrounds = list(res.rglob("ic_launcher_foreground.xml"))
+          for default_foreground in default_foregrounds:
               default_foreground.unlink()
+          assert not list(res.rglob("ic_launcher_foreground.xml"))
           foreground = res / "drawable-nodpi"
           foreground.mkdir(parents=True, exist_ok=True)
           foreground_png = foreground / "ic_launcher_foreground.png"
@@ -122,8 +123,8 @@ jobs:
           (values / "music_launcher_colors.xml").write_text('''<?xml version="1.0" encoding="utf-8"?>
           <resources><color name="music_launcher_background">#090A0F</color></resources>
           ''')
-          assert not default_foreground.exists()
-          print("Verified PWA artwork replaces the default Android launcher foreground")
+          assert not list(res.rglob("ic_launcher_foreground.xml"))
+          print("Verified all default Android launcher foreground vectors were removed")
           PY
 
       - name: Configure stable v194 signing and version
