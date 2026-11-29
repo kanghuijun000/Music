@@ -95,22 +95,35 @@ jobs:
               (folder / "ic_launcher.png").write_bytes(png)
               (folder / "ic_launcher_round.png").write_bytes(png)
           # Android adaptive icon foreground; keep the PWA artwork unchanged.
+          # Remove Capacitor's default Android-robot vector. It otherwise wins
+          # drawable selection over the PNG and appears as the installed app icon.
+          default_foreground = res / "drawable" / "ic_launcher_foreground.xml"
+          if default_foreground.exists():
+              default_foreground.unlink()
           foreground = res / "drawable-nodpi"
           foreground.mkdir(parents=True, exist_ok=True)
-          (foreground / "ic_launcher_foreground.png").write_bytes(
+          foreground_png = foreground / "ic_launcher_foreground.png"
+          foreground_png.write_bytes(
               cairosvg.svg2png(bytestring=svg, output_width=432, output_height=432)
           )
+          assert foreground_png.is_file() and foreground_png.stat().st_size > 1000
           anydpi = res / "mipmap-anydpi-v26"
           anydpi.mkdir(parents=True, exist_ok=True)
           adaptive = '''<?xml version="1.0" encoding="utf-8"?>
           <adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
-              <background android:drawable="@color/ic_launcher_background"/>
+              <background android:drawable="@color/music_launcher_background"/>
               <foreground android:drawable="@drawable/ic_launcher_foreground"/>
           </adaptive-icon>
           '''
           (anydpi / "ic_launcher.xml").write_text(adaptive)
           (anydpi / "ic_launcher_round.xml").write_text(adaptive)
-          print("Generated legacy and adaptive launcher icons from icons/icon-512.svg")
+          values = res / "values"
+          values.mkdir(parents=True, exist_ok=True)
+          (values / "music_launcher_colors.xml").write_text('''<?xml version="1.0" encoding="utf-8"?>
+          <resources><color name="music_launcher_background">#090A0F</color></resources>
+          ''')
+          assert not default_foreground.exists()
+          print("Verified PWA artwork replaces the default Android launcher foreground")
           PY
 
       - name: Configure stable v194 signing and version
