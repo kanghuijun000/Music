@@ -53,11 +53,8 @@ function scan(){
  }).map(([key,item])=>{
   const lines=Array.isArray(item.lines)?item.lines:[];
   const runLines=[];
-  lines.forEach((line,index)=>{
-   const txt=String(line&&line.text||"");
-   if(/\brun\b/i.test(txt))runLines.push({index,time:line.time,text:txt});
-  });
-  return {cacheKey:key,trackName:item.trackName||"",artistName:item.artistName||"",source:item.source||"",timingBasis:item.timingBasis||"",wordSynced:Boolean(item.wordSynced),duration:Number(item.duration)||0,savedAt:item.savedAt||null,lineCount:lines.length,runLineCount:runLines.length,runLines,lines:lines.map(line=>({time:line&&line.time,text:String(line&&line.text||"")}))};
+  const lineSignatures=lines.map((line,index)=>{const txt=String(line&&line.text||"");let hash=2166136261;for(let i=0;i<txt.length;i++){hash^=txt.charCodeAt(i);hash=Math.imul(hash,16777619);}if(/\brun\b/i.test(txt))runLines.push({index,time:line.time});return {index,time:line&&line.time,textLength:txt.length,textHash:(hash>>>0).toString(16)};});
+  return {cacheKey:key,trackName:item.trackName||"",artistName:item.artistName||"",source:item.source||"",timingBasis:item.timingBasis||"",wordSynced:Boolean(item.wordSynced),duration:Number(item.duration)||0,savedAt:item.savedAt||null,lineCount:lines.length,runLineCount:runLines.length,runLines,lineSignatures};
  });
  const payload={diagnosticVersion:1,appOrigin:location.origin,appUrl:location.href.split("?")[0],capturedAt:new Date().toISOString(),storageKey:STORAGE_KEY,storagePresent:localStorage.getItem(STORAGE_KEY)!==null,totalCacheEntries:Object.keys(saved).length,matchedEntryCount:matched.length,parseError,search:{title,artist},entries:matched};
  exportText=JSON.stringify(payload,null,2);
