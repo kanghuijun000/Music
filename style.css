@@ -333,6 +333,7 @@ h1 em{color:var(--accent)}
 body.developer-mode .developer-only{display:block!important}
 body.developer-mode button.developer-only{display:inline-flex!important}
 body.developer-mode details.developer-only{display:block!important}
+body.developer-mode .developer-only[hidden]{display:none!important}
 .developer-mode-setting{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-top:22px;padding:15px 0 0;border-top:1px solid var(--line)}
 .developer-mode-setting strong{display:block;font-size:12px}
 .developer-mode-setting p{margin:5px 0 0;color:var(--muted);font-size:10px;line-height:1.6}

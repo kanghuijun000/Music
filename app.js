@@ -1155,7 +1155,7 @@ function applySongManualLyricOffset(){
  if(value===0)delete offsets[identity.key];
  else offsets[identity.key]=Number(value.toFixed(3));
  try{
-  const entries=Object.entries(offsets).sort((a,b)=>String(a[0]).localeCompare(String(b[0]))).slice(-300);
+  const entries=Object.entries(offsets).slice(-300);
   localStorage.setItem(SONG_LYRIC_MANUAL_OFFSETS_KEY,JSON.stringify(Object.fromEntries(entries)));
  }catch(_){
   el.manualLyricOffsetStatus.textContent="이 기기에 보정값을 저장하지 못했습니다.";
