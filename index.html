@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#090a0f"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="mobile-web-app-capable" content="yes"><link rel="manifest" href="manifest.json"><link rel="icon" type="image/svg+xml" href="icons/music-icon.svg"><link rel="apple-touch-icon" href="icons/icon-192.svg"><meta name="description" content="음악 카테고리 영상만 검색하고 YouTube 공식 플레이어로 재생하는 Music"><title>Music — Music search</title><link rel="preconnect" href="https://www.youtube.com"><link rel="preconnect" href="https://i.ytimg.com"><link rel="stylesheet" href="style.css"><script src="app.js?v=developer-ui-song-offset-20261130-1" defer></script></head>
+<body><div class="app-shell">
+<header class="topbar"><a class="brand" href="#" aria-label="Music 홈"><span class="brand-mark">M</span><span>Music</span></a><div class="top-actions"><span class="connection" id="connectionStatus"><i></i> API 미설정</span><button class="icon-button" id="settingsButton" aria-label="설정 열기" title="설정"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3.25"/><path d="M12 2.75v2.1M12 19.15v2.1M2.75 12h2.1M19.15 12h2.1M5.46 5.46l1.49 1.49m10.1 10.1 1.49 1.49m0-13.08-1.49 1.49m-10.1 10.1-1.49 1.49"/><circle cx="12" cy="12" r="8.25"/></svg></button></div></header>
+<main><section class="hero"><div class="eyebrow"><span></span> MUSIC, WITHOUT THE NOISE</div><h1>오늘의 음악을<br><em>가사와 함께.</em></h1><p class="hero-copy">좋아하는 곡을 찾고, 흐르는 가사를 따라가 보세요.</p>
+<div class="search-area"><form class="search-form" id="searchForm"><svg viewBox="0 0 24 24"><circle cx="10.8" cy="10.8" r="6.8"/><path d="m16 16 5 5"/></svg><input id="searchInput" type="search" placeholder="노래 제목 또는 가수 검색" autocomplete="off" maxlength="120" aria-label="노래 제목 또는 가수 검색"><button type="submit" id="searchButton"><span>검색</span><svg viewBox="0 0 24 24"><path d="M5 12h14m-6-6 6 6-6 6"/></svg></button></form><div class="recent-searches" id="recentSearches" hidden></div></div>
+<div class="quick-searches"><span>예시</span><button type="button" data-query="아이유">아이유</button><button type="button" data-query="NewJeans">NewJeans</button><button type="button" data-query="잔나비">잔나비</button></div></section>
+<section class="workspace" aria-live="polite"><div class="results-panel"><div class="section-heading"><div><span class="section-kicker">SEARCH MUSIC</span><h2 id="resultsTitle">음악을 검색해 보세요</h2></div><span class="result-count" id="resultCount"></span></div><div class="message-state" id="messageState"><div class="empty-art"><span class="disc"></span><span class="disc-hole"></span><span class="note">♪</span></div><h3>오늘은 어떤 노래를 들을까요?</h3><p>가수 이름이나 노래 제목을 검색하면<br>음악 카테고리 영상이 여기에 표시됩니다.</p></div><div class="results-list" id="resultsList"></div></div>
+<aside class="player-panel"><div class="player-heading"><span class="section-kicker">NOW PLAYING</span><span class="live-dot"></span></div><div class="cover-art"><img class="cover-image" id="coverImage" alt="" src=""><div class="lyrics-card"><div class="lyrics-card-head"><span>LIVE LYRICS</span><span id="lyricsStatus" hidden></span><span id="lyricsAttribution" class="lyrics-attribution" hidden></span></div><details class="lyrics-diagnostics developer-only" id="lyricsDiagnostics" hidden><summary>가사 검색 오류 진단</summary><div id="lyricsDiagnosticsContent" class="lyrics-diagnostics-content" aria-live="polite"></div></details><div class="lyrics-view" id="lyricsView"><div class="lyrics-placeholder">재생할 음악을 선택하면 가사를 찾아볼게요</div></div></div></div><details class="playback-audit developer-only" id="playbackAudit"><summary>재생·가사 검증</summary><div class="playback-audit-actions"><button type="button" id="auditStartButton" disabled>검증 시작</button><button type="button" id="auditMarkButton" disabled>실제 보컬 시작 표시</button><button type="button" id="auditCopyButton" disabled>보고서 복사</button></div><p id="auditStatus" aria-live="polite">곡을 선택하면 검증할 수 있습니다.</p><p class="audit-note">재생 중 화면 전환을 자동 측정합니다. 실제 발음과의 비교는 들리는 가사 시작 순간마다 표시 버튼을 눌러 기록합니다.</p></details><section class="song-manual-offset developer-only" id="songManualOffset"><div class="song-manual-offset-heading"><strong>곡별 가사 싱크 조정</strong><span>개발자 도구</span></div><p>양수는 늦게, 음수는 빠르게 표시합니다. 예: 0.2 또는 -0.2초</p><div class="song-manual-offset-controls"><label class="sr-only" for="manualLyricOffsetInput">가사 싱크 조정 초</label><input id="manualLyricOffsetInput" type="number" inputmode="decimal" step="0.01" min="-10" max="10" value="0" placeholder="0.2 (초)" disabled><button type="button" id="manualLyricOffsetApplyButton" disabled>적용</button></div><small id="manualLyricOffsetStatus" aria-live="polite">곡을 선택하면 조정할 수 있습니다.</small></section><button type="button" class="text-button developer-only" id="aiAssistButton" hidden>Puter로 곡 정보 보정 후 다시 검색</button><div class="now-playing-info"><div class="now-title" id="nowTitle">아직 선택된 곡이 없습니다</div><div class="now-channel" id="nowChannel">검색 결과에서 음악을 선택해 주세요</div></div><div class="playback-controls"><div class="progress-row"><span id="currentTime">0:00</span><input id="progressBar" type="range" min="0" max="1000" value="0" aria-label="재생 위치" disabled><span id="totalTime">0:00</span></div><div class="control-buttons"><button type="button" id="playPauseButton" aria-label="재생" disabled>▶</button><span id="playbackState">곡을 선택해 주세요</span></div></div><div class="youtube-player-area"><div class="youtube-player-label">YOUTUBE PLAYER</div><div class="player-frame" id="playerFrame"><div class="player-placeholder">YouTube 플레이어 준비 중</div></div></div></aside></section>
+<section class="playlist-library" id="playlistLibrary" hidden>
+ <div class="playlist-page-heading"><div><span class="section-kicker">YOUR MUSIC</span><h2>나의 모음곡</h2><p>좋아하는 노래를 모아 나만의 재생 목록을 만들어 보세요.</p></div></div>
+ <div class="playlist-grid" id="playlistGrid"></div>
+ <div class="playlist-empty" id="playlistEmpty"><div class="playlist-empty-icon">♫</div><h3>아직 만든 모음곡이 없어요</h3><p>오른쪽 아래 + 버튼을 눌러 첫 모음곡을 만들어 보세요.</p></div>
+ <button type="button" class="playlist-fab" id="createPlaylistFab" aria-label="새 모음곡 만들기"><span>＋</span><small>모음곡 만들기</small></button>
+</section>
+<section class="playlist-detail" id="playlistDetail" hidden>
+ <div class="playlist-detail-top"><button type="button" class="playlist-back-button" id="playlistBackButton">← 모음곡</button><button type="button" class="playlist-menu-button" id="playlistRenameButton">이름 변경</button></div>
+ <div class="playlist-detail-heading"><span class="section-kicker">PLAYLIST</span><h2 id="playlistDetailTitle">모음곡</h2><p id="playlistDetailCount">0곡</p><p class="playlist-drag-hint">곡 항목을 길게 누른 뒤 원하는 위치로 옮길 수 있어요.</p></div>
+ <div class="playlist-detail-actions"><button type="button" class="playlist-play-all" id="playlistPlayAllButton">▶ 재생</button><button type="button" class="playlist-stop-button" id="playlistStopButton" disabled>■ 종료</button><button type="button" class="playlist-delete-button" id="playlistDeleteButton">모음곡 삭제</button></div>
+ <div class="playlist-song-list" id="playlistSongList"></div>
+ <div class="playlist-empty" id="playlistSongsEmpty"><div class="playlist-empty-icon">♫</div><h3>아직 노래가 없어요</h3><p>오른쪽 아래 + 버튼으로 노래를 추가해 보세요.</p></div>
+ <button type="button" class="playlist-fab" id="addPlaylistSongFab" aria-label="모음곡에 노래 추가"><span>＋</span><small>곡 추가</small></button>
+</section>
+</main>
+<nav class="bottom-nav" id="bottomNav" aria-label="하단 메뉴"><button type="button" class="bottom-nav-item active" id="homeNavButton"><span>⌂</span><small>홈</small></button><button type="button" class="bottom-nav-item" id="playlistNavButton"><span>♫</span><small>연속 재생</small></button></nav>
+<footer><span class="footer-brand">Music</span><span>Music discovery, made simple.</span><a href="https://www.youtube.com" target="_blank" rel="noopener noreferrer">Powered by YouTube</a></footer></div>
+<dialog class="settings-dialog" id="settingsDialog"><form method="dialog" class="dialog-close-row"><span class="section-kicker">SETUP</span><button class="icon-button close-button" aria-label="닫기">×</button></form><div class="settings-icon">♪</div><h2>검색 연결 설정</h2><p class="settings-description">YouTube 음악 검색을 사용하려면 Google Cloud에서 발급한 YouTube Data API v3 키가 필요합니다. 키는 이 브라우저에만 저장되며 Music 계정은 만들지 않습니다.</p><label class="field-label" for="apiKeyInput">YouTube Data API 키</label><input id="apiKeyInput" class="api-key-input" type="password" placeholder="AIza..." autocomplete="off" spellcheck="false" aria-describedby="apiKeyError"><p id="apiKeyError" class="api-key-error" role="alert" aria-live="polite" hidden></p><div class="key-help"><button type="button" class="text-button api-guide-open" id="apiGuideOpenButton">처음이라면? YouTube API 키 발급 방법 보기 →</button><p>발급한 키를 아래에 입력하면 이 기기에서 사용할 수 있어요.</p></div><div class="dialog-actions"><button type="button" class="text-button" id="removeKeyButton">키 삭제</button><button type="button" class="primary-button" id="saveKeyButton">저장하기</button></div><div class="developer-mode-setting"><div><strong>개발자용 화면</strong><p>재생·가사 검증과 곡별 싱크 조정 도구를 표시합니다.</p></div><label class="developer-switch"><input type="checkbox" id="developerModeToggle"><span></span></label></div><p class="privacy-note">키는 현재 기기의 브라우저 저장소에만 저장됩니다. GitHub 저장소에는 업로드되지 않습니다.</p></dialog>
+<dialog class="settings-dialog api-guide-dialog" id="apiGuideDialog">
+<form method="dialog" class="dialog-close-row"><span class="section-kicker">쉬운 설명서</span><button class="icon-button close-button" aria-label="닫기">×</button></form>
+<div class="settings-icon">?</div>
+<h2>처음이어도 괜찮아요</h2>
+<p class="settings-description">Music에서 유튜브 노래를 검색하려면 구글에서 발급한 '연결용 키' 하나가 필요해요. 아래 순서대로 따라 하면 됩니다. 컴퓨터가 아니라 휴대폰에서도 진행할 수 있어요.</p>
+<div class="api-guide-progress"><span>총 5단계</span><span>위에서부터 차례대로 진행하세요</span></div>
+<div class="api-guide-steps">
+<section class="api-guide-step"><div class="api-step-number">1</div><div class="api-step-content">
+<strong>구글 클라우드 열기</strong>
+<p>먼저 아래 버튼을 누르세요. 구글 계정으로 로그인하라는 화면이 나오면 평소 사용하는 구글 계정으로 로그인하면 됩니다.</p>
+<a class="api-guide-action" href="https://console.cloud.google.com/projectcreate" target="_blank" rel="noopener noreferrer">1단계 화면 열기 ↗</a>
+<p><b>화면이 열리면 이렇게 하세요.</b><br>① '프로젝트 이름' 칸을 누르세요.<br>② <b>Music</b>이라고 입력하세요.<br>③ '만들기' 버튼을 누르세요.<br>④ 만들어졌다는 안내가 나오면 다음 단계로 가세요.</p>
+<p>※ 프로젝트는 연결 설정을 모아두는 작업 공간이에요. 이미 만들어 둔 프로젝트가 있다면 새로 만들지 않고 기존 것을 선택해도 됩니다.</p>
+</div></section>
+<section class="api-guide-step"><div class="api-step-number">2</div><div class="api-step-content">
+<strong>유튜브 검색 기능 켜기</strong>
+<p>이번에는 Music이 유튜브 노래를 검색할 수 있도록 허용할 거예요. 아래 버튼을 누르세요.</p>
+<a class="api-guide-action" href="https://console.cloud.google.com/apis/library/youtube.googleapis.com" target="_blank" rel="noopener noreferrer">2단계 화면 열기 ↗</a>
+<p><b>화면이 열리면 이렇게 하세요.</b><br>① 화면 위쪽에 프로젝트 이름이 <b>Music</b>으로 선택되어 있는지 확인하세요. 아니라면 프로젝트 선택 메뉴에서 방금 만든 Music을 선택하세요.<br>② '사용 설정' 또는 <b>Enable</b> 버튼을 누르세요.<br>③ 이미 사용 설정되어 있다고 나오면 성공한 것이니 다음 단계로 가세요.</p>
+<p>※ 'YouTube Data API v3'는 유튜브에서 노래와 영상 정보를 검색할 수 있게 해주는 기능의 이름이에요. 이름이 길어도 직접 입력할 필요는 없어요.</p>
+</div></section>
+<section class="api-guide-step"><div class="api-step-number">3</div><div class="api-step-content">
+<strong>Music 연결용 키 만들기</strong>
+<p>이제 Music과 유튜브를 연결할 열쇠를 만들 거예요. 아래 버튼을 누르세요.</p>
+<a class="api-guide-action" href="https://console.cloud.google.com/apis/credentials" target="_blank" rel="noopener noreferrer">3단계 화면 열기 ↗</a>
+<p><b>화면이 열리면 이렇게 하세요.</b><br>① '사용자 인증 정보 만들기' 버튼을 누르세요. 영어로는 <b>Create credentials</b>라고 표시될 수 있어요.<br>② 목록에서 <b>API 키</b> 또는 <b>API key</b>를 선택하세요.<br>③ 영어와 숫자로 된 긴 글자가 만들어지면 그게 바로 연결용 키예요.<br>④ 옆의 복사 버튼을 눌러 키를 복사하세요.</p>
+<p>※ 'OAuth 클라이언트 ID'나 '서비스 계정'은 선택하지 마세요. 반드시 <b>API 키</b>를 선택해야 합니다.</p>
+</div></section>
+<section class="api-guide-step"><div class="api-step-number">4</div><div class="api-step-content">
+<strong>내 Music 앱에서만 쓰도록 제한하기</strong>
+<p>복사한 키를 다른 사람이 함부로 사용하지 못하도록 제한할 거예요. 방금 만든 키의 이름을 눌러 설정 화면을 여세요.</p>
+<p><b>① 웹사이트 제한하기</b><br>'애플리케이션 제한사항' 또는 <b>Application restrictions</b>에서 <b>웹사이트</b> 또는 <b>Websites</b>를 선택하세요. 웹사이트 주소 입력 칸에 아래 주소를 그대로 붙여넣으세요.</p>
+<div class="api-origin-copy"><code>https://kanghuijun000.github.io/*</code><button type="button" id="copyApiOriginButton">주소 복사</button></div>
+<p><b>② 유튜브 기능만 허용하기</b><br>'API 제한사항' 또는 <b>API restrictions</b>에서 '키 제한'을 선택하세요. 목록에서 <b>YouTube Data API v3</b>만 찾아 선택하세요.</p>
+<p><b>③ 저장하기</b><br>화면 아래쪽의 '저장' 또는 <b>Save</b> 버튼을 누르세요.</p>
+<p>※ 이 단계는 보안을 위한 설정이에요. 주소를 잘못 입력하면 검색이 안 될 수 있으니 위의 '주소 복사' 버튼을 이용하세요.</p>
+</div></section>
+<section class="api-guide-step"><div class="api-step-number">5</div><div class="api-step-content">
+<strong>복사한 키를 Music에 붙여넣기</strong>
+<p>이제 거의 끝났어요!</p>
+<p>① 이 안내 창을 닫고 Music의 '검색 연결 설정' 화면으로 돌아가세요.<br>② 'YouTube Data API 키' 입력 칸을 누르세요.<br>③ 입력 칸을 다시 눌러 <b>붙여넣기</b>를 선택하세요.<br>④ '저장하기' 버튼을 누르세요.</p>
+<button type="button" class="api-guide-action api-guide-finish" id="apiGuideFinishButton">키 입력 화면으로 돌아가기 ↓</button>
+<p>검색창에서 노래가 검색되면 설정이 끝난 거예요!</p>
+</div></section>
+</div>
+<div class="api-guide-notice"><strong>꼭 읽어 주세요</strong><p>이 키는 Music과 유튜브를 연결하는 열쇠예요. 다른 사람에게 보내거나 인터넷에 공개하지 마세요. 키는 이 기기의 Music 앱에 저장되며, Music 회원가입은 필요하지 않아요. YouTube Data API에는 하루 사용량 한도가 있어요. 구글 화면의 버튼 이름은 업데이트에 따라 조금 달라질 수 있습니다.</p></div>
+<p class="privacy-note">막히는 화면이 나오면 그 화면을 캡처해서 도움을 요청해도 돼요. 공식 안내: <a href="https://developers.google.com/youtube/v3/getting-started" target="_blank" rel="noopener noreferrer">YouTube Data API 시작하기 ↗</a></p>
+</dialog>
+<dialog class="playlist-create-dialog" id="playlistCreateDialog"><form method="dialog" class="dialog-close-row"><span class="section-kicker">NEW PLAYLIST</span><button class="icon-button close-button" aria-label="닫기">×</button></form><h2>새 모음곡 만들기</h2><p>모음곡의 이름을 정해 주세요.</p><form id="playlistCreateForm"><input id="playlistNameInput" maxlength="40" placeholder="예: 새벽 감성" required><button type="submit" class="primary-button">만들기</button></form></dialog>
+<dialog class="playlist-search-dialog" id="playlistSearchDialog"><div class="playlist-search-head"><div><span class="section-kicker">ADD MUSIC</span><h2>노래 추가</h2></div><button type="button" class="icon-button close-button" id="playlistSearchClose" aria-label="닫기">×</button></div><form id="playlistSearchForm" class="playlist-search-form"><input id="playlistSearchInput" type="search" maxlength="120" placeholder="노래 제목 또는 가수 검색" required><button type="submit" class="primary-button" id="playlistSearchButton">검색</button></form><p class="playlist-search-hint" id="playlistSearchHint">검색 결과에서 노래를 선택하면 현재 모음곡에 추가됩니다.</p><div class="playlist-search-results" id="playlistSearchResults"></div></dialog></body></html>
