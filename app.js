@@ -1,5 +1,7 @@
 const API_BASE="https://www.googleapis.com/youtube/v3";
 const STORAGE_KEY="musiq_youtube_api_key_v1";
+const DEVELOPER_MODE_KEY="music_developer_mode_v1";
+const SONG_LYRIC_MANUAL_OFFSETS_KEY="music_song_lyric_manual_offsets_v1";
 const LYRIC_API="https://lrclib.net/api";
 const lyricState={lines:[],plain:"",lastIndex:-1,lastWordIndex:-1,wordSynced:false,loading:false};
 const playbackAudit={active:false,videoId:"",samples:0,missingTicks:0,mismatchTicks:0,transitions:[],marks:[],lastRenderedIndex:-1,lastUiUpdate:0,startedAt:0,invalid:[]};
@@ -138,7 +140,7 @@ function getLyricWordTimingEvidence(lines=lyricState.lines,limit=5){
 }
 
 function getLyricTimelineOffsetSeconds(videoId=currentVideoId){
- return (Number(lyricOffsetSeconds)||0)-getVideoManualAdvanceSeconds(videoId)-LYRIC_LEAD_SECONDS-getVideoFirstLineCalibrationSeconds(videoId)+getVideoTimelineDelaySeconds(videoId);
+ return (Number(lyricOffsetSeconds)||0)-getVideoManualAdvanceSeconds(videoId)-LYRIC_LEAD_SECONDS-getVideoFirstLineCalibrationSeconds(videoId)+getVideoTimelineDelaySeconds(videoId)+getSongManualLyricOffsetSeconds(videoId);
 }
 function getLyricTimelineTime(playerTime,videoId=currentVideoId){
  const time=Number(playerTime);
@@ -1079,11 +1081,89 @@ function videoLyricCacheMatches(cached,video){
  return true;
 }
 
-const ids=["searchForm","searchInput","searchButton","coverImage","resultsTitle","resultCount","resultsList","messageState","playerFrame","nowTitle","nowChannel","connectionStatus","settingsButton","settingsDialog","apiKeyInput","apiKeyError","saveKeyButton","removeKeyButton","progressBar","currentTime","totalTime","playPauseButton","playbackState","lyricsView","lyricsStatus","lyricsDiagnostics","lyricsDiagnosticsContent","lyricsAttribution","auditStartButton","auditMarkButton","auditCopyButton","auditStatus"];
+const ids=["searchForm","searchInput","searchButton","coverImage","resultsTitle","resultCount","resultsList","messageState","playerFrame","nowTitle","nowChannel","connectionStatus","settingsButton","settingsDialog","apiKeyInput","apiKeyError","saveKeyButton","removeKeyButton","progressBar","currentTime","totalTime","playPauseButton","playbackState","lyricsView","lyricsStatus","lyricsDiagnostics","lyricsDiagnosticsContent","lyricsAttribution","auditStartButton","auditMarkButton","auditCopyButton","auditStatus","developerModeToggle","manualLyricOffsetInput","manualLyricOffsetApplyButton","manualLyricOffsetStatus"];
 const el=Object.fromEntries(ids.map(id=>[id,document.getElementById(id)]));
 let apiKey=localStorage.getItem(STORAGE_KEY)||"",currentVideoId="",lastResults=[],toastTimer,ytPlayer=null,ytReady=false,ytPlayerError=null,progressTimer=null,lyricTimer=null,playbackAuditTimer=null,seeking=false,lyricLoadToken=0,lyricAbortController=null,lyricFallbackAbortController=null,selectedVideoDuration=0,contentTimelineReady=false,searchRequestToken=0,searchAbortController=null;
-let currentIdentifiedTrack=null,currentLyricsTrack=null;
+let currentIdentifiedTrack=null,currentLyricsTrack=null,currentVideoMetadata=null;
 
+function isDeveloperModeEnabled(){try{return localStorage.getItem(DEVELOPER_MODE_KEY)==="1";}catch(_){return false;}}
+function setDeveloperMode(enabled){
+ const active=Boolean(enabled);
+ document.body.classList.toggle("developer-mode",active);
+ if(el.developerModeToggle)el.developerModeToggle.checked=active;
+ try{localStorage.setItem(DEVELOPER_MODE_KEY,active?"1":"0");}catch(_){}
+ if(!active&&playbackAudit.active){
+  playbackAudit.active=false;
+  if(playbackAuditTimer){clearInterval(playbackAuditTimer);playbackAuditTimer=null;}
+  if(el.auditStartButton)el.auditStartButton.textContent="검증 시작";
+  if(el.auditMarkButton)el.auditMarkButton.disabled=true;
+  if(el.auditCopyButton)el.auditCopyButton.disabled=!(playbackAudit.samples||playbackAudit.marks.length);
+  auditSetStatus("개발자용 화면이 꺼져 검증 측정을 중지했습니다.");
+ }
+ renderSongManualOffsetControls();
+}
+function getSongManualOffsetIdentity(){
+ if(!currentVideoMetadata)return null;
+ const preferred=currentLyricsTrack?.title&&currentLyricsTrack?.artist?currentLyricsTrack:
+  currentIdentifiedTrack?.title&&currentIdentifiedTrack?.artist?currentIdentifiedTrack:null;
+ const identity=getLyricsIdentity(currentVideoMetadata,preferred);
+ const title=String(identity?.title||"").trim(),artist=String(identity?.artist||"").trim();
+ if(!title||!artist)return null;
+ const version=String(identity?.versionKey||"").trim();
+ return {title,artist,version,key:"song:"+trackText(title)+"|"+trackText(artist)+"|version:"+trackText(version)};
+}
+function readSongManualOffsets(){
+ try{
+  const value=JSON.parse(localStorage.getItem(SONG_LYRIC_MANUAL_OFFSETS_KEY)||"{}");
+  return value&&typeof value==="object"&&!Array.isArray(value)?value:{};
+ }catch(_){return {};}
+}
+function getSongManualLyricOffsetSeconds(videoId=currentVideoId){
+ if(String(videoId||"")!==String(currentVideoId||""))return 0;
+ const identity=getSongManualOffsetIdentity();
+ if(!identity)return 0;
+ const value=Number(readSongManualOffsets()[identity.key]);
+ return Number.isFinite(value)?Math.max(-10,Math.min(10,value)):0;
+}
+function renderSongManualOffsetControls(){
+ if(!el.manualLyricOffsetInput)return;
+ const enabled=isDeveloperModeEnabled();
+ const identity=getSongManualOffsetIdentity();
+ el.manualLyricOffsetInput.disabled=!enabled||!identity;
+ el.manualLyricOffsetApplyButton.disabled=!enabled||!identity;
+ if(!enabled){el.manualLyricOffsetStatus.textContent="설정에서 개발자용 화면을 켜면 사용할 수 있습니다.";return;}
+ if(!identity){el.manualLyricOffsetStatus.textContent="곡 제목과 아티스트를 확인한 뒤 사용할 수 있습니다.";return;}
+ const value=Number(readSongManualOffsets()[identity.key])||0;
+ el.manualLyricOffsetInput.value=String(value);
+ el.manualLyricOffsetStatus.textContent=identity.title+" — "+identity.artist+" · 현재 보정 "+value.toFixed(3)+"초";
+}
+function applySongManualLyricOffset(){
+ if(!isDeveloperModeEnabled())return;
+ const identity=getSongManualOffsetIdentity();
+ if(!identity){el.manualLyricOffsetStatus.textContent="곡 제목과 아티스트를 아직 확인하지 못했습니다.";return;}
+ const raw=String(el.manualLyricOffsetInput.value||"").trim();
+ if(!/^[+-]?(?:\d+(?:\.\d*)?|\.\d+)$/.test(raw)){
+  el.manualLyricOffsetStatus.textContent="초 단위 숫자를 입력해 주세요. 예: 0.2 또는 -0.2";
+  return;
+ }
+ const value=Number(raw);
+ if(!Number.isFinite(value)||Math.abs(value)>10){
+  el.manualLyricOffsetStatus.textContent="보정값은 -10초부터 10초 사이로 입력해 주세요.";
+  return;
+ }
+ const offsets=readSongManualOffsets();
+ if(value===0)delete offsets[identity.key];
+ else offsets[identity.key]=Number(value.toFixed(3));
+ try{
+  const entries=Object.entries(offsets).sort((a,b)=>String(a[0]).localeCompare(String(b[0]))).slice(-300);
+  localStorage.setItem(SONG_LYRIC_MANUAL_OFFSETS_KEY,JSON.stringify(Object.fromEntries(entries)));
+ }catch(_){
+  el.manualLyricOffsetStatus.textContent="이 기기에 보정값을 저장하지 못했습니다.";
+  return;
+ }
+ renderSongManualOffsetControls();
+ showToast(value===0?"이 곡의 수동 싱크 보정을 해제했습니다.":"이 곡의 수동 싱크 보정값을 저장했습니다.");
+}
 const ALBUM_ART_CACHE_KEY="music_album_art_cache_v1";
 const ALBUM_ART_CACHE_LIMIT=60;
 const ALBUM_ART_POSITIVE_TTL=30*24*60*60*1000;
@@ -1758,7 +1838,7 @@ async function loadLyrics(video,usePuter=false,identifiedTrack=null){
    recordLyricFlow("cached_lyrics_spacing_recovered",{requestId,track:cached.trackName||"",lineCount:spacingRecoveredLines.length});
   }
   lyricState.wordSynced=Boolean(cached.wordSynced);
-  currentLyricsTrack={title:cached.trackName||"",artist:cached.artistName||"",duration:Number(cached.duration)||0};
+  currentLyricsTrack={title:cached.trackName||"",artist:cached.artistName||"",duration:Number(cached.duration)||0};renderSongManualOffsetControls();
   lyricTimingBasis=cached.timingBasis==="video"?"video":"catalog";
   lyricOffsetSeconds=lyricTimingBasis==="video"?0:lyricOffsetSeconds;
   lyricState.lastIndex=-1;lyricState.lastWordIndex=-1;lyricState.loading=false;
@@ -2902,7 +2982,7 @@ async function loadLyrics(video,usePuter=false,identifiedTrack=null){
   return;
  }
  currentLyricsTrack={title:selected.trackName||selected.title||track,artist:selected.artistName||selected.artist||artist,duration:Number(selected.duration)||0,
-  source:selected._source||"",upstreamProvider:selected._liriqoProvider||""};
+  source:selected._source||"",upstreamProvider:selected._liriqoProvider||""};renderSongManualOffsetControls();
   applyResolvedUnisonSharedLyrics();
   if(el.lyricsAttribution){
    const attribution=selected._source==="LiriQo"?String(selected._liriqoProvider||""):"";
@@ -3023,7 +3103,7 @@ window.addEventListener("pageshow",()=>{refreshMediaSessionFromPlayer();updatePr
 function onYouTubeIframeAPIReady(){ytPlayer=new YT.Player("playerFrame",{width:"200",height:"200",videoId:"",playerVars:{autoplay:0,controls:0,playsinline:1,rel:0,fs:0,iv_load_policy:3,disablekb:1},events:{onReady:()=>{ytReady=true;ytPlayerError=null;el.playbackState.textContent="재생 준비 완료";if(currentVideoId)ytPlayer.loadVideoById(currentVideoId);},onStateChange:event=>{if(event.data===YT.PlayerState.PLAYING){el.playbackState.textContent="재생 중";updateMediaSession("playing");if(activePlaylistId)renderPlaylistDetail();clearInterval(progressTimer);progressTimer=setInterval(updateProgress,100);clearInterval(lyricTimer);lyricTimer=setInterval(renderLyrics,50);}else if(event.data===YT.PlayerState.PAUSED){clearInterval(progressTimer);progressTimer=null;clearInterval(lyricTimer);lyricTimer=null;el.playbackState.textContent="일시정지";updateMediaSession("paused");if(activePlaylistId)renderPlaylistDetail();updateProgress();}else if(event.data===YT.PlayerState.ENDED){clearInterval(progressTimer);progressTimer=null;clearInterval(lyricTimer);lyricTimer=null;el.playbackState.textContent="재생 완료";updateMediaSession("none");updateProgress();handlePlaylistEnded();}else if(event.data===YT.PlayerState.BUFFERING){el.playbackState.textContent="불러오는 중…";}},onError:event=>{ytPlayerError=Number(event.data)||0;clearInterval(progressTimer);progressTimer=null;clearInterval(lyricTimer);lyricTimer=null;contentTimelineReady=false;el.playPauseButton.disabled=true;el.progressBar.disabled=true;el.playbackState.textContent="재생할 수 없는 영상";const reason=event.data===101||event.data===150?"영상 소유자가 외부 플레이어 재생을 허용하지 않아요.":event.data===100?"영상이 삭제되었거나 비공개예요.":"YouTube 플레이어에서 재생 오류가 발생했어요.";showToast(reason+" 다른 검색 결과를 선택해 주세요.");}}});}
 window.onYouTubeIframeAPIReady=onYouTubeIframeAPIReady;
 const ytScript=document.createElement("script");ytScript.src="https://www.youtube.com/iframe_api";ytScript.async=true;document.head.appendChild(ytScript);
-function setPlayer(video){if(!playlistInternalSwitch){activePlaylistId="";activePlaylistIndex=-1;}ytPlayerError=null;currentVideoId=video.id;resetPlaybackAudit();resetLyricFlowAudit(video.id);currentIdentifiedTrack=null;currentLyricsTrack=null;if(el.lyricsAttribution){el.lyricsAttribution.textContent="";el.lyricsAttribution.hidden=true;}clearAlbumArtwork();lyricOffsetSeconds=0;lyricTimingBasis="catalog";trackAnalysisToken++;clearInterval(progressTimer);progressTimer=null;clearInterval(lyricTimer);lyricTimer=null;seeking=false;selectedVideoDuration=Number(video.duration)||0;contentTimelineReady=false;updateMediaMetadata(video);updateMediaSession("none");el.nowTitle.textContent=video.title;el.nowChannel.textContent=video.channelTitle;el.currentTime.textContent="0:00";el.totalTime.textContent=formatTime(video.duration);el.progressBar.value="0";el.progressBar.max=String(Math.max(1,Math.floor((video.duration||0)*10)));el.progressBar.disabled=true;el.playPauseButton.disabled=true;el.playbackState.textContent="YouTube 플레이어 연결 중…";if(ytReady&&ytPlayer)ytPlayer.loadVideoById(video.id);renderResults(lastResults);const inferred=getLyricsIdentity(video);if(inferred.artistKnown)loadAlbumArtwork(video,{title:inferred.title,artist:inferred.artist});const lyricsPromise=loadLyrics(video);lyricsPromise.then(()=>{if(currentVideoId===video.id&&currentLyricsTrack?.title&&currentLyricsTrack?.artist)loadAlbumArtwork(video,currentLyricsTrack);}).catch(error=>console.warn("Artwork metadata follow-up skipped:",error?.message||error));startTrackOffsetAnalysis(video,lyricsPromise);}
+function setPlayer(video){if(!playlistInternalSwitch){activePlaylistId="";activePlaylistIndex=-1;}ytPlayerError=null;currentVideoId=video.id;currentVideoMetadata=video;resetPlaybackAudit();resetLyricFlowAudit(video.id);currentIdentifiedTrack=null;currentLyricsTrack=null;if(el.lyricsAttribution){el.lyricsAttribution.textContent="";el.lyricsAttribution.hidden=true;}clearAlbumArtwork();lyricOffsetSeconds=0;lyricTimingBasis="catalog";trackAnalysisToken++;clearInterval(progressTimer);progressTimer=null;clearInterval(lyricTimer);lyricTimer=null;seeking=false;selectedVideoDuration=Number(video.duration)||0;contentTimelineReady=false;updateMediaMetadata(video);updateMediaSession("none");el.nowTitle.textContent=video.title;el.nowChannel.textContent=video.channelTitle;el.currentTime.textContent="0:00";el.totalTime.textContent=formatTime(video.duration);el.progressBar.value="0";el.progressBar.max=String(Math.max(1,Math.floor((video.duration||0)*10)));el.progressBar.disabled=true;el.playPauseButton.disabled=true;el.playbackState.textContent="YouTube 플레이어 연결 중…";if(ytReady&&ytPlayer)ytPlayer.loadVideoById(video.id);renderResults(lastResults);const inferred=getLyricsIdentity(video);if(inferred.artistKnown)loadAlbumArtwork(video,{title:inferred.title,artist:inferred.artist});const lyricsPromise=loadLyrics(video);lyricsPromise.then(()=>{if(currentVideoId===video.id&&currentLyricsTrack?.title&&currentLyricsTrack?.artist)loadAlbumArtwork(video,currentLyricsTrack);if(currentVideoId===video.id)renderSongManualOffsetControls();}).catch(error=>console.warn("Artwork metadata follow-up skipped:",error?.message||error));startTrackOffsetAnalysis(video,lyricsPromise);}
 function renderResults(items){el.resultsList.replaceChildren();el.messageState.hidden=items.length>0;if(!items.length)return;const fragment=document.createDocumentFragment();items.forEach((video,index)=>{const row=document.createElement("article"),image=document.createElement("img"),info=document.createElement("div"),title=document.createElement("div"),channel=document.createElement("div"),badge=document.createElement("div"),play=document.createElement("button");row.className="track"+(video.id===currentVideoId?" active":"");image.className="track-thumb";image.src=video.thumbnail;image.alt="";image.loading=index>5?"lazy":"eager";info.className="track-info";title.className="track-title";title.textContent=video.title;channel.className="track-channel";channel.textContent=video.channelTitle;badge.className="track-badge";badge.textContent="음악";info.append(title,channel,badge);play.type="button";play.className="play-track";play.setAttribute("aria-label",video.title+" 재생");play.innerHTML='<svg viewBox="0 0 24 24"><path d="M7 4.8c0-.8.9-1.3 1.6-.9l10.2 7.2c.6.4.6 1.3 0 1.8L8.6 20.1c-.7.5-1.6 0-1.6-.9V4.8Z"/></svg>';play.addEventListener("click",()=>setPlayer(video));row.addEventListener("click",event=>{if(!event.target.closest("button"))setPlayer(video);});row.append(image,info,play);fragment.append(row);});el.resultsList.append(fragment);}
 async function youtubeRequest(endpoint,params,signal){const url=new URL(API_BASE+"/"+endpoint);Object.entries({...params,key:apiKey}).forEach(([key,value])=>url.searchParams.set(key,value));let response;try{response=await fetch(url,{signal});}catch(error){if(signal?.aborted)throw new Error(signal.reason?.message||"검색 요청이 취소됐어요.");throw new Error("Google API에 연결하지 못했어요. ("+(error?.message||"네트워크 오류")+")");}let data={};try{data=await response.json();}catch(_){}if(!response.ok){const apiError=data?.error||{},reason=apiError.errors?.[0]?.reason||"reason 정보 없음",message=apiError.message||response.statusText||"Google 오류",status=response.status;let hint="";if(reason==="keyInvalid"||reason==="keyExpired")hint="Google Cloud에서 키가 유효한지 확인하세요.";else if(reason==="accessNotConfigured")hint="YouTube Data API v3를 활성화해야 합니다.";else if(reason==="quotaExceeded"||reason==="dailyLimitExceeded")hint="YouTube Data API 할당량을 초과했습니다.";else if(/referer|referrer|API_KEY_HTTP_REFERRER_BLOCKED/i.test(reason+" "+message))hint="GitHub Pages 도메인을 웹사이트 제한에 등록해야 합니다.";const error=new Error("요청 단계: "+endpoint+". HTTP "+status+". Google 오류 코드: "+reason+". 설명: "+message+(hint?" 해결 단서: "+hint:""));error.apiKeyProblem=reason==="keyInvalid"||reason==="keyExpired"||reason==="accessNotConfigured"||/referer|referrer|API_KEY_HTTP_REFERRER_BLOCKED/i.test(reason+" "+message);throw error;}return data;}
 function getVideoDurationSeconds(video){
@@ -3101,6 +3181,9 @@ el.apiKeyInput.addEventListener("input",()=>{if(el.apiKeyInput.value.trim())setA
 el.saveKeyButton.addEventListener("click",()=>{const value=el.apiKeyInput.value.trim();if(!value){setApiKeyError("API 키를 입력해 주세요.");el.apiKeyInput.focus();return;}if(!/^AIza[\w-]{20,}$/.test(value)){setApiKeyError("잘못된 API 키입니다.");el.apiKeyInput.focus();return;}apiKey=value;localStorage.setItem(STORAGE_KEY,apiKey);setApiKeyError("");updateConnectionStatus();el.settingsDialog.close();});
 el.removeKeyButton.addEventListener("click",()=>{apiKey="";localStorage.removeItem(STORAGE_KEY);el.apiKeyInput.value="";updateConnectionStatus();el.settingsDialog.close();showToast("저장된 API 키를 삭제했어요.");});
 el.settingsDialog.addEventListener("click",event=>{if(event.target===el.settingsDialog)el.settingsDialog.close();});
+el.developerModeToggle?.addEventListener("change",()=>setDeveloperMode(el.developerModeToggle.checked));
+el.manualLyricOffsetApplyButton?.addEventListener("click",applySongManualLyricOffset);
+setDeveloperMode(isDeveloperModeEnabled());
 el.playPauseButton.addEventListener("click",()=>{if(!ytPlayer)return;if(ytPlayer.getPlayerState()===YT.PlayerState.PLAYING)ytPlayer.pauseVideo();else ytPlayer.playVideo();});
 el.progressBar.addEventListener("input",()=>{if(!ytPlayer)return;seeking=true;el.currentTime.textContent=formatTime(Number(el.progressBar.value)/10);});
 el.progressBar.addEventListener("change",()=>{if(!ytPlayer||el.progressBar.disabled)return;const target=Number(el.progressBar.value)/10;ytPlayer.seekTo(target,true);seeking=false;el.currentTime.textContent=formatTime(target);updateProgress();});
