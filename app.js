@@ -3595,7 +3595,7 @@ async function searchPlaylistSongs(query){
   const orderedSongs=sortSearchResultsByPlayHistory(songs);
   playlistEl.searchResults.replaceChildren();
   if(!songs.length){const msg=document.createElement("p");msg.className="playlist-search-message";msg.textContent="추가할 수 있는 음악 결과가 없어요.";playlistEl.searchResults.append(msg);return;}
-  songs.forEach(song=>{
+  orderedSongs.forEach(song=>{
    const row=document.createElement("div");row.className="playlist-search-result";
    const img=document.createElement("img");img.src=song.thumbnail;img.alt="";
    const info=document.createElement("span");info.className="playlist-search-result-info";
