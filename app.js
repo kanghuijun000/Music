@@ -3592,6 +3592,7 @@ async function searchPlaylistSongs(query){
    const v=allowed.get(entry.id.videoId),thumbs=v.snippet.thumbnails||entry.snippet.thumbnails||{},iso=v.contentDetails?.duration||"PT0S",m=iso.match(/PT(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?/);
    return{id:v.id,title:v.snippet.title,channelTitle:v.snippet.channelTitle,thumbnail:thumbs.high?.url||thumbs.medium?.url||thumbs.default?.url||"",duration:m?Number(m[1]||0)*3600+Number(m[2]||0)*60+Number(m[3]||0):0};
   });
+  const orderedSongs=sortSearchResultsByPlayHistory(songs);
   playlistEl.searchResults.replaceChildren();
   if(!songs.length){const msg=document.createElement("p");msg.className="playlist-search-message";msg.textContent="추가할 수 있는 음악 결과가 없어요.";playlistEl.searchResults.append(msg);return;}
   songs.forEach(song=>{
