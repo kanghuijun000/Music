@@ -3659,3 +3659,5 @@ function registerMusicServiceWorker(){
 
 
 registerMusicServiceWorker();
+
+// v194 rebuild marker: include playlist search playback-history ordering.
