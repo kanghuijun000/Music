@@ -1291,7 +1291,7 @@ async function loadAlbumArtwork(video,preferredTrack=null){
 const HISTORY_KEY="music_recent_searches_v1";
 const HISTORY_LIMIT=8;
 const PLAY_HISTORY_KEY="music_play_history_v1";
-const PLAY_HISTORY_LIMIT=100;
+const PLAY_HISTORY_LIMIT=1000;
 function loadPlayedVideoHistory(){try{const saved=JSON.parse(localStorage.getItem(PLAY_HISTORY_KEY)||"[]");return Array.isArray(saved)?saved.filter(id=>typeof id==="string"&&id.trim()).slice(0,PLAY_HISTORY_LIMIT):[];}catch(_){return [];}}
 function recordPlayedVideo(videoId){const id=String(videoId||"").trim();if(!id)return;const history=[id,...loadPlayedVideoHistory().filter(item=>item!==id)].slice(0,PLAY_HISTORY_LIMIT);try{localStorage.setItem(PLAY_HISTORY_KEY,JSON.stringify(history));}catch(error){console.warn("Playback history could not be saved:",error);}}
 function sortSearchResultsByPlayHistory(items){const history=loadPlayedVideoHistory();if(!history.length)return items;const rank=new Map(history.map((id,index)=>[id,index]));return items.map((item,index)=>({item,index,rank:rank.has(item.id)?rank.get(item.id):Number.MAX_SAFE_INTEGER})).sort((a,b)=>a.rank-b.rank||a.index-b.index).map(entry=>entry.item);}
