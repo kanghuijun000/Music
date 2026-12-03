@@ -3564,11 +3564,16 @@ function handlePlaylistEnded(){
  if(!item||!item.songs.length)return;
  playPlaylistTrack((activePlaylistIndex+1)%item.songs.length);
 }
+function isSongInOpenedPlaylist(songId){
+ const item=currentOpenedPlaylist();
+ return Boolean(item&&item.songs.some(existing=>existing.id===songId));
+}
 function addSongToPlaylist(song){
- const item=currentOpenedPlaylist();if(!item)return;
- if(item.songs.some(existing=>existing.id===song.id)){showToast("이미 이 모음곡에 추가된 노래예요.");return;}
+ const item=currentOpenedPlaylist();if(!item)return false;
+ if(item.songs.some(existing=>existing.id===song.id)){showToast("이미 이 모음곡에 추가된 노래예요.");return false;}
  item.songs.push({id:song.id,title:song.title,channelTitle:song.channelTitle,thumbnail:song.thumbnail,duration:song.duration});
- if(saveMusicPlaylists()){renderPlaylistDetail();showToast("노래를 모음곡에 추가했어요.");}
+ if(!saveMusicPlaylists()){item.songs.pop();return false;}
+ renderPlaylistDetail();showToast("노래를 모음곡에 추가했어요.");return true;
 }
 function openPlaylistSongSearch(){
  const item=currentOpenedPlaylist();if(!item)return;
@@ -3602,8 +3607,13 @@ async function searchPlaylistSongs(query){
    const title=document.createElement("strong");title.textContent=song.title;
    const artist=document.createElement("small");artist.textContent=song.channelTitle;
    info.append(title,artist);
-   const add=document.createElement("button");add.type="button";add.textContent="＋ 추가";
-   add.addEventListener("click",()=>{addSongToPlaylist(song);add.textContent="추가됨";add.disabled=true;});
+   const add=document.createElement("button");add.type="button";
+   const alreadyAdded=isSongInOpenedPlaylist(song.id);
+   add.textContent=alreadyAdded?"추가됨":"＋ 추가";add.disabled=alreadyAdded;
+   add.addEventListener("click",()=>{
+    if(addSongToPlaylist(song)){add.textContent="추가됨";add.disabled=true;}
+    else if(isSongInOpenedPlaylist(song.id)){add.textContent="추가됨";add.disabled=true;}
+   });
    row.append(img,info,add);playlistEl.searchResults.append(row);
   });
  }catch(error){
