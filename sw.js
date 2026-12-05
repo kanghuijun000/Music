@@ -1,12 +1,12 @@
 const CACHE_PREFIX="music-pwa-";
-const CACHE_VERSION="playlist-lyrics-metadata-20261205-1";
+const CACHE_VERSION="jp-pronunciation-20261205-1";
 const CACHE_NAME=CACHE_PREFIX+CACHE_VERSION;
 const APP_SHELL=[
  "./",
  "./index.html",
  "./install.html",
  "./style.css",
- "./app.js?v=playlist-lyrics-metadata-20261205-1",
+ "./app.js?v=jp-pronunciation-20261205-1",
  "./manifest.json",
  "./icons/music-icon.svg",
  "./icons/icon-192.svg",
