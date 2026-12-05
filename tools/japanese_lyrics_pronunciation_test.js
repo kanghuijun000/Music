@@ -75,6 +75,3 @@ assert.equal(context.convertJapaneseLyricLine(kanaTokenizer, "夜に駆ける"),
   console.error(error);
   process.exitCode = 1;
 });
-  console.error(error);
-  process.exitCode = 1;
-});
