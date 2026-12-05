@@ -23,7 +23,7 @@ def norm(value):
     text=re.sub(r"\bperformance\s+video\b|\bm\s*/\s*v\b", " ", text, flags=re.I)
     text=re.sub(r"가사|뮤직비디오|뮤비|공식영상|오디오|라이브|리마스터", " ", text, flags=re.I)
     text=re.sub(r"vevo$", "", text, flags=re.I)
-    return re.sub(r"[^0-9a-z가-힣]", "", text)
+    return re.sub(r"[^0-9a-z가-힣ぁ-ゖァ-ヺ一-龯々〆ヵヶ]", "", text)
 
 def effective_app_offset(app_snapshot):
     """Return the single constant offset actually used by the rendered lyric timeline."""
@@ -88,11 +88,16 @@ def identify(video_id):
             artist=quoted.group(1).strip()
             track=quoted.group(2).strip()
         else:
-            match=re.match(r"^(.+?)\s*[-–—]\s*(.+)$",cleaned)
-            if match:
-                artist=match.group(1).strip()
-                track=match.group(2).strip()
+            localized_japanese=re.match(r"^.{1,120}?[:：]\s*(.{2,100}?)\s*[-–—]\s*(.+)$",cleaned)
+            if localized_japanese and re.search(r"[ぁ-ゖァ-ヺ]",title):
+                artist=localized_japanese.group(1).strip()
+                track=localized_japanese.group(2).strip()
             else:
+                match=re.match(r"^(.+?)\s*[-–—]\s*(.+)$",cleaned)
+                if match:
+                    artist=match.group(1).strip()
+                    track=match.group(2).strip()
+                else:
                 # Some curator uploads prepend Buzz's album number without a separator.
                 buzz=re.match(r"^(버즈|buzz)\s*(?:\d+집\s*)?(.+)$",cleaned,flags=re.I)
                 if buzz:
@@ -102,6 +107,11 @@ def identify(video_id):
                     artist=author.replace(" - Topic","").strip()
                     track=cleaned
     track=clean_video_suffix(track)
+    japanese_parenthetical=re.search(r"\(([^)]*[ぁ-ゖァ-ヺ][^)]*)\)",track)
+    if japanese_parenthetical:
+        track=japanese_parenthetical.group(1).strip()
+    else:
+        track=re.sub(r"\s*\([^)]*\)\s*$","",track).strip()
     track=re.sub(r"\s*\([^)]*(?:official|lyrics?|가사|audio|video)[^)]*\)","",track,flags=re.I).strip()
     # Auto-generated music descriptions may identify a track as "Song · Artist".
     # Resolve this only when one side exactly identifies the selected video title.
@@ -195,6 +205,8 @@ def verify(audio_path,video_id,app_snapshot,identified=None):
             artist_candidates=[expected_artist,"김하온","HAON","Nosun","Raf Sandou","Marv","정준혁"]
         elif norm(expected_artist) in (norm("Car, the garden"),norm("카더가든")):
             artist_candidates=["Car, the garden","카더가든"]
+        elif norm(expected_artist) in (norm("back number"),norm("백넘버")):
+            artist_candidates=["back number","백넘버"]
         else:
             # A comma can be part of a single artist name; never split credits blindly.
             artist_candidates=[expected_artist]
