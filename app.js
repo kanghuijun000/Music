@@ -261,8 +261,10 @@ function getLyricsIdentity(video,identifiedTrack=null){
  const identityTitleSource=originalTitle.replace(/\s*\[[^\]]*\]\s*$/,"").trim();
  const hasExplicitLyricsLabel=/(?:\[[^\]]*(?:가사|lyrics?)[^\]]*\]|\([^)]*(?:가사|lyrics?)[^)]*\)|\b(?:lyrics?)\b|가사)/i.test(originalTitle);
  const leadingParentheticalArtist=identityTitleSource.match(/^\s*([^()]+?)\s*\(([^()]*)\)\s*[-–—|]\s*(.+?)\s*$/);
- const parentheticalAliases=[...originalTitle.matchAll(/\(([^()]*)\)/g)]
-  .map(match=>String(match[1]||"").trim())
+ const parentheticalAliases=[
+  ...[...originalTitle.matchAll(/\(([^()]*)\)/g)].map(match=>String(match[1]||"").trim()),
+  ...[...originalTitle.matchAll(/[「『]([^「」『』]+)[」』]/g)].map(match=>String(match[1]||"").trim())
+ ]
   .filter(value=>value
    &&!/(?:official|lyrics?|가사|audio|video|뮤직비디오|뮤비|live|performance|remaster(?:ed)?|4k|hd|color coded)/i.test(value)
    &&!/^(?:prod\.?|produced by|feat\.?|ft\.?|featuring)\b/i.test(value)
