@@ -91,7 +91,8 @@ def identify(video_id):
             localized_japanese=re.match(r"^.{1,120}?[:：]\s*(.{2,100}?)\s*[-–—]\s*(.+)$",cleaned)
             if localized_japanese and re.search(r"[ぁ-ゖァ-ヺ]",title):
                 artist=localized_japanese.group(1).strip()
-                track=localized_japanese.group(2).strip()
+                japanese_title_alias=re.search(r"\(([^)]*[ぁ-ゖァ-ヺ][^)]*)\)",title)
+                track=japanese_title_alias.group(1).strip() if japanese_title_alias else localized_japanese.group(2).strip()
             else:
                 match=re.match(r"^(.+?)\s*[-–—]\s*(.+)$",cleaned)
                 if match:
