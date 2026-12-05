@@ -1549,7 +1549,10 @@ let japaneseTokenizerPromise=null;
 let japanesePronunciationCacheLoaded=false;
 const japanesePronunciationCache=new Map();
 function hasJapaneseKana(value){return /[ぁ-ゖァ-ヺーｦ-ﾟ]/u.test(String(value||"").normalize("NFKC"));}
-function hasJapaneseText(value){return /[ぁ-ゖァ-ヺーｦ-ﾟ一-龯々〆ヵヶ]/u.test(String(value||"").normalize("NFKC"));}
+function hasJapaneseText(value,songTitle=""){
+ const text=String(value||"").normalize("NFKC");
+ return hasJapaneseKana(text)||(/[一-龯々〆ヵヶ]/u.test(text)&&hasJapaneseKana(songTitle));
+}
 function loadJapaneseTokenizer(){
  if(japaneseTokenizerInstance)return Promise.resolve(japaneseTokenizerInstance);
  if(japaneseTokenizerPromise)return japaneseTokenizerPromise;
@@ -1738,7 +1741,7 @@ function renderLyrics(){
    lyricState.plain.split(/\r?\n/).filter(Boolean).slice(0,100).forEach(text=>{
     const row=document.createElement("div");row.className="lyric-line plain";row.dataset.lyricSource=text;
     row.textContent=text;el.lyricsView.append(row);
-    if(hasJapaneseText(text))attachJapanesePronunciation(row,text,currentVideoId,lyricLoadToken);
+    if(hasJapaneseText(text,currentLyricsTrack?.title||""))attachJapanesePronunciation(row,text,currentVideoId,lyricLoadToken);
    });
    el.lyricsStatus.textContent="일반 가사 · 실시간 싱크 미지원";
    el.lyricsStatus.hidden=false;
@@ -1775,7 +1778,7 @@ function renderLyrics(){
   row.dataset.lyricSource=item.text;
   row.textContent=item.text;
   el.lyricsView.append(row);
-  if(hasJapaneseText(item.text))attachJapanesePronunciation(row,item.text,currentVideoId,lyricLoadToken);
+  if(hasJapaneseText(item.text,currentLyricsTrack?.title||""))attachJapanesePronunciation(row,item.text,currentVideoId,lyricLoadToken);
  }
  recordPlaybackAuditRender(index,current);
  el.lyricsStatus.textContent="";
