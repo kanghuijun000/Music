@@ -3555,7 +3555,28 @@ function playPlaylistTrack(index){
  const song=item.songs[index];
  playlistInternalSwitch=true;
  try{setPlayer({...song});}finally{playlistInternalSwitch=false;}
+ if(!String(song.description||"").trim()&&!getLyricsIdentity(song).artistKnown)restorePlaylistSongDescription(song,activePlaylistId,index);
  renderPlaylistDetail();
+}
+async function restorePlaylistSongDescription(song,playlistId,index){
+ if(!song?.id||String(song.description||"").trim()||getLyricsIdentity(song).artistKnown||!apiKey)return;
+ try{
+  const data=await youtubeRequest("videos",{part:"snippet",id:song.id});
+  const description=String(data.items?.[0]?.snippet?.description||"");
+  if(!description)return;
+  const playlist=findPlaylist(playlistId);
+  const savedSong=playlist?.songs?.find(entry=>entry.id===song.id);
+  if(savedSong&&!String(savedSong.description||"").trim()){
+   savedSong.description=description;
+   saveMusicPlaylists();
+  }
+  if(currentVideoId!==song.id||activePlaylistId!==playlistId||activePlaylistIndex!==index)return;
+  const enriched={...song,description};
+  currentVideoMetadata=enriched;
+  loadLyrics(enriched).catch(error=>console.warn("Playlist lyric identity refresh skipped:",error?.message||error));
+ }catch(error){
+  console.warn("Playlist song metadata refresh skipped:",error?.message||error);
+ }
 }
 function handlePlaylistEnded(){
  const item=findPlaylist(activePlaylistId);
@@ -3565,7 +3586,7 @@ function handlePlaylistEnded(){
 function addSongToPlaylist(song){
  const item=currentOpenedPlaylist();if(!item)return;
  if(item.songs.some(existing=>existing.id===song.id)){showToast("이미 이 모음곡에 추가된 노래예요.");return;}
- item.songs.push({id:song.id,title:song.title,channelTitle:song.channelTitle,thumbnail:song.thumbnail,duration:song.duration});
+ item.songs.push({id:song.id,title:song.title,channelTitle:song.channelTitle,description:String(song.description||""),thumbnail:song.thumbnail,duration:song.duration});
  if(saveMusicPlaylists()){renderPlaylistDetail();showToast("노래를 모음곡에 추가했어요.");}
 }
 function openPlaylistSongSearch(){
@@ -3588,7 +3609,7 @@ async function searchPlaylistSongs(query){
   const allowed=new Map((details.items||[]).filter(v=>v.snippet?.categoryId==="10"&&v.status?.embeddable===true&&!isLikelyShortVideo(v)).map(v=>[v.id,v]));
   const songs=(data.items||[]).filter(entry=>allowed.has(entry.id.videoId)).map(entry=>{
    const v=allowed.get(entry.id.videoId),thumbs=v.snippet.thumbnails||entry.snippet.thumbnails||{},iso=v.contentDetails?.duration||"PT0S",m=iso.match(/PT(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?/);
-   return{id:v.id,title:v.snippet.title,channelTitle:v.snippet.channelTitle,thumbnail:thumbs.high?.url||thumbs.medium?.url||thumbs.default?.url||"",duration:m?Number(m[1]||0)*3600+Number(m[2]||0)*60+Number(m[3]||0):0};
+   return{id:v.id,title:v.snippet.title,channelTitle:v.snippet.channelTitle,description:String(v.snippet.description||""),thumbnail:thumbs.high?.url||thumbs.medium?.url||thumbs.default?.url||"",duration:m?Number(m[1]||0)*3600+Number(m[2]||0)*60+Number(m[3]||0):0};
   });
   playlistEl.searchResults.replaceChildren();
   if(!songs.length){const msg=document.createElement("p");msg.className="playlist-search-message";msg.textContent="추가할 수 있는 음악 결과가 없어요.";playlistEl.searchResults.append(msg);return;}

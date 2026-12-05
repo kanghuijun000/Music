@@ -12,6 +12,7 @@ on:
       - "tools/lyric_audio_verify_test.py"
       - "tools/provider_timing_consensus.py"
       - "tools/provider_timing_consensus_test.py"
+      - "tools/playlist_lyrics_metadata_test.js"
       - "app.js"
       - "index.html"
       - "sw.js"
@@ -79,6 +80,11 @@ jobs:
         uses: actions/setup-python@v5
         with:
           python-version: "3.12"
+
+      - name: Validate playlist lyric metadata preservation
+        run: |
+          node --check app.js
+          node tools/playlist_lyrics_metadata_test.js
 
       - name: Install browser and audio verification tools
         run: |
