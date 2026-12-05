@@ -57,63 +57,20 @@ assert.equal(context.convertJapaneseLyricLine(kanaTokenizer, "夜に駆ける"),
   "dictionary readings should be converted to Korean phonetic Hangul");
 
 (async () => {
-  const loaderStart = source.indexOf("const JAPANESE_PRONUNCIATION_CACHE_KEY=");
-  const loaderEnd = source.indexOf("function loadJapanesePronunciationCache()", loaderStart);
-  assert.ok(loaderStart >= 0 && loaderEnd > loaderStart, "Japanese tokenizer loader must exist");
-
-  const scriptRequests = [];
-  const dictionaryRequests = [];
-  const loaderContext = {
-    window: {},
-    setTimeout,
-    clearTimeout,
-    console,
-    document: {
-      createElement() {
-        return { dataset: {}, remove() {} };
-      },
-      head: {
-        append(script) {
-          scriptRequests.push(script.src);
-          queueMicrotask(() => {
-            if (script.src.includes("cdn.jsdelivr.net")) {
-              // Simulate a primary script request that never resolves.
-              return;
-            }
-            loaderContext.window.kuromoji = {
-              builder({ dicPath }) {
-                dictionaryRequests.push(dicPath);
-                return {
-                  build(callback) {
-                    if (dicPath.includes("cdn.jsdelivr.net")) {
-                      // Simulate a primary dictionary request that never calls back.
-                      return;
-                    }
-                    queueMicrotask(() => callback(null, tokenizer));
-                  }
-                };
-              }
-            };
-            script.onload();
-          });
-        }
-      }
-    }
-  };
-  vm.createContext(loaderContext);
-  let loaderSource = source.slice(loaderStart, loaderEnd);
-  loaderSource = loaderSource
-    .replace("const JAPANESE_KUROMOJI_ATTEMPT_TIMEOUT_MS=12000;", "const JAPANESE_KUROMOJI_ATTEMPT_TIMEOUT_MS=20;")
-    .replace("const JAPANESE_KUROMOJI_TOTAL_TIMEOUT_MS=45000;", "const JAPANESE_KUROMOJI_TOTAL_TIMEOUT_MS=1000;");
-  vm.runInContext(loaderSource, loaderContext);
-  const loadedTokenizer = await loaderContext.loadJapaneseTokenizer();
-  assert.equal(loadedTokenizer, tokenizer, "the alternate CDN and dictionary should initialize Kuromoji");
-  assert.equal(scriptRequests.length, 2, "the script loader should fall back after the primary CDN fails");
-  assert.equal(dictionaryRequests.length, 2, "the dictionary loader should fall back after the primary dictionary fails");
-  assert.ok(scriptRequests[1].includes("unpkg.com"), "the secondary script source should be used");
-  assert.ok(dictionaryRequests[1].includes("unpkg.com"), "the secondary dictionary source should be used");
-
-  console.log("PASS: Japanese title pronunciation conversion, kana-only fallback, and dual-CDN tokenizer recovery.");
+  const workerSource = fs.readFileSync("japanese-pronunciation-worker.js", "utf8");
+  assert.ok(source.includes('new Worker(new URL("japanese-pronunciation-worker.js",location.href))'),
+    "Japanese dictionary work must run in a dedicated worker");
+  assert.ok(source.includes("requestJapaneseTokens(line).then(tokens=>"),
+    "the UI must await worker token results without blocking rendering");
+  assert.ok(workerSource.includes("importScripts(source.script)"),
+    "the worker must load Kuromoji independently of the main UI thread");
+  assert.ok(workerSource.includes("tokenizer.tokenize(String(line||\"\")).map"),
+    "the worker must return serializable token readings");
+  assert.ok(workerSource.includes("self.postMessage({id,tokens})"),
+    "the worker must return token results to the matching request");
+  assert.ok(!source.includes("function loadJapaneseTokenizer()"),
+    "the main thread must not initialize or parse the Kuromoji dictionary");
+  console.log("PASS: Japanese pronunciation conversion and off-main-thread tokenizer isolation.");
 })().catch(error => {
   console.error(error);
   process.exitCode = 1;

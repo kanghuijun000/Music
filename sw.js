@@ -1,12 +1,13 @@
 const CACHE_PREFIX="music-pwa-";
-const CACHE_VERSION="jp-pronunciation-20261206-1";
+const CACHE_VERSION="jp-pronunciation-worker-20261206-1";
 const CACHE_NAME=CACHE_PREFIX+CACHE_VERSION;
 const APP_SHELL=[
  "./",
  "./index.html",
  "./install.html",
  "./style.css",
- "./app.js?v=jp-pronunciation-20261206-1",
+ "./app.js?v=jp-pronunciation-worker-20261206-1",
+ "./japanese-pronunciation-worker.js",
  "./manifest.json",
  "./icons/music-icon.svg",
  "./icons/icon-192.svg",
