@@ -7,7 +7,7 @@ on:
       - ".github/workflows/first-line-calibration-tests.yml"
       - "tools/lyric_audio_verify.py"
       - "tools/lyric_audio_verify_test.py"
-      - "tools/first_line_runtime_test.js"
+      - "tools/first_line_runtime_test.js"\n      - "tools/japanese_lyrics_pronunciation_test.js"
       - "tools/lyric_cache_alias_test.js"
       - "tools/provider_timing_consensus.py"
       - "tools/provider_timing_consensus_test.py"
@@ -41,6 +41,6 @@ jobs:
       - name: Run identity and first-line timing tests
         run: |
           python tools/lyric_audio_verify_test.py
-          node tools/first_line_runtime_test.js
+          node tools/first_line_runtime_test.js\n          node tools/japanese_lyrics_pronunciation_test.js
           node tools/lyric_cache_alias_test.js
           python tools/provider_timing_consensus_test.py
