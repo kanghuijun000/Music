@@ -305,7 +305,7 @@ function getLyricsIdentity(video,identifiedTrack=null){
  // "artist - title" pair. Use this narrow form only when a Japanese title alias
  // and an explicit lyric label independently confirm the format.
  const hasJapaneseTitleAlias=parentheticalAliases.some(alias=>hasJapaneseKana(alias));
- const localizedJapaneseTitle=raw.match(/^.{1,120}?[:：]\\s*(.{2,100}?)\\s*[-–—]\\s*(.{1,140})$/);
+ const localizedJapaneseTitle=raw.match(/^.{1,120}?[:：]\s*(.{2,100}?)\s*[-–—]\s*(.{1,140})$/);
  if(!artistKnown&&hasExplicitLyricsLabel&&hasJapaneseTitleAlias&&localizedJapaneseTitle){
   const candidateArtist=String(localizedJapaneseTitle[1]||"").trim();
   const candidateTitle=String(localizedJapaneseTitle[2]||"").trim();
