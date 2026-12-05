@@ -1541,97 +1541,41 @@ function setLyricsDiagnostics(entries,summary){
 // Japanese lyric pronunciation is an optional display layer.
 // It never edits lyricState, provider data, or the existing synced-lyric cache.
 const JAPANESE_PRONUNCIATION_CACHE_KEY="music_jp_pronunciation_cache_v1";
-const JAPANESE_PRONUNCIATION_VERSION="kuromoji-0.1.2-ko-v4";
-const JAPANESE_KUROMOJI_ATTEMPT_TIMEOUT_MS=12000;
-const JAPANESE_KUROMOJI_TOTAL_TIMEOUT_MS=45000;
-const JAPANESE_KUROMOJI_SOURCES=[
- {script:"https://cdn.jsdelivr.net/npm/kuromoji@0.1.2/build/kuromoji.js",dict:"https://cdn.jsdelivr.net/npm/kuromoji@0.1.2/dict/"},
- {script:"https://unpkg.com/kuromoji@0.1.2/build/kuromoji.js",dict:"https://unpkg.com/kuromoji@0.1.2/dict/"}
-];
-let japaneseTokenizerInstance=null;
-let japaneseTokenizerPromise=null;
-let japanesePronunciationCacheLoaded=false;
-const japanesePronunciationCache=new Map();
-function hasJapaneseKana(value){return /[ぁ-ゖァ-ヺーｦ-ﾟ]/u.test(String(value||"").normalize("NFKC"));}
-function hasJapaneseText(value,songTitle=""){
- const text=String(value||"").normalize("NFKC");
- return hasJapaneseKana(text)||(/[一-龯々〆ヵヶ]/u.test(text)&&hasJapaneseKana(songTitle));
-}
-function loadJapaneseTokenizer(){
- if(japaneseTokenizerInstance)return Promise.resolve(japaneseTokenizerInstance);
- if(japaneseTokenizerPromise)return japaneseTokenizerPromise;
- let activeScript=null;
- japaneseTokenizerPromise=new Promise((resolve,reject)=>{
-  let settled=false,scriptIndex=0,dictionaryIndex=0;
-  const finish=(error,tokenizer)=>{
-   if(settled)return;settled=true;clearTimeout(totalTimer);
-   if(error&&activeScript&&!window.kuromoji?.builder){activeScript.remove();activeScript=null;}
-   if(error)reject(error);else{japaneseTokenizerInstance=tokenizer;resolve(tokenizer);}
-  };
-  const totalTimer=setTimeout(()=>finish(new Error("Kuromoji load timed out")),JAPANESE_KUROMOJI_TOTAL_TIMEOUT_MS);
-  const buildWithDictionary=()=>{
-   if(settled)return;
-   const source=JAPANESE_KUROMOJI_SOURCES[dictionaryIndex];
-   let attemptSettled=false;
-   const attemptTimer=setTimeout(()=>{
-    if(settled||attemptSettled)return;
-    attemptSettled=true;
-    if(dictionaryIndex+1<JAPANESE_KUROMOJI_SOURCES.length){dictionaryIndex++;buildWithDictionary();return;}
-    finish(new Error("Japanese dictionary load timed out"));
-   },JAPANESE_KUROMOJI_ATTEMPT_TIMEOUT_MS);
-   const complete=(error,tokenizer)=>{
-    if(settled||attemptSettled)return;
-    attemptSettled=true;clearTimeout(attemptTimer);
-    if(error||!tokenizer){
-     if(dictionaryIndex+1<JAPANESE_KUROMOJI_SOURCES.length){dictionaryIndex++;buildWithDictionary();return;}
-     finish(error||new Error("Japanese dictionary unavailable"));return;
-    }
-    finish(null,tokenizer);
-   };
-   try{window.kuromoji.builder({dicPath:source.dict}).build(complete);}
-   catch(error){complete(error,null);}
-  };
-  const build=()=>{
-   if(settled)return;
-   if(!window.kuromoji?.builder){loadScript();return;}
-   dictionaryIndex=0;
-   buildWithDictionary();
-  };
-  const loadScript=()=>{
-   if(settled)return;
-   if(window.kuromoji?.builder){build();return;}
-   if(scriptIndex>=JAPANESE_KUROMOJI_SOURCES.length){finish(new Error("Kuromoji script unavailable from all configured sources"));return;}
-   const index=scriptIndex;
-   const script=document.createElement("script");
-   activeScript=script;
-   script.src=JAPANESE_KUROMOJI_SOURCES[index].script;
-   script.async=true;
-   script.dataset.musicKuromoji="true";
-   const failScript=()=>{
-    if(settled||index!==scriptIndex)return;
-    script.remove();if(activeScript===script)activeScript=null;
-    scriptIndex=index+1;loadScript();
-   };
-   const scriptTimer=setTimeout(failScript,JAPANESE_KUROMOJI_ATTEMPT_TIMEOUT_MS);
-   script.onload=()=>{
-    clearTimeout(scriptTimer);
-    if(settled||index!==scriptIndex)return;
-    if(window.kuromoji?.builder){build();return;}
-    failScript();
-   };
-   script.onerror=()=>{
-    clearTimeout(scriptTimer);
-    failScript();
-   };
-   document.head.append(script);
-  };
-  if(window.kuromoji?.builder)build();else loadScript();
- }).catch(error=>{
-  japaneseTokenizerPromise=null;
-  if(activeScript&&!window.kuromoji?.builder)activeScript.remove();
-  throw error;
+const JAPANESE_PRONUNCIATION_VERSION="kuromoji-0.1.2-ko-v5-worker";
+let japaneseTokenizerWorker=null;
+let japaneseTokenizerRequestId=0;
+const japaneseTokenizerRequests=new Map();
+function requestJapaneseTokens(line){
+ return new Promise((resolve,reject)=>{
+  try{
+   if(typeof Worker!=="function")throw new Error("Web Worker is unavailable");
+   if(!japaneseTokenizerWorker){
+    japaneseTokenizerWorker=new Worker(new URL("japanese-pronunciation-worker.js",location.href));
+    japaneseTokenizerWorker.onmessage=event=>{
+     const data=event.data||{},pending=japaneseTokenizerRequests.get(data.id);
+     if(!pending)return;
+     clearTimeout(pending.timer);japaneseTokenizerRequests.delete(data.id);
+     if(data.error)pending.reject(new Error(data.error));
+     else pending.resolve(Array.isArray(data.tokens)?data.tokens:[]);
+    };
+    japaneseTokenizerWorker.onerror=event=>{
+     const error=new Error(event.message||"Japanese pronunciation worker failed");
+     for(const pending of japaneseTokenizerRequests.values()){clearTimeout(pending.timer);pending.reject(error);}
+     japaneseTokenizerRequests.clear();
+     japaneseTokenizerWorker?.terminate();japaneseTokenizerWorker=null;
+    };
+   }
+   const id=++japaneseTokenizerRequestId;
+   const timer=setTimeout(()=>{
+    const pending=japaneseTokenizerRequests.get(id);
+    if(!pending)return;
+    japaneseTokenizerRequests.delete(id);
+    pending.reject(new Error("Japanese pronunciation worker timed out"));
+   },60000);
+   japaneseTokenizerRequests.set(id,{resolve,reject,timer});
+   japaneseTokenizerWorker.postMessage({id,line:String(line||"")});
+  }catch(error){reject(error);}
  });
- return japaneseTokenizerPromise;
 }
 function loadJapanesePronunciationCache(){
  if(japanesePronunciationCacheLoaded)return;japanesePronunciationCacheLoaded=true;
@@ -1739,9 +1683,9 @@ function attachJapanesePronunciation(row,line,videoId,requestToken){
   const direct=convertJapaneseLyricLine(null,line);
   if(direct){saveJapanesePronunciation(line,direct,videoId);append(direct);return;}
  }
- loadJapaneseTokenizer().then(tokenizer=>{
+ requestJapaneseTokens(line).then(tokens=>{
   if(currentVideoId!==videoId||lyricLoadToken!==requestToken||!row.isConnected)return;
-  const pronunciation=convertJapaneseLyricLine(tokenizer,line);if(!pronunciation)return;
+  const pronunciation=convertJapaneseLyricLine({tokenize:()=>tokens},line);if(!pronunciation)return;
   saveJapanesePronunciation(line,pronunciation,videoId);append(pronunciation);
  }).catch(error=>console.warn("Japanese lyric pronunciation unavailable; original lyric remains visible:",error?.message||error));
 }
