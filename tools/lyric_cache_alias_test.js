@@ -268,6 +268,16 @@ if (buzzSubtitleIdentity.title !== "비망록" || buzzSubtitleIdentity.artist !=
     (buzzSubtitleIdentity.searchTerms || []).includes("스물의 노래")) {
   throw new Error("A Korean parenthetical album subtitle leaked into global provider title searches");
 }
+const yoasobiIdentity = getLyricsIdentity({
+  id:"iALlbQqMJxA",
+  title:"YOASOBI | 밤을 달리다「夜に駆ける」 | 가사/자막",
+  channelTitle:"Hakhava"
+});
+if (yoasobiIdentity.title !== "밤을 달리다「夜に駆ける」" || yoasobiIdentity.artist !== "YOASOBI" ||
+    !(yoasobiIdentity.titles || []).includes("夜に駆ける") ||
+    !(yoasobiIdentity.searchTerms || []).includes("夜に駆ける")) {
+  throw new Error("Japanese corner-quoted original title was not extracted as an independent provider search alias");
+}
 const buzzIdentity = getLyricsIdentity({id:"buzz-video",title:"[가사]버즈2집 비망록",channelTitle:"Won Just"});
 if (buzzIdentity.title !== "비망록" || buzzIdentity.artist !== "버즈" || !(buzzIdentity.artistAliases || []).includes("Buzz")) {
   throw new Error("Buzz album-prefix title parsing failed");
