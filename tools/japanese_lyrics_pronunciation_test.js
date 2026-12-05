@@ -17,6 +17,12 @@ assert.equal(context.japaneseKanaToHangul("ひろいん"), "히로인");
 assert.equal(context.japaneseKanaToHangul("さくら"), "사쿠라");
 assert.equal(context.hasJapaneseKana("ヒロイン"), true);
 assert.equal(context.hasJapaneseKana("Hiroin"), false);
+assert.equal(context.hasJapaneseText("君"), true, "kanji-only Japanese lyric lines must be recognized");
+assert.equal(context.hasJapaneseText("夜に駆ける"), true);
+assert.equal(context.convertJapaneseLyricLine(null, "ヒロイン"), "히로인",
+  "kana-only lyrics must render Korean pronunciation without loading the dictionary");
+assert.equal(context.convertJapaneseLyricLine(null, "夜に駆ける"), null,
+  "kanji readings must not be guessed when the dictionary is unavailable");
 
 const tokenizer = {
   tokenize() {
@@ -43,4 +49,63 @@ const kanaTokenizer = {
 assert.equal(context.convertJapaneseLyricLine(kanaTokenizer, "夜に駆ける"), "요루니카케루",
   "dictionary readings should be converted to Korean phonetic Hangul");
 
-console.log("PASS: Japanese kana conversion, Hangul pronunciation, and safe unknown-kanji fallback.");
+(async () => {
+  const loaderStart = source.indexOf("const JAPANESE_PRONUNCIATION_CACHE_KEY=");
+  const loaderEnd = source.indexOf("function loadJapanesePronunciationCache()", loaderStart);
+  assert.ok(loaderStart >= 0 && loaderEnd > loaderStart, "Japanese tokenizer loader must exist");
+
+  const scriptRequests = [];
+  const dictionaryRequests = [];
+  const loaderContext = {
+    window: {},
+    setTimeout,
+    clearTimeout,
+    console,
+    document: {
+      createElement() {
+        return { dataset: {}, remove() {} };
+      },
+      head: {
+        append(script) {
+          scriptRequests.push(script.src);
+          queueMicrotask(() => {
+            if (script.src.includes("cdn.jsdelivr.net")) {
+              script.onerror();
+              return;
+            }
+            loaderContext.window.kuromoji = {
+              builder({ dicPath }) {
+                dictionaryRequests.push(dicPath);
+                return {
+                  build(callback) {
+                    queueMicrotask(() => {
+                      if (dicPath.includes("cdn.jsdelivr.net")) {
+                        callback(new Error("primary dictionary unavailable"), null);
+                      } else {
+                        callback(null, tokenizer);
+                      }
+                    });
+                  }
+                };
+              }
+            };
+            script.onload();
+          });
+        }
+      }
+    }
+  };
+  vm.createContext(loaderContext);
+  vm.runInContext(source.slice(loaderStart, loaderEnd), loaderContext);
+  const loadedTokenizer = await loaderContext.loadJapaneseTokenizer();
+  assert.equal(loadedTokenizer, tokenizer, "the alternate CDN and dictionary should initialize Kuromoji");
+  assert.equal(scriptRequests.length, 2, "the script loader should fall back after the primary CDN fails");
+  assert.equal(dictionaryRequests.length, 2, "the dictionary loader should fall back after the primary dictionary fails");
+  assert.ok(scriptRequests[1].includes("unpkg.com"), "the secondary script source should be used");
+  assert.ok(dictionaryRequests[1].includes("unpkg.com"), "the secondary dictionary source should be used");
+
+  console.log("PASS: Japanese title pronunciation conversion, kana-only fallback, and dual-CDN tokenizer recovery.");
+})().catch(error => {
+  console.error(error);
+  process.exitCode = 1;
+});
