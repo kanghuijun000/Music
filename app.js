@@ -1540,6 +1540,8 @@ function setLyricsDiagnostics(entries,summary){
 // It never edits lyricState, provider data, or the existing synced-lyric cache.
 const JAPANESE_PRONUNCIATION_CACHE_KEY="music_jp_pronunciation_cache_v1";
 const JAPANESE_PRONUNCIATION_VERSION="kuromoji-0.1.2-ko-v4";
+const JAPANESE_KUROMOJI_ATTEMPT_TIMEOUT_MS=12000;
+const JAPANESE_KUROMOJI_TOTAL_TIMEOUT_MS=45000;
 const JAPANESE_KUROMOJI_SOURCES=[
  {script:"https://cdn.jsdelivr.net/npm/kuromoji@0.1.2/build/kuromoji.js",dict:"https://cdn.jsdelivr.net/npm/kuromoji@0.1.2/dict/"},
  {script:"https://unpkg.com/kuromoji@0.1.2/build/kuromoji.js",dict:"https://unpkg.com/kuromoji@0.1.2/dict/"}
@@ -1560,50 +1562,66 @@ function loadJapaneseTokenizer(){
  japaneseTokenizerPromise=new Promise((resolve,reject)=>{
   let settled=false,scriptIndex=0,dictionaryIndex=0;
   const finish=(error,tokenizer)=>{
-   if(settled)return;settled=true;clearTimeout(timeout);
+   if(settled)return;settled=true;clearTimeout(totalTimer);
+   if(error&&activeScript&&!window.kuromoji?.builder){activeScript.remove();activeScript=null;}
    if(error)reject(error);else{japaneseTokenizerInstance=tokenizer;resolve(tokenizer);}
   };
-  const timeout=setTimeout(()=>finish(new Error("Kuromoji load timed out")),35000);
+  const totalTimer=setTimeout(()=>finish(new Error("Kuromoji load timed out")),JAPANESE_KUROMOJI_TOTAL_TIMEOUT_MS);
+  const buildWithDictionary=()=>{
+   if(settled)return;
+   const source=JAPANESE_KUROMOJI_SOURCES[dictionaryIndex];
+   let attemptSettled=false;
+   const attemptTimer=setTimeout(()=>{
+    if(settled||attemptSettled)return;
+    attemptSettled=true;
+    if(dictionaryIndex+1<JAPANESE_KUROMOJI_SOURCES.length){dictionaryIndex++;buildWithDictionary();return;}
+    finish(new Error("Japanese dictionary load timed out"));
+   },JAPANESE_KUROMOJI_ATTEMPT_TIMEOUT_MS);
+   const complete=(error,tokenizer)=>{
+    if(settled||attemptSettled)return;
+    attemptSettled=true;clearTimeout(attemptTimer);
+    if(error||!tokenizer){
+     if(dictionaryIndex+1<JAPANESE_KUROMOJI_SOURCES.length){dictionaryIndex++;buildWithDictionary();return;}
+     finish(error||new Error("Japanese dictionary unavailable"));return;
+    }
+    finish(null,tokenizer);
+   };
+   try{window.kuromoji.builder({dicPath:source.dict}).build(complete);}
+   catch(error){complete(error,null);}
+  };
   const build=()=>{
    if(settled)return;
    if(!window.kuromoji?.builder){loadScript();return;}
-   const buildWithDictionary=()=>{
-    if(settled)return;
-    const source=JAPANESE_KUROMOJI_SOURCES[dictionaryIndex];
-    try{
-     window.kuromoji.builder({dicPath:source.dict}).build((error,tokenizer)=>{
-      if(settled)return;
-      if(error||!tokenizer){
-       if(dictionaryIndex+1<JAPANESE_KUROMOJI_SOURCES.length){dictionaryIndex++;buildWithDictionary();return;}
-       finish(error||new Error("Japanese dictionary unavailable"));return;
-      }
-      finish(null,tokenizer);
-     });
-    }catch(error){
-     if(dictionaryIndex+1<JAPANESE_KUROMOJI_SOURCES.length){dictionaryIndex++;buildWithDictionary();return;}
-     finish(error);
-    }
-   };
+   dictionaryIndex=0;
    buildWithDictionary();
   };
   const loadScript=()=>{
    if(settled)return;
    if(window.kuromoji?.builder){build();return;}
    if(scriptIndex>=JAPANESE_KUROMOJI_SOURCES.length){finish(new Error("Kuromoji script unavailable from all configured sources"));return;}
-   activeScript=document.createElement("script");
-   activeScript.src=JAPANESE_KUROMOJI_SOURCES[scriptIndex].script;
-   activeScript.async=true;
-   activeScript.dataset.musicKuromoji="true";
-   activeScript.onload=()=>{
-    if(settled)return;
+   const index=scriptIndex;
+   const script=document.createElement("script");
+   activeScript=script;
+   script.src=JAPANESE_KUROMOJI_SOURCES[index].script;
+   script.async=true;
+   script.dataset.musicKuromoji="true";
+   const failScript=()=>{
+    if(settled||index!==scriptIndex)return;
+    script.remove();if(activeScript===script)activeScript=null;
+    scriptIndex=index+1;loadScript();
+   };
+   const scriptTimer=setTimeout(failScript,JAPANESE_KUROMOJI_ATTEMPT_TIMEOUT_MS);
+   script.onload=()=>{
+    clearTimeout(scriptTimer);
+    if(settled||index!==scriptIndex)return;
     if(window.kuromoji?.builder){build();return;}
-    activeScript.remove();activeScript=null;scriptIndex++;loadScript();
+    failScript();
    };
-   activeScript.onerror=()=>{
-    if(settled)return;
-    activeScript.remove();activeScript=null;scriptIndex++;loadScript();
+   script.onerror=()=>{
+    clearTimeout(scriptTimer);
+    failScript();
    };
-   document.head.append(activeScript);
+   document.head.append(script);
   };
   if(window.kuromoji?.builder)build();else loadScript();
  }).catch(error=>{
