@@ -49,8 +49,9 @@ const names = [
   "isCreditMetadata",
   "restoreRomanizedKoreanSync",
   "requiresHangulLyricsScript",
+  "hasJapaneseKana",
 ];
-const code = `const LYRIC_WORD_ANCHOR_MAX_ADJUSTMENT_SECONDS = 0.30;\nconst LYRIC_WORD_ANCHOR_LEGACY_SECONDS = 0.12;\nconst ARTIST_IDENTITY_ALIASES = [["버즈", "buzz"], ["카더가든", "car the garden"], ["너드커넥션", "nerd connection"], ["범진", "beomjin", "beom jin", "beom-jin"]];\n` + names.map(extractFunction).join("\n") + String.raw`
+const code = `const LYRIC_WORD_ANCHOR_MAX_ADJUSTMENT_SECONDS = 0.30;\nconst LYRIC_WORD_ANCHOR_LEGACY_SECONDS = 0.12;\nconst ARTIST_IDENTITY_ALIASES = [["버즈", "buzz"], ["카더가든", "car the garden"], ["너드커넥션", "nerd connection"], ["범진", "beomjin", "beom jin", "beom-jin"], ["back number", "백넘버"]];\n` + names.map(extractFunction).join("\n") + String.raw`
 const missingOffsetLines = normalizeVideoBoundLyricsToSongTimeline([{time:10,text:"line"}], null);
 if (missingOffsetLines.length !== 0) throw new Error("A missing video-to-song offset must not promote video-bound lyrics");
 const normalizedWithMissingWord = normalizeVideoBoundLyricsToSongTimeline([
@@ -246,6 +247,26 @@ const dittoPerformanceIdentity = getLyricsIdentity({
 });
 if (dittoPerformanceIdentity.title !== "Ditto" || dittoPerformanceIdentity.artist !== "NewJeans") {
   throw new Error("Quoted artist/title parsing failed for a performance video");
+}
+const heroineIdentity = getLyricsIdentity({
+  id:"U7pccqyUIr8",
+  title:"눈이 예쁘다고 웃는 네가 좋아❄️: 백넘버 - 히로인(ヒロイン) [가사/발음/한글 자막/해석]",
+  channelTitle:"한본냥"
+});
+if (heroineIdentity.title !== "히로인" || heroineIdentity.artist !== "백넘버" ||
+    !heroineIdentity.artistKnown || !artistIdentityMatches(heroineIdentity.artist, "back number", 1) ||
+    !(heroineIdentity.titles || []).includes("ヒロイン") ||
+    !(heroineIdentity.searchTerms || []).includes("ヒロイン")) {
+  throw new Error("Japanese lyric-curator subtitle prefix was not separated from back number — ヒロイン identity");
+}
+const buzzSubtitleIdentity = getLyricsIdentity({
+  id:"buzz-memo-subtitle",
+  title:"버즈 - 비망록 (스물의 노래) (가사)",
+  channelTitle:"Music Channel"
+});
+if (buzzSubtitleIdentity.title !== "비망록" || buzzSubtitleIdentity.artist !== "버즈" ||
+    (buzzSubtitleIdentity.searchTerms || []).includes("스물의 노래")) {
+  throw new Error("A Korean parenthetical album subtitle leaked into global provider title searches");
 }
 const buzzIdentity = getLyricsIdentity({id:"buzz-video",title:"[가사]버즈2집 비망록",channelTitle:"Won Just"});
 if (buzzIdentity.title !== "비망록" || buzzIdentity.artist !== "버즈" || !(buzzIdentity.artistAliases || []).includes("Buzz")) {
