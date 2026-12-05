@@ -77,7 +77,7 @@ assert.equal(context.convertJapaneseLyricLine(kanaTokenizer, "夜に駆ける"),
           scriptRequests.push(script.src);
           queueMicrotask(() => {
             if (script.src.includes("cdn.jsdelivr.net")) {
-              script.onerror();
+              // Simulate a primary script request that never resolves.
               return;
             }
             loaderContext.window.kuromoji = {
@@ -85,13 +85,11 @@ assert.equal(context.convertJapaneseLyricLine(kanaTokenizer, "夜に駆ける"),
                 dictionaryRequests.push(dicPath);
                 return {
                   build(callback) {
-                    queueMicrotask(() => {
-                      if (dicPath.includes("cdn.jsdelivr.net")) {
-                        callback(new Error("primary dictionary unavailable"), null);
-                      } else {
-                        callback(null, tokenizer);
-                      }
-                    });
+                    if (dicPath.includes("cdn.jsdelivr.net")) {
+                      // Simulate a primary dictionary request that never calls back.
+                      return;
+                    }
+                    queueMicrotask(() => callback(null, tokenizer));
                   }
                 };
               }
@@ -103,7 +101,11 @@ assert.equal(context.convertJapaneseLyricLine(kanaTokenizer, "夜に駆ける"),
     }
   };
   vm.createContext(loaderContext);
-  vm.runInContext(source.slice(loaderStart, loaderEnd), loaderContext);
+  let loaderSource = source.slice(loaderStart, loaderEnd);
+  loaderSource = loaderSource
+    .replace("const JAPANESE_KUROMOJI_ATTEMPT_TIMEOUT_MS=12000;", "const JAPANESE_KUROMOJI_ATTEMPT_TIMEOUT_MS=20;")
+    .replace("const JAPANESE_KUROMOJI_TOTAL_TIMEOUT_MS=45000;", "const JAPANESE_KUROMOJI_TOTAL_TIMEOUT_MS=1000;");
+  vm.runInContext(loaderSource, loaderContext);
   const loadedTokenizer = await loaderContext.loadJapaneseTokenizer();
   assert.equal(loadedTokenizer, tokenizer, "the alternate CDN and dictionary should initialize Kuromoji");
   assert.equal(scriptRequests.length, 2, "the script loader should fall back after the primary CDN fails");
