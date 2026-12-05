@@ -88,12 +88,18 @@ def identify(video_id):
             artist=quoted.group(1).strip()
             track=quoted.group(2).strip()
         else:
-            localized_japanese=re.match(r"^.{1,120}?[:：]\s*(.{2,100}?)\s*[-–—]\s*(.+)$",cleaned)
-            if localized_japanese and re.search(r"[ぁ-ゖァ-ヺ]",title):
-                artist=localized_japanese.group(1).strip()
-                japanese_title_alias=re.search(r"\(([^)]*[ぁ-ゖァ-ヺ][^)]*)\)",title)
-                track=japanese_title_alias.group(1).strip() if japanese_title_alias else localized_japanese.group(2).strip()
+            japanese_quoted_title=re.search(r"[「『]([^「」『』]*[ぁ-ゖァ-ヺ一-龯々〆ヵヶ][^「」『』]*)[」』]",title)
+            pipe_parts=[part.strip() for part in re.split(r"\s*[|｜]\s*",cleaned) if part.strip()]
+            if japanese_quoted_title and len(pipe_parts)>=2:
+                artist=pipe_parts[0]
+                track=japanese_quoted_title.group(1).strip()
             else:
+                localized_japanese=re.match(r"^.{1,120}?[:：]\s*(.{2,100}?)\s*[-–—]\s*(.+)$",cleaned)
+                if localized_japanese and re.search(r"[ぁ-ゖァ-ヺ]",title):
+                    artist=localized_japanese.group(1).strip()
+                    japanese_title_alias=re.search(r"\(([^)]*[ぁ-ゖァ-ヺ][^)]*)\)",title)
+                    track=japanese_title_alias.group(1).strip() if japanese_title_alias else localized_japanese.group(2).strip()
+                else:
                 match=re.match(r"^(.+?)\s*[-–—]\s*(.+)$",cleaned)
                 if match:
                     artist=match.group(1).strip()
