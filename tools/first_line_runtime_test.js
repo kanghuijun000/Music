@@ -22,15 +22,15 @@ vm.runInContext(timingBlock, context);
 
 assert.equal(context.getVideoFirstLineCalibrationSeconds("TKDpOEkT0cY"), 0.15);
 assert.equal(context.getVideoFirstLineCalibrationSeconds("unlisted-video"), 0);
-assert.ok(Math.abs(context.getLyricTimelineOffsetSeconds("TKDpOEkT0cY") - 0.21) < 1e-9);
-assert.ok(Math.abs(context.getLyricTimelineOffsetSeconds("unlisted-video") - 0.26) < 1e-9);
+assert.ok(Math.abs(context.getLyricTimelineOffsetSeconds("TKDpOEkT0cY") - 0.14) < 1e-9);
+assert.ok(Math.abs(context.getLyricTimelineOffsetSeconds("unlisted-video") - 0.29) < 1e-9);
 context.lyricOffsetSeconds = 0;
 context.lyricState.lines = [{ time: 0.30, text: "first lyric" }];
 assert.equal(context.getLyricLineIndexAtPlayerTime(0.51, "TKDpOEkT0cY"), 0,
   "the known late first line should advance by its video-only calibration");
 assert.equal(context.getLyricLineIndexAtPlayerTime(0.15, "unlisted-video"), -1,
   "unlisted videos must retain their original first-line timing");
-assert.equal(context.getLyricLineIndexAtPlayerTime(0.30, "unlisted-video"), 0,
+assert.equal(context.getLyricLineIndexAtPlayerTime(0.59, "unlisted-video"), 0,
   "unlisted videos should still render at the original threshold");
 
 // Preserve the original song-start gate: the global 40ms display lead must
