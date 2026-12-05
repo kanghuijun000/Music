@@ -49,6 +49,8 @@ FIXED = [
     {"name": "밤편지 — IU (lyric video)", "video_id": "EjMTw4xLcBI", "audio_check": False, "seconds": 25},
     {"name": "조용히 완전히 영원히 — Nerd Connection (official lyrics video)", "video_id": "1q2fBL1LqZI", "audio_check": False, "seconds": 25},
     {"name": "Home Sweet Home — Car, the garden (lyric upload)", "video_id": "9ZAmRR6mDpU", "audio_check": False, "seconds": 25},
+    {"name": "밤을 달리다 — YOASOBI (Japanese pronunciation target)", "video_id": "iALlbQqMJxA", "expect_japanese_pronunciation": True, "audio_check": False, "seconds": 45},
+    {"name": "히로인 — back number (Japanese title identity target)", "video_id": "U7pccqyUIr8", "expect_japanese_pronunciation": True, "audio_check": False, "seconds": 45},
     {"name": "Home Sweet Home — Car, the garden (official audio)", "video_id": "MV9kclfajk8", "audio_check": True, "seconds": 45},
     {"name": "TICK TOCK — SMTM12 (original lyric upload)", "video_id": "Nx9pNz6-Wns", "audio_check": False, "seconds": 25},
     {"name": "Sold Out — Hawk Nelson (alternate lyric video)", "video_id": "aW0xVc4CsL8", "audio_check": True, "seconds": 70},
@@ -118,6 +120,8 @@ def main():
                 command += ["--query", test["query"]]
             if not test.get("audio_check", True):
                 command.append("--skip-audio")
+            if test.get("expect_japanese_pronunciation") and args.commit.upper() == "HEAD":
+                command.append("--require-japanese-pronunciation")
             try:
                 probe_path = ROOT / "youtube-audio-probe-report.json"
                 probe_path.unlink(missing_ok=True)
@@ -140,6 +144,10 @@ def main():
                     "latin_only_timed_line_count": detail.get("latin_only_timed_line_count", 0),
                     "hangul_plain_line_count": detail.get("hangul_plain_line_count", 0),
                     "latin_only_plain_line_count": detail.get("latin_only_plain_line_count", 0),
+                    "japanese_original_line_count": detail.get("japanese_original_line_count", 0),
+                    "japanese_pronunciation_line_count": detail.get("japanese_pronunciation_line_count", 0),
+                    "expect_japanese_pronunciation": bool(test.get("expect_japanese_pronunciation", False)),
+                    "japanese_pronunciation_verified": detail.get("japanese_pronunciation_verified"),
                     "expect_hangul_timed": bool(test.get("expect_hangul_timed", False)),
                     "plain_lyrics_present": detail.get("app_renderer", {}).get("plain_lyrics_present", False),
                     "timing_basis": detail.get("app_renderer", {}).get("timing_basis"),
@@ -175,6 +183,7 @@ def main():
         "songs_tested": len(results),
         "hangul_timed_lyrics_loaded": sum(1 for x in results if int(x.get("hangul_timed_line_count") or 0) >= 2),
         "hangul_plain_lyrics_loaded": sum(1 for x in results if int(x.get("hangul_plain_line_count") or 0) >= 2),
+        "japanese_pronunciation_passed": sum(1 for x in results if x.get("japanese_pronunciation_verified") is True),
         "synced_lyrics_loaded": sum(1 for x in results if int(x.get("timed_line_count") or 0) >= 2),
         "plain_only": sum(1 for x in results if x.get("plain_lyrics_present") and int(x.get("timed_line_count") or 0) < 2),
         "no_lyrics_loaded": sum(1 for x in results if not x.get("plain_lyrics_present") and int(x.get("timed_line_count") or 0) < 2),

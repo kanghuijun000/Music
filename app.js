@@ -187,7 +187,7 @@ function trackText(value){return String(value||"").toLocaleLowerCase().normalize
 function trackSimilarity(a,b){const x=trackText(a),y=trackText(b);if(!x||!y)return 0;if(x===y)return 1;if(x.includes(y)||y.includes(x))return Math.min(x.length,y.length)/Math.max(x.length,y.length);const xs=new Set(x.split(" ")),ys=new Set(y.split(" "));return [...xs].filter(v=>ys.has(v)).length/Math.max(xs.size,ys.size);}
  // Verified artist-name aliases allow the same catalog track to be shared
  // across Korean/English channel metadata without relaxing song matching.
- const ARTIST_IDENTITY_ALIASES=[["버즈","buzz"],["카더가든","car the garden"],["너드커넥션","nerd connection"],["범진","beomjin","beom jin","beom-jin"],["허각","huh gak","heo gak"]];
+ const ARTIST_IDENTITY_ALIASES=[["버즈","buzz"],["카더가든","car the garden"],["너드커넥션","nerd connection"],["범진","beomjin","beom jin","beom-jin"],["허각","huh gak","heo gak"],["back number","백넘버"]];
  function canonicalArtistIdentity(value){
   const normalized=trackText(value);
   if(!normalized)return "";
@@ -261,8 +261,10 @@ function getLyricsIdentity(video,identifiedTrack=null){
  const identityTitleSource=originalTitle.replace(/\s*\[[^\]]*\]\s*$/,"").trim();
  const hasExplicitLyricsLabel=/(?:\[[^\]]*(?:가사|lyrics?)[^\]]*\]|\([^)]*(?:가사|lyrics?)[^)]*\)|\b(?:lyrics?)\b|가사)/i.test(originalTitle);
  const leadingParentheticalArtist=identityTitleSource.match(/^\s*([^()]+?)\s*\(([^()]*)\)\s*[-–—|]\s*(.+?)\s*$/);
- const parentheticalAliases=[...originalTitle.matchAll(/\(([^()]*)\)/g)]
-  .map(match=>String(match[1]||"").trim())
+ const parentheticalAliases=[
+  ...[...originalTitle.matchAll(/\(([^()]*)\)/g)].map(match=>String(match[1]||"").trim()),
+  ...[...originalTitle.matchAll(/[「『]([^「」『』]+)[」』]/g)].map(match=>String(match[1]||"").trim())
+ ]
   .filter(value=>value
    &&!/(?:official|lyrics?|가사|audio|video|뮤직비디오|뮤비|live|performance|remaster(?:ed)?|4k|hd|color coded)/i.test(value)
    &&!/^(?:prod\.?|produced by|feat\.?|ft\.?|featuring)\b/i.test(value)
@@ -300,6 +302,19 @@ function getLyricsIdentity(video,identifiedTrack=null){
   queries=[{title,artist:rest},{title:rest,artist:title},{title,artist:""},{title:rest,artist:""}];
  }else if(!generic&&isTopic){
   artist=channel;artistKnown=Boolean(channel);
+ }
+ // Some Japanese lyric uploads prepend a Korean subtitle before the actual
+ // "artist - title" pair. Use this narrow form only when a Japanese title alias
+ // and an explicit lyric label independently confirm the format.
+ const hasJapaneseTitleAlias=parentheticalAliases.some(alias=>hasJapaneseKana(alias));
+ const localizedJapaneseTitle=raw.match(/^.{1,120}?[:：]\s*(.{2,100}?)\s*[-–—]\s*(.{1,140})$/);
+ if(!artistKnown&&hasExplicitLyricsLabel&&hasJapaneseTitleAlias&&localizedJapaneseTitle){
+  const candidateArtist=String(localizedJapaneseTitle[1]||"").trim();
+  const candidateTitle=String(localizedJapaneseTitle[2]||"").trim();
+  if(candidateArtist&&candidateTitle){
+   title=candidateTitle;artist=candidateArtist;artistKnown=true;
+   queries=[{title,artist},{title,artist:""}];
+  }
  }
  // Quoted song names are common in curator titles such as
  // "NewJeans 'Ditto' Lyrics". Only trust this form when a lyric label is present.
@@ -457,6 +472,8 @@ if(leadingParentheticalArtist&&!artistKnown){
  // Commas can be part of one artist name; add only known whole-name aliases.
  if(trackText(artist)==="car the garden")artistAliases.push("카더가든");
  if(trackText(artist)==="카더가든")artistAliases.push("Car, the garden");
+ if(trackText(artist)==="백넘버")artistAliases.push("back number");
+ if(trackText(artist)==="back number")artistAliases.push("백넘버");
  artistAliases=[...new Set(artistAliases.filter(Boolean))];
  if(artistKnown){
   for(const alias of artistAliases){
@@ -482,9 +499,12 @@ if(leadingParentheticalArtist&&!artistKnown){
   const term=String(value||"").replace(/\s+/g," ").trim();
   if(term&&term!==title&&!searchTerms.some(item=>trackText(item)===trackText(term)))searchTerms.push(term);
  };
- // Parenthetical translations/alternate titles are valid search aliases,
- // but keep the original title first and do not replace its identity.
- for(const alias of titleAliases)addSearchTerm(alias);
+ // Parenthetical aliases are added to provider free-text searches only when
+ // either side is Japanese. Korean album subtitles such as "스물의 노래"
+ // must not become extra global song-title searches.
+ for(const alias of titleAliases){
+  if(hasJapaneseKana(title)||hasJapaneseKana(alias))addSearchTerm(alias);
+ }
  if(titleMetadata.featuredArtists.length)addSearchTerm(title+" "+titleMetadata.featuredArtists.join(" "));
  if(titleMetadata.producerNames.length)addSearchTerm(title+" "+titleMetadata.producerNames.join(" "));
  if(titleMetadata.contextTags.length)addSearchTerm(title+" "+titleMetadata.contextTags.join(" "));
@@ -1521,46 +1541,95 @@ function setLyricsDiagnostics(entries,summary){
 // Japanese lyric pronunciation is an optional display layer.
 // It never edits lyricState, provider data, or the existing synced-lyric cache.
 const JAPANESE_PRONUNCIATION_CACHE_KEY="music_jp_pronunciation_cache_v1";
-const JAPANESE_PRONUNCIATION_VERSION="kuromoji-0.1.2-ko-v3";
-const JAPANESE_KUROMOJI_SCRIPT="https://cdn.jsdelivr.net/npm/kuromoji@0.1.2/build/kuromoji.js";
-const JAPANESE_KUROMOJI_DICT="https://cdn.jsdelivr.net/npm/kuromoji@0.1.2/dict/";
+const JAPANESE_PRONUNCIATION_VERSION="kuromoji-0.1.2-ko-v4";
+const JAPANESE_KUROMOJI_ATTEMPT_TIMEOUT_MS=12000;
+const JAPANESE_KUROMOJI_TOTAL_TIMEOUT_MS=45000;
+const JAPANESE_KUROMOJI_SOURCES=[
+ {script:"https://cdn.jsdelivr.net/npm/kuromoji@0.1.2/build/kuromoji.js",dict:"https://cdn.jsdelivr.net/npm/kuromoji@0.1.2/dict/"},
+ {script:"https://unpkg.com/kuromoji@0.1.2/build/kuromoji.js",dict:"https://unpkg.com/kuromoji@0.1.2/dict/"}
+];
 let japaneseTokenizerInstance=null;
 let japaneseTokenizerPromise=null;
 let japanesePronunciationCacheLoaded=false;
 const japanesePronunciationCache=new Map();
 function hasJapaneseKana(value){return /[ぁ-ゖァ-ヺーｦ-ﾟ]/u.test(String(value||"").normalize("NFKC"));}
+function hasJapaneseText(value,songTitle=""){
+ const text=String(value||"").normalize("NFKC");
+ return hasJapaneseKana(text)||(/[一-龯々〆ヵヶ]/u.test(text)&&hasJapaneseKana(songTitle));
+}
 function loadJapaneseTokenizer(){
  if(japaneseTokenizerInstance)return Promise.resolve(japaneseTokenizerInstance);
  if(japaneseTokenizerPromise)return japaneseTokenizerPromise;
+ let activeScript=null;
  japaneseTokenizerPromise=new Promise((resolve,reject)=>{
-  let settled=false,script=null;
+  let settled=false,scriptIndex=0,dictionaryIndex=0;
   const finish=(error,tokenizer)=>{
-   if(settled)return;settled=true;clearTimeout(timeout);
+   if(settled)return;settled=true;clearTimeout(totalTimer);
+   if(error&&activeScript&&!window.kuromoji?.builder){activeScript.remove();activeScript=null;}
    if(error)reject(error);else{japaneseTokenizerInstance=tokenizer;resolve(tokenizer);}
   };
-  const timeout=setTimeout(()=>finish(new Error("Kuromoji load timed out")),25000);
-  const build=()=>{
-   if(!window.kuromoji?.builder){finish(new Error("Kuromoji library unavailable"));return;}
-   try{
-    window.kuromoji.builder({dicPath:JAPANESE_KUROMOJI_DICT}).build((error,tokenizer)=>{
-     if(error||!tokenizer){finish(error||new Error("Japanese dictionary unavailable"));return;}
-     finish(null,tokenizer);
-    });
-   }catch(error){finish(error);}
+  const totalTimer=setTimeout(()=>finish(new Error("Kuromoji load timed out")),JAPANESE_KUROMOJI_TOTAL_TIMEOUT_MS);
+  const buildWithDictionary=()=>{
+   if(settled)return;
+   const source=JAPANESE_KUROMOJI_SOURCES[dictionaryIndex];
+   let attemptSettled=false;
+   const attemptTimer=setTimeout(()=>{
+    if(settled||attemptSettled)return;
+    attemptSettled=true;
+    if(dictionaryIndex+1<JAPANESE_KUROMOJI_SOURCES.length){dictionaryIndex++;buildWithDictionary();return;}
+    finish(new Error("Japanese dictionary load timed out"));
+   },JAPANESE_KUROMOJI_ATTEMPT_TIMEOUT_MS);
+   const complete=(error,tokenizer)=>{
+    if(settled||attemptSettled)return;
+    attemptSettled=true;clearTimeout(attemptTimer);
+    if(error||!tokenizer){
+     if(dictionaryIndex+1<JAPANESE_KUROMOJI_SOURCES.length){dictionaryIndex++;buildWithDictionary();return;}
+     finish(error||new Error("Japanese dictionary unavailable"));return;
+    }
+    finish(null,tokenizer);
+   };
+   try{window.kuromoji.builder({dicPath:source.dict}).build(complete);}
+   catch(error){complete(error,null);}
   };
-  script=document.querySelector("script[data-music-kuromoji]");
-  if(window.kuromoji?.builder){build();return;}
-  if(!script){
-   script=document.createElement("script");script.src=JAPANESE_KUROMOJI_SCRIPT;script.async=true;
-   script.dataset.musicKuromoji="true";script.onload=build;
-   script.onerror=()=>finish(new Error("Kuromoji script download failed"));document.head.append(script);
-  }else{
-   script.addEventListener("load",build,{once:true});
-   script.addEventListener("error",()=>finish(new Error("Kuromoji script download failed")),{once:true});
-  }
+  const build=()=>{
+   if(settled)return;
+   if(!window.kuromoji?.builder){loadScript();return;}
+   dictionaryIndex=0;
+   buildWithDictionary();
+  };
+  const loadScript=()=>{
+   if(settled)return;
+   if(window.kuromoji?.builder){build();return;}
+   if(scriptIndex>=JAPANESE_KUROMOJI_SOURCES.length){finish(new Error("Kuromoji script unavailable from all configured sources"));return;}
+   const index=scriptIndex;
+   const script=document.createElement("script");
+   activeScript=script;
+   script.src=JAPANESE_KUROMOJI_SOURCES[index].script;
+   script.async=true;
+   script.dataset.musicKuromoji="true";
+   const failScript=()=>{
+    if(settled||index!==scriptIndex)return;
+    script.remove();if(activeScript===script)activeScript=null;
+    scriptIndex=index+1;loadScript();
+   };
+   const scriptTimer=setTimeout(failScript,JAPANESE_KUROMOJI_ATTEMPT_TIMEOUT_MS);
+   script.onload=()=>{
+    clearTimeout(scriptTimer);
+    if(settled||index!==scriptIndex)return;
+    if(window.kuromoji?.builder){build();return;}
+    failScript();
+   };
+   script.onerror=()=>{
+    clearTimeout(scriptTimer);
+    failScript();
+   };
+   document.head.append(script);
+  };
+  if(window.kuromoji?.builder)build();else loadScript();
  }).catch(error=>{
-  japaneseTokenizerPromise=null;const script=document.querySelector("script[data-music-kuromoji]");
-  if(script&&!window.kuromoji?.builder)script.remove();throw error;
+  japaneseTokenizerPromise=null;
+  if(activeScript&&!window.kuromoji?.builder)activeScript.remove();
+  throw error;
  });
  return japaneseTokenizerPromise;
 }
@@ -1635,7 +1704,12 @@ function japaneseKanaToHangul(value,nextInitial=""){
  return output;
 }
 function convertJapaneseLyricLine(tokenizer,line){
- const tokens=tokenizer.tokenize(String(line||"").normalize("NFKC"));if(!Array.isArray(tokens)||!tokens.length)return null;let output="";
+ const source=String(line||"").normalize("NFKC");
+ if(!tokenizer||typeof tokenizer.tokenize!=="function"){
+  if(/[一-龯々〆ヵヶ]/u.test(source))return null;
+  return hasJapaneseKana(source)?japaneseKanaToHangul(source):null;
+ }
+ const tokens=tokenizer.tokenize(source);if(!Array.isArray(tokens)||!tokens.length)return null;let output="";
  for(let tokenIndex=0;tokenIndex<tokens.length;tokenIndex++){
   const token=tokens[tokenIndex],surface=String(token.surface_form||""),reading=String(token.reading||""),nextSurface=String(tokens[tokenIndex+1]?.surface_form||"");
   if(reading&&reading!=="*"){
@@ -1660,6 +1734,11 @@ function attachJapanesePronunciation(row,line,videoId,requestToken){
   reading.setAttribute("aria-label","한국어 발음");reading.textContent=pronunciation;row.append(reading);
  };
  if(cached){append(cached);return;}
+ // Kana-only lines need no dictionary or network request (e.g. ヒロイン).
+ if(!/[一-龯々〆ヵヶ]/u.test(String(line||""))){
+  const direct=convertJapaneseLyricLine(null,line);
+  if(direct){saveJapanesePronunciation(line,direct,videoId);append(direct);return;}
+ }
  loadJapaneseTokenizer().then(tokenizer=>{
   if(currentVideoId!==videoId||lyricLoadToken!==requestToken||!row.isConnected)return;
   const pronunciation=convertJapaneseLyricLine(tokenizer,line);if(!pronunciation)return;
@@ -1682,7 +1761,7 @@ function renderLyrics(){
    lyricState.plain.split(/\r?\n/).filter(Boolean).slice(0,100).forEach(text=>{
     const row=document.createElement("div");row.className="lyric-line plain";row.dataset.lyricSource=text;
     row.textContent=text;el.lyricsView.append(row);
-    if(hasJapaneseKana(text))attachJapanesePronunciation(row,text,currentVideoId,lyricLoadToken);
+    if(hasJapaneseText(text,currentLyricsTrack?.title||""))attachJapanesePronunciation(row,text,currentVideoId,lyricLoadToken);
    });
    el.lyricsStatus.textContent="일반 가사 · 실시간 싱크 미지원";
    el.lyricsStatus.hidden=false;
@@ -1719,7 +1798,7 @@ function renderLyrics(){
   row.dataset.lyricSource=item.text;
   row.textContent=item.text;
   el.lyricsView.append(row);
-  if(hasJapaneseKana(item.text))attachJapanesePronunciation(row,item.text,currentVideoId,lyricLoadToken);
+  if(hasJapaneseText(item.text,currentLyricsTrack?.title||""))attachJapanesePronunciation(row,item.text,currentVideoId,lyricLoadToken);
  }
  recordPlaybackAuditRender(index,current);
  el.lyricsStatus.textContent="";
@@ -3424,6 +3503,9 @@ if(new URLSearchParams(location.search).get("qa")==="1"){
    let playerState=null,playerTime=0;
    try{if(ytPlayer){playerState=ytPlayer.getPlayerState();playerTime=Number(ytPlayer.getCurrentTime())||0;}}catch(_){}
    const renderedIndex=Number(lyricState.lastIndex);
+   const lyricRows=Array.from(el.lyricsView?.querySelectorAll(".lyric-line")||[]);
+   const japaneseOriginalLineCount=lyricRows.filter(row=>hasJapaneseText(row.dataset.lyricSource||"",currentLyricsTrack?.title||"")).length;
+   const japanesePronunciationLineCount=lyricRows.filter(row=>Boolean(row.querySelector(".lyric-pronunciation"))).length;
    const hangulTimedLineCount=(lyricState.lines||[]).filter(line=>/[가-힣]/u.test(String(line?.text||""))).length;
    const latinOnlyTimedLineCount=(lyricState.lines||[]).filter(line=>/[a-z]/i.test(String(line?.text||""))&&!/[가-힣]/u.test(String(line?.text||""))).length;
    const plainLines=String(lyricState.plain||"").split(/\r?\n/).filter(line=>line.trim());
@@ -3441,6 +3523,7 @@ if(new URLSearchParams(location.search).get("qa")==="1"){
     }:null,
     wordTimingEvidence:getLyricWordTimingEvidence(lyricState.lines,5),
     hangulTimedLineCount,latinOnlyTimedLineCount,plainLineCount:plainLines.length,hangulPlainLineCount,latinOnlyPlainLineCount,
+    japaneseOriginalLineCount,japanesePronunciationLineCount,
     wordSynced:Boolean(lyricState.wordSynced),
     plainLyricsPresent:Boolean(String(lyricState.plain||"").trim()),
     lyricsLoading:Boolean(lyricState.loading),
