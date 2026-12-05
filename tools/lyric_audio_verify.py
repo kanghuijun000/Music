@@ -98,14 +98,14 @@ def identify(video_id):
                     artist=match.group(1).strip()
                     track=match.group(2).strip()
                 else:
-                # Some curator uploads prepend Buzz's album number without a separator.
-                buzz=re.match(r"^(버즈|buzz)\s*(?:\d+집\s*)?(.+)$",cleaned,flags=re.I)
-                if buzz:
-                    artist="버즈 (Buzz)"
-                    track=buzz.group(2).strip()
-                else:
-                    artist=author.replace(" - Topic","").strip()
-                    track=cleaned
+                    # Some curator uploads prepend Buzz's album number without a separator.
+                    buzz=re.match(r"^(버즈|buzz)\s*(?:\d+집\s*)?(.+)$",cleaned,flags=re.I)
+                    if buzz:
+                        artist="버즈 (Buzz)"
+                        track=buzz.group(2).strip()
+                    else:
+                        artist=author.replace(" - Topic","").strip()
+                        track=cleaned
     track=clean_video_suffix(track)
     japanese_parenthetical=re.search(r"\(([^)]*[ぁ-ゖァ-ヺ][^)]*)\)",track)
     if japanese_parenthetical:
