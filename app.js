@@ -1518,14 +1518,14 @@ function setLyricsDiagnostics(entries,summary){
 // Japanese lyric pronunciation is an optional display layer.
 // It never edits lyricState, provider data, or the existing synced-lyric cache.
 const JAPANESE_PRONUNCIATION_CACHE_KEY="music_jp_pronunciation_cache_v1";
-const JAPANESE_PRONUNCIATION_VERSION="kuromoji-0.1.2-ko-v2";
+const JAPANESE_PRONUNCIATION_VERSION="kuromoji-0.1.2-ko-v3";
 const JAPANESE_KUROMOJI_SCRIPT="https://cdn.jsdelivr.net/npm/kuromoji@0.1.2/build/kuromoji.js";
 const JAPANESE_KUROMOJI_DICT="https://cdn.jsdelivr.net/npm/kuromoji@0.1.2/dict/";
 let japaneseTokenizerInstance=null;
 let japaneseTokenizerPromise=null;
 let japanesePronunciationCacheLoaded=false;
 const japanesePronunciationCache=new Map();
-function hasJapaneseKana(value){return /[ぁ-ゖァ-ヺー]/u.test(String(value||""));}
+function hasJapaneseKana(value){return /[ぁ-ゖァ-ヺーｦ-ﾟ]/u.test(String(value||"").normalize("NFKC"));}
 function loadJapaneseTokenizer(){
  if(japaneseTokenizerInstance)return Promise.resolve(japaneseTokenizerInstance);
  if(japaneseTokenizerPromise)return japaneseTokenizerPromise;
@@ -1557,9 +1557,15 @@ function loadJapanesePronunciationCache(){
   }
  }catch(error){console.warn("Japanese pronunciation cache could not be read:",error);}
 }
-function getCachedJapanesePronunciation(line){loadJapanesePronunciationCache();return japanesePronunciationCache.get(String(line||"").trim())||"";}
-function saveJapanesePronunciation(line,pronunciation){
- loadJapanesePronunciationCache();const key=String(line||"").trim(),value=String(pronunciation||"").trim();
+function getJapanesePronunciationCacheKey(line,videoId){
+ const title=String(currentLyricsTrack?.title||"").normalize("NFKC").toLocaleLowerCase().trim();
+ const artist=String(currentLyricsTrack?.artist||"").normalize("NFKC").toLocaleLowerCase().trim();
+ const identity=title?(title+"|"+artist):String(videoId||"");
+ return identity+"::"+String(line||"").normalize("NFKC").trim();
+}
+function getCachedJapanesePronunciation(line,videoId){loadJapanesePronunciationCache();return japanesePronunciationCache.get(getJapanesePronunciationCacheKey(line,videoId))||"";}
+function saveJapanesePronunciation(line,pronunciation,videoId){
+ loadJapanesePronunciationCache();const key=getJapanesePronunciationCacheKey(line,videoId),value=String(pronunciation||"").trim();
  if(!key||!value)return;japanesePronunciationCache.set(key,value);
  while(japanesePronunciationCache.size>400)japanesePronunciationCache.delete(japanesePronunciationCache.keys().next().value);
  try{localStorage.setItem(JAPANESE_PRONUNCIATION_CACHE_KEY,JSON.stringify({version:JAPANESE_PRONUNCIATION_VERSION,entries:Object.fromEntries(japanesePronunciationCache)}));}
@@ -1591,7 +1597,7 @@ function japaneseKanaToHangul(value,nextInitial=""){
   ま:"마",み:"미",む:"무",め:"메",も:"모",や:"야",ゆ:"유",よ:"요",ら:"라",り:"리",る:"루",れ:"레",ろ:"로",
   わ:"와",を:"오",ゐ:"이",ゑ:"에",ゔ:"부",ぁ:"아",ぃ:"이",ぅ:"우",ぇ:"에",ぉ:"오",ゃ:"야",ゅ:"유",ょ:"요",ゎ:"와",ゕ:"카",ゖ:"케"
  };
- const chars=Array.from(katakanaToHiragana(value));let output="";
+ const chars=Array.from(katakanaToHiragana(String(value||"").normalize("NFKC")));let output="";
  for(let i=0;i<chars.length;i++){
   const char=chars[i],pair=char+(chars[i+1]||"");
   if(char==="っ"){const nextGeminate=chars[i+1]||katakanaToHiragana(nextInitial).charAt(0)||"",final=/[かきくけこがぎぐげご]/u.test(nextGeminate)?"ㄱ":/[ぱぴぷぺぽばびぶべぼ]/u.test(nextGeminate)?"ㅂ":"ㅅ";output=appendJapaneseHangulFinal(output,final);continue;}
@@ -1611,7 +1617,7 @@ function japaneseKanaToHangul(value,nextInitial=""){
  return output;
 }
 function convertJapaneseLyricLine(tokenizer,line){
- const tokens=tokenizer.tokenize(String(line||""));if(!Array.isArray(tokens)||!tokens.length)return null;let output="";
+ const tokens=tokenizer.tokenize(String(line||"").normalize("NFKC"));if(!Array.isArray(tokens)||!tokens.length)return null;let output="";
  for(let tokenIndex=0;tokenIndex<tokens.length;tokenIndex++){
   const token=tokens[tokenIndex],surface=String(token.surface_form||""),reading=String(token.reading||""),nextSurface=String(tokens[tokenIndex+1]?.surface_form||"");
   if(reading&&reading!=="*"){
@@ -1625,7 +1631,7 @@ function convertJapaneseLyricLine(tokenizer,line){
  return /[가-힣]/u.test(output)?output:null;
 }
 function attachJapanesePronunciation(row,line,videoId,requestToken){
- const cached=getCachedJapanesePronunciation(line);
+ const cached=getCachedJapanesePronunciation(line,videoId);
  const append=pronunciation=>{
   if(!pronunciation||!row.isConnected||row.parentElement!==el.lyricsView||currentVideoId!==videoId||
    lyricLoadToken!==requestToken||row.dataset.lyricSource!==line)return;
@@ -1636,7 +1642,7 @@ function attachJapanesePronunciation(row,line,videoId,requestToken){
  loadJapaneseTokenizer().then(tokenizer=>{
   if(currentVideoId!==videoId||lyricLoadToken!==requestToken||!row.isConnected)return;
   const pronunciation=convertJapaneseLyricLine(tokenizer,line);if(!pronunciation)return;
-  saveJapanesePronunciation(line,pronunciation);append(pronunciation);
+  saveJapanesePronunciation(line,pronunciation,videoId);append(pronunciation);
  }).catch(error=>console.warn("Japanese lyric pronunciation unavailable; original lyric remains visible:",error?.message||error));
 }
 
