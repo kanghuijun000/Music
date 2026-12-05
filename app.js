@@ -482,6 +482,9 @@ if(leadingParentheticalArtist&&!artistKnown){
   const term=String(value||"").replace(/\s+/g," ").trim();
   if(term&&term!==title&&!searchTerms.some(item=>trackText(item)===trackText(term)))searchTerms.push(term);
  };
+ // Parenthetical translations/alternate titles are valid search aliases,
+ // but keep the original title first and do not replace its identity.
+ for(const alias of titleAliases)addSearchTerm(alias);
  if(titleMetadata.featuredArtists.length)addSearchTerm(title+" "+titleMetadata.featuredArtists.join(" "));
  if(titleMetadata.producerNames.length)addSearchTerm(title+" "+titleMetadata.producerNames.join(" "));
  if(titleMetadata.contextTags.length)addSearchTerm(title+" "+titleMetadata.contextTags.join(" "));
@@ -1530,19 +1533,34 @@ function loadJapaneseTokenizer(){
  if(japaneseTokenizerInstance)return Promise.resolve(japaneseTokenizerInstance);
  if(japaneseTokenizerPromise)return japaneseTokenizerPromise;
  japaneseTokenizerPromise=new Promise((resolve,reject)=>{
-  const build=()=>{
-   if(!window.kuromoji?.builder){reject(new Error("Kuromoji library unavailable"));return;}
-   try{window.kuromoji.builder({dicPath:JAPANESE_KUROMOJI_DICT}).build((error,tokenizer)=>{
-    if(error||!tokenizer){reject(error||new Error("Japanese dictionary unavailable"));return;}
-    japaneseTokenizerInstance=tokenizer;resolve(tokenizer);
-   });}catch(error){reject(error);}
+  let settled=false,script=null;
+  const finish=(error,tokenizer)=>{
+   if(settled)return;settled=true;clearTimeout(timeout);
+   if(error)reject(error);else{japaneseTokenizerInstance=tokenizer;resolve(tokenizer);}
   };
-  const script=document.createElement("script");script.src=JAPANESE_KUROMOJI_SCRIPT;script.async=true;
-  script.dataset.musicKuromoji="true";script.onload=build;
-  script.onerror=()=>reject(new Error("Kuromoji script download failed"));document.head.append(script);
+  const timeout=setTimeout(()=>finish(new Error("Kuromoji load timed out")),25000);
+  const build=()=>{
+   if(!window.kuromoji?.builder){finish(new Error("Kuromoji library unavailable"));return;}
+   try{
+    window.kuromoji.builder({dicPath:JAPANESE_KUROMOJI_DICT}).build((error,tokenizer)=>{
+     if(error||!tokenizer){finish(error||new Error("Japanese dictionary unavailable"));return;}
+     finish(null,tokenizer);
+    });
+   }catch(error){finish(error);}
+  };
+  script=document.querySelector("script[data-music-kuromoji]");
+  if(window.kuromoji?.builder){build();return;}
+  if(!script){
+   script=document.createElement("script");script.src=JAPANESE_KUROMOJI_SCRIPT;script.async=true;
+   script.dataset.musicKuromoji="true";script.onload=build;
+   script.onerror=()=>finish(new Error("Kuromoji script download failed"));document.head.append(script);
+  }else{
+   script.addEventListener("load",build,{once:true});
+   script.addEventListener("error",()=>finish(new Error("Kuromoji script download failed")),{once:true});
+  }
  }).catch(error=>{
   japaneseTokenizerPromise=null;const script=document.querySelector("script[data-music-kuromoji]");
-  if(script)script.remove();throw error;
+  if(script&&!window.kuromoji?.builder)script.remove();throw error;
  });
  return japaneseTokenizerPromise;
 }
@@ -1624,8 +1642,11 @@ function convertJapaneseLyricLine(tokenizer,line){
    if(token.pos==="助詞"&&surface==="は")output+="와";
    else if(token.pos==="助詞"&&surface==="へ")output+="에";
    else output+=japaneseKanaToHangul(reading,nextSurface);
-  }else if(/[一-龯々〆ヵヶ]/u.test(surface))return null;
-  else if(hasJapaneseKana(surface))output+=japaneseKanaToHangul(surface,nextSurface);
+  }else if(/[一-龯々〆ヵヶ]/u.test(surface)){
+   // A missing dictionary reading must not erase the pronunciation for the
+   // entire lyric line. Preserve only this unresolved token rather than guessing.
+   output+=surface;
+  }else if(hasJapaneseKana(surface))output+=japaneseKanaToHangul(surface,nextSurface);
   else output+=surface;
  }
  return /[가-힣]/u.test(output)?output:null;
@@ -1659,7 +1680,9 @@ function renderLyrics(){
   el.lyricsView.replaceChildren();
   if(lyricState.plain){
    lyricState.plain.split(/\r?\n/).filter(Boolean).slice(0,100).forEach(text=>{
-    const row=document.createElement("div");row.className="lyric-line plain";row.textContent=text;el.lyricsView.append(row);
+    const row=document.createElement("div");row.className="lyric-line plain";row.dataset.lyricSource=text;
+    row.textContent=text;el.lyricsView.append(row);
+    if(hasJapaneseKana(text))attachJapanesePronunciation(row,text,currentVideoId,lyricLoadToken);
    });
    el.lyricsStatus.textContent="일반 가사 · 실시간 싱크 미지원";
    el.lyricsStatus.hidden=false;
