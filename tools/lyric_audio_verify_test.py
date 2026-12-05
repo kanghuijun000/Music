@@ -74,6 +74,12 @@ yoasobi_identity, yoasobi_result = verify_parsed_identity(
 assert yoasobi_identity[1] == "夜に駆ける" and norm(yoasobi_identity[2]) == norm("YOASOBI"), yoasobi_identity
 assert yoasobi_result["identity_verified"], yoasobi_result
 
+yoasobi_pipe_identity, yoasobi_pipe_result = verify_parsed_identity(
+    "YOASOBI | 밤을 달리다「夜に駆ける」 | 가사/자막",
+    "Hakhava", "夜に駆ける", "YOASOBI")
+assert yoasobi_pipe_identity[1] == "夜に駆ける" and norm(yoasobi_pipe_identity[2]) == norm("YOASOBI"), yoasobi_pipe_identity
+assert yoasobi_pipe_result["identity_verified"], yoasobi_pipe_result
+
 heroine_identity, heroine_result = verify_parsed_identity(
     "눈이 예쁘다고 웃는 네가 좋아❄️: 백넘버 - 히로인(ヒロイン) [가사/발음/한글 자막/해석]",
     "한본냥", "ヒロイン", "back number")
