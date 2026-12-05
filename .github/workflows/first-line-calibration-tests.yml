@@ -8,6 +8,7 @@ on:
       - "tools/lyric_audio_verify.py"
       - "tools/lyric_audio_verify_test.py"
       - "tools/first_line_runtime_test.js"
+      - "tools/japanese_lyrics_pronunciation_test.js"
       - "tools/lyric_cache_alias_test.js"
       - "tools/provider_timing_consensus.py"
       - "tools/provider_timing_consensus_test.py"
@@ -19,6 +20,7 @@ on:
       - "tools/lyric_audio_verify.py"
       - "tools/lyric_audio_verify_test.py"
       - "tools/first_line_runtime_test.js"
+      - "tools/japanese_lyrics_pronunciation_test.js"
       - "tools/lyric_cache_alias_test.js"
       - "tools/provider_timing_consensus.py"
       - "tools/provider_timing_consensus_test.py"
@@ -42,5 +44,6 @@ jobs:
         run: |
           python tools/lyric_audio_verify_test.py
           node tools/first_line_runtime_test.js
+          node tools/japanese_lyrics_pronunciation_test.js
           node tools/lyric_cache_alias_test.js
           python tools/provider_timing_consensus_test.py
