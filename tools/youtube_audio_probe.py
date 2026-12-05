@@ -132,6 +132,7 @@ def main() -> int:
     parser.add_argument("--query", default=os.getenv("MUSIC_TEST_QUERY", ""))
     parser.add_argument("--app-root", default="", help="Serve this historical app snapshot while keeping the GitHub Pages origin")
     parser.add_argument("--skip-audio", action="store_true", help="Verify lyric retrieval only for a video that cannot be used for audio sync testing")
+    parser.add_argument("--require-japanese-pronunciation", action="store_true", help="Fail unless Japanese original lyric rows receive Korean pronunciation rows")
     args = parser.parse_args()
     if args.query:
         search_url = "https://www.youtube.com/results?" + __import__("urllib.parse").parse.urlencode({"search_query": args.query})
@@ -268,6 +269,8 @@ def main() -> int:
                 report["latin_only_timed_line_count"] = int(app_snapshot.get("latinOnlyTimedLineCount") or 0)
                 report["hangul_plain_line_count"] = int(app_snapshot.get("hangulPlainLineCount") or 0)
                 report["latin_only_plain_line_count"] = int(app_snapshot.get("latinOnlyPlainLineCount") or 0)
+                report["japanese_original_line_count"] = int(app_snapshot.get("japaneseOriginalLineCount") or 0)
+                report["japanese_pronunciation_line_count"] = int(app_snapshot.get("japanesePronunciationLineCount") or 0)
                 report["app_lyric_track"] = app_snapshot.get("track") or {}
                 report["app_selected_first_line"] = app_snapshot.get("firstLineTiming")
                 report["app_lyric_timing_basis"] = app_snapshot.get("timingBasis")
@@ -295,6 +298,8 @@ def main() -> int:
                     "timing_basis": app_snapshot.get("timingBasis"),
                     "lyric_source": (app_snapshot.get("track") or {}).get("source"),
                     "upstream_provider": (app_snapshot.get("track") or {}).get("upstreamProvider"),
+                    "japanese_original_line_count": report["japanese_original_line_count"],
+                    "japanese_pronunciation_line_count": report["japanese_pronunciation_line_count"],
                     "sample_count": renderer_samples,
                     "mismatch_count": renderer_mismatches,
                     "mismatch_ratio": round(renderer_mismatches / renderer_samples, 3) if renderer_samples else None,
@@ -348,6 +353,12 @@ def main() -> int:
                     )
                 else:
                     report["verification_status"] = "FAIL"
+            if args.require_japanese_pronunciation:
+                report["japanese_pronunciation_verified"] = report.get("japanese_pronunciation_line_count", 0) > 0
+                if not report["japanese_pronunciation_verified"]:
+                    report["verification_status"] = "FAIL"
+                    report["probe_passed"] = False
+                    report["japanese_pronunciation_failure"] = "Japanese original lyric rows were not paired with Korean pronunciation rows."
     except Exception as exc:
         report["probe_passed"] = False
         report["error"] = f"{type(exc).__name__}: {exc}"
