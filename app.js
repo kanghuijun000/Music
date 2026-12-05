@@ -1518,7 +1518,7 @@ function setLyricsDiagnostics(entries,summary){
 // Japanese lyric pronunciation is an optional display layer.
 // It never edits lyricState, provider data, or the existing synced-lyric cache.
 const JAPANESE_PRONUNCIATION_CACHE_KEY="music_jp_pronunciation_cache_v1";
-const JAPANESE_PRONUNCIATION_VERSION="kuromoji-0.1.2-ko-v1";
+const JAPANESE_PRONUNCIATION_VERSION="kuromoji-0.1.2-ko-v2";
 const JAPANESE_KUROMOJI_SCRIPT="https://cdn.jsdelivr.net/npm/kuromoji@0.1.2/build/kuromoji.js";
 const JAPANESE_KUROMOJI_DICT="https://cdn.jsdelivr.net/npm/kuromoji@0.1.2/dict/";
 let japaneseTokenizerInstance=null;
@@ -1576,7 +1576,7 @@ function appendJapaneseHangulFinal(output,finalJamo){
  }
  return output+finalJamo;
 }
-function japaneseKanaToHangul(value){
+function japaneseKanaToHangul(value,nextInitial=""){
  const mora={
   きゃ:"캬",きゅ:"큐",きょ:"쿄",ぎゃ:"갸",ぎゅ:"규",ぎょ:"교",しゃ:"샤",しゅ:"슈",しょ:"쇼",じゃ:"자",じゅ:"주",じょ:"조",
   ちゃ:"차",ちゅ:"추",ちょ:"초",ぢゃ:"자",ぢゅ:"주",ぢょ:"조",にゃ:"냐",にゅ:"뉴",にょ:"뇨",ひゃ:"햐",ひゅ:"휴",ひょ:"효",
@@ -1594,9 +1594,9 @@ function japaneseKanaToHangul(value){
  const chars=Array.from(katakanaToHiragana(value));let output="";
  for(let i=0;i<chars.length;i++){
   const char=chars[i],pair=char+(chars[i+1]||"");
-  if(char==="っ"){output=appendJapaneseHangulFinal(output,"ㅅ");continue;}
+  if(char==="っ"){const nextGeminate=chars[i+1]||katakanaToHiragana(nextInitial).charAt(0)||"",final=/[かきくけこがぎぐげご]/u.test(nextGeminate)?"ㄱ":/[ぱぴぷぺぽばびぶべぼ]/u.test(nextGeminate)?"ㅂ":"ㅅ";output=appendJapaneseHangulFinal(output,final);continue;}
   if(char==="ん"){
-   const next=chars[i+1]||"",final=/[かきくけこがぎぐげご]/u.test(next)?"ㅇ":/[まみむめもばびぶべぼぱぴぷぺぽ]/u.test(next)?"ㅁ":"ㄴ";
+   const next=chars[i+1]||katakanaToHiragana(nextInitial).charAt(0)||"",final=/[かきくけこがぎぐげご]/u.test(next)?"ㅇ":/[まみむめもばびぶべぼぱぴぷぺぽ]/u.test(next)?"ㅁ":"ㄴ";
    output=appendJapaneseHangulFinal(output,final);continue;
   }
   if(char==="ー"){
@@ -1612,11 +1612,14 @@ function japaneseKanaToHangul(value){
 }
 function convertJapaneseLyricLine(tokenizer,line){
  const tokens=tokenizer.tokenize(String(line||""));if(!Array.isArray(tokens)||!tokens.length)return null;let output="";
- for(const token of tokens){
-  const surface=String(token.surface_form||""),reading=String(token.reading||"");
-  if(reading&&reading!=="*")output+=japaneseKanaToHangul(reading);
-  else if(/[一-龯々〆ヵヶ]/u.test(surface))return null;
-  else if(hasJapaneseKana(surface))output+=japaneseKanaToHangul(surface);
+ for(let tokenIndex=0;tokenIndex<tokens.length;tokenIndex++){
+  const token=tokens[tokenIndex],surface=String(token.surface_form||""),reading=String(token.reading||""),nextSurface=String(tokens[tokenIndex+1]?.surface_form||"");
+  if(reading&&reading!=="*"){
+   if(token.pos==="助詞"&&surface==="は")output+="와";
+   else if(token.pos==="助詞"&&surface==="へ")output+="에";
+   else output+=japaneseKanaToHangul(reading,nextSurface);
+  }else if(/[一-龯々〆ヵヶ]/u.test(surface))return null;
+  else if(hasJapaneseKana(surface))output+=japaneseKanaToHangul(surface,nextSurface);
   else output+=surface;
  }
  return /[가-힣]/u.test(output)?output:null;
