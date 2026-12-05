@@ -100,19 +100,19 @@ def identify(video_id):
                     japanese_title_alias=re.search(r"\(([^)]*[ぁ-ゖァ-ヺ][^)]*)\)",title)
                     track=japanese_title_alias.group(1).strip() if japanese_title_alias else localized_japanese.group(2).strip()
                 else:
-                match=re.match(r"^(.+?)\s*[-–—]\s*(.+)$",cleaned)
-                if match:
-                    artist=match.group(1).strip()
-                    track=match.group(2).strip()
-                else:
-                    # Some curator uploads prepend Buzz's album number without a separator.
-                    buzz=re.match(r"^(버즈|buzz)\s*(?:\d+집\s*)?(.+)$",cleaned,flags=re.I)
-                    if buzz:
-                        artist="버즈 (Buzz)"
-                        track=buzz.group(2).strip()
+                    match=re.match(r"^(.+?)\s*[-–—]\s*(.+)$",cleaned)
+                    if match:
+                        artist=match.group(1).strip()
+                        track=match.group(2).strip()
                     else:
-                        artist=author.replace(" - Topic","").strip()
-                        track=cleaned
+                        # Some curator uploads prepend Buzz's album number without a separator.
+                        buzz=re.match(r"^(버즈|buzz)\s*(?:\d+집\s*)?(.+)$",cleaned,flags=re.I)
+                        if buzz:
+                            artist="버즈 (Buzz)"
+                            track=buzz.group(2).strip()
+                        else:
+                            artist=author.replace(" - Topic","").strip()
+                            track=cleaned
     track=clean_video_suffix(track)
     japanese_parenthetical=re.search(r"\(([^)]*[ぁ-ゖァ-ヺ][^)]*)\)",track)
     if japanese_parenthetical:
