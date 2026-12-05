@@ -1,0 +1,11 @@
+"use strict";
+const fs = require("node:fs");
+const assert = require("node:assert/strict");
+const source = fs.readFileSync("app.js", "utf8");
+assert.match(source, /description:String\(v\.snippet\.description\|\|""\)/, "Playlist search must retain YouTube descriptions.");
+assert.match(source, /item\.songs\.push\(\{id:song\.id,title:song\.title,channelTitle:song\.channelTitle,description:String\(song\.description\|\|""\)/, "Playlist saving must persist descriptions.");
+assert.match(source, /restorePlaylistSongDescription\(song,activePlaylistId,index\)/, "Legacy playlist playback must restore missing metadata.");
+assert.match(source, /async function restorePlaylistSongDescription\(song,playlistId,index\)[\s\S]*?youtubeRequest\("videos",\{part:"snippet",id:song\.id\}\)/, "Legacy metadata recovery must fetch the video snippet.");
+assert.match(source, /savedSong\.description=description;[\s\S]*?currentVideoId!==song\.id\|\|activePlaylistId!==playlistId\|\|activePlaylistIndex!==index/, "Recovered descriptions must persist without replacing a different current song.");
+assert.match(source, /description:String\(v\.snippet\.description\|\|""\),thumbnail:/, "Playlist search results must carry descriptions into saved entries.");
+console.log("PASS: playlist lyric identity metadata is retained and legacy playlist entries can recover it.");

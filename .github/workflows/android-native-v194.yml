@@ -8,6 +8,7 @@ on:
       - native-v194
     paths:
       - 'app.js'
+      - 'tools/playlist_lyrics_metadata_test.js'
       - 'index.html'
       - 'style.css'
       - 'manifest.json'
@@ -49,6 +50,11 @@ jobs:
           node-version: 22
           cache: npm
           cache-dependency-path: package.json
+
+      - name: Validate playlist lyric metadata preservation
+        run: |
+          node --check app.js
+          node tools/playlist_lyrics_metadata_test.js
 
       - name: Set up Java
         uses: actions/setup-java@v4
