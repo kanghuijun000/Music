@@ -1542,6 +1542,11 @@ function setLyricsDiagnostics(entries,summary){
 // It never edits lyricState, provider data, or the existing synced-lyric cache.
 const JAPANESE_PRONUNCIATION_CACHE_KEY="music_jp_pronunciation_cache_v1";
 const JAPANESE_PRONUNCIATION_VERSION="kuromoji-0.1.2-ko-v5-worker";
+function hasJapaneseKana(value){return /[ぁ-ゖァ-ヺーｦ-ﾟ]/u.test(String(value||"").normalize("NFKC"));}
+function hasJapaneseText(value,songTitle=""){
+ const text=String(value||"").normalize("NFKC");
+ return hasJapaneseKana(text)||(/[一-龯々〆ヵヶ]/u.test(text)&&hasJapaneseKana(songTitle));
+}
 let japaneseTokenizerWorker=null;
 let japaneseTokenizerRequestId=0;
 const japaneseTokenizerRequests=new Map();
