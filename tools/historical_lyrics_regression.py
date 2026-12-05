@@ -49,7 +49,7 @@ FIXED = [
     {"name": "밤편지 — IU (lyric video)", "video_id": "EjMTw4xLcBI", "audio_check": False, "seconds": 25},
     {"name": "조용히 완전히 영원히 — Nerd Connection (official lyrics video)", "video_id": "1q2fBL1LqZI", "audio_check": False, "seconds": 25},
     {"name": "Home Sweet Home — Car, the garden (lyric upload)", "video_id": "9ZAmRR6mDpU", "audio_check": False, "seconds": 25},
-    {"name": "밤을 달리다 — YOASOBI (Japanese pronunciation target)", "video_id": "wA_wgGNxImg", "expect_japanese_pronunciation": True, "audio_check": False, "seconds": 45},
+    {"name": "밤을 달리다 — YOASOBI (Japanese pronunciation target)", "video_id": "iALlbQqMJxA", "expect_japanese_pronunciation": True, "audio_check": False, "seconds": 45},
     {"name": "히로인 — back number (Japanese title identity target)", "video_id": "U7pccqyUIr8", "expect_japanese_pronunciation": True, "audio_check": False, "seconds": 45},
     {"name": "Home Sweet Home — Car, the garden (official audio)", "video_id": "MV9kclfajk8", "audio_check": True, "seconds": 45},
     {"name": "TICK TOCK — SMTM12 (original lyric upload)", "video_id": "Nx9pNz6-Wns", "audio_check": False, "seconds": 25},
