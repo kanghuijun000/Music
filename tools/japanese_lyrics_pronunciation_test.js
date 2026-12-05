@@ -10,7 +10,10 @@ assert.ok(start >= 0 && end > start, "Japanese reading conversion functions must
 
 const context = {
   hasJapaneseKana: value => /[ぁ-ゖァ-ヺーｦ-ﾟ]/u.test(String(value || "").normalize("NFKC")),
-  hasJapaneseText: value => /[ぁ-ゖァ-ヺーｦ-ﾟ一-龯々〆ヵヶ]/u.test(String(value || "").normalize("NFKC"))
+  hasJapaneseText: (value, songTitle = "") => {
+    const text = String(value || "").normalize("NFKC");
+    return /[ぁ-ゖァ-ヺーｦ-ﾟ]/u.test(text) || (/[一-龯々〆ヵヶ]/u.test(text) && /[ぁ-ゖァ-ヺーｦ-ﾟ]/u.test(String(songTitle || "").normalize("NFKC")));
+  }
 };
 vm.createContext(context);
 vm.runInContext(source.slice(start, end), context);
@@ -20,7 +23,8 @@ assert.equal(context.japaneseKanaToHangul("ひろいん"), "히로인");
 assert.equal(context.japaneseKanaToHangul("さくら"), "사쿠라");
 assert.equal(context.hasJapaneseKana("ヒロイン"), true);
 assert.equal(context.hasJapaneseKana("Hiroin"), false);
-assert.equal(context.hasJapaneseText("君"), true, "kanji-only Japanese lyric lines must be recognized");
+assert.equal(context.hasJapaneseText("君"), false, "kanji-only Chinese text must not be misclassified as Japanese");
+assert.equal(context.hasJapaneseText("君", "ヒロイン"), true, "kanji-only lines in a known Japanese song must be recognized");
 assert.equal(context.hasJapaneseText("夜に駆ける"), true);
 assert.equal(context.convertJapaneseLyricLine(null, "ヒロイン"), "히로인",
   "kana-only lyrics must render Korean pronunciation without loading the dictionary");
