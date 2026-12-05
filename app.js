@@ -3483,6 +3483,9 @@ if(new URLSearchParams(location.search).get("qa")==="1"){
    let playerState=null,playerTime=0;
    try{if(ytPlayer){playerState=ytPlayer.getPlayerState();playerTime=Number(ytPlayer.getCurrentTime())||0;}}catch(_){}
    const renderedIndex=Number(lyricState.lastIndex);
+   const lyricRows=Array.from(el.lyricsView?.querySelectorAll(".lyric-line")||[]);
+   const japaneseOriginalLineCount=lyricRows.filter(row=>hasJapaneseText(row.dataset.lyricSource||"",currentLyricsTrack?.title||"")).length;
+   const japanesePronunciationLineCount=lyricRows.filter(row=>Boolean(row.querySelector(".lyric-pronunciation"))).length;
    const hangulTimedLineCount=(lyricState.lines||[]).filter(line=>/[가-힣]/u.test(String(line?.text||""))).length;
    const latinOnlyTimedLineCount=(lyricState.lines||[]).filter(line=>/[a-z]/i.test(String(line?.text||""))&&!/[가-힣]/u.test(String(line?.text||""))).length;
    const plainLines=String(lyricState.plain||"").split(/\r?\n/).filter(line=>line.trim());
@@ -3500,6 +3503,7 @@ if(new URLSearchParams(location.search).get("qa")==="1"){
     }:null,
     wordTimingEvidence:getLyricWordTimingEvidence(lyricState.lines,5),
     hangulTimedLineCount,latinOnlyTimedLineCount,plainLineCount:plainLines.length,hangulPlainLineCount,latinOnlyPlainLineCount,
+    japaneseOriginalLineCount,japanesePronunciationLineCount,
     wordSynced:Boolean(lyricState.wordSynced),
     plainLyricsPresent:Boolean(String(lyricState.plain||"").trim()),
     lyricsLoading:Boolean(lyricState.loading),
