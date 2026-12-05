@@ -64,6 +64,22 @@ assert newjeans_identity[1] == "Ditto" and norm(newjeans_identity[2]) == norm("N
 assert newjeans_result["identity_verified"], newjeans_result
 
 
+# Japanese script must remain part of the identity instead of normalizing to an empty string.
+assert norm("夜に駆ける") == "夜に駆ける", "Japanese kanji/kana title must be retained by identity normalization"
+assert norm("ヒロイン") == "ヒロイン", "Japanese katakana title must be retained by identity normalization"
+
+yoasobi_identity, yoasobi_result = verify_parsed_identity(
+    "YOASOBI (요아소비) - 夜に駆ける (밤을 달리다) [가사/Lyrics]",
+    "웅키", "夜に駆ける", "YOASOBI")
+assert yoasobi_identity[1] == "夜に駆ける" and norm(yoasobi_identity[2]) == norm("YOASOBI"), yoasobi_identity
+assert yoasobi_result["identity_verified"], yoasobi_result
+
+heroine_identity, heroine_result = verify_parsed_identity(
+    "눈이 예쁘다고 웃는 네가 좋아❄️: 백넘버 - 히로인(ヒロイン) [가사/발음/한글 자막/해석]",
+    "한본냥", "ヒロイン", "back number")
+assert heroine_identity[1] == "ヒロイン" and norm(heroine_identity[2]) == norm("백넘버"), heroine_identity
+assert heroine_result["identity_verified"], heroine_result
+
 # First-line calibration diagnostics must detect small signed offsets without
 # treating them as automatic corrections.
 near_late = verifier.measure_first_line_anchor(
