@@ -8,7 +8,10 @@ const start = source.indexOf("function katakanaToHiragana(");
 const end = source.indexOf("function attachJapanesePronunciation(", start);
 assert.ok(start >= 0 && end > start, "Japanese reading conversion functions must exist");
 
-const context = { hasJapaneseKana: value => /[ぁ-ゖァ-ヺーｦ-ﾟ]/u.test(String(value || "").normalize("NFKC")) };
+const context = {
+  hasJapaneseKana: value => /[ぁ-ゖァ-ヺーｦ-ﾟ]/u.test(String(value || "").normalize("NFKC")),
+  hasJapaneseText: value => /[ぁ-ゖァ-ヺーｦ-ﾟ一-龯々〆ヵヶ]/u.test(String(value || "").normalize("NFKC"))
+};
 vm.createContext(context);
 vm.runInContext(source.slice(start, end), context);
 
