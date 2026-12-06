@@ -22,6 +22,8 @@ def main():
     ap=argparse.ArgumentParser()
     ap.add_argument("--query",default="back number ヒロイン")
     ap.add_argument("--video-id",default="")
+    ap.add_argument("--song-title",default="ヒロイン")
+    ap.add_argument("--artist",default="back number")
     ap.add_argument("--seconds",type=int,default=75)
     a=ap.parse_args()
     if not 20<=a.seconds<=180: raise SystemExit("seconds must be 20..180")
@@ -30,7 +32,7 @@ def main():
     if OUT.exists():
         import shutil; shutil.rmtree(OUT)
     OUT.mkdir()
-    report={"created_at":datetime.now(timezone.utc).isoformat(),"app_url":APP,"query":a.query,"video_id":vid,
+    report={"created_at":datetime.now(timezone.utc).isoformat(),"app_url":APP,"query":a.query,"song_title":a.song_title,"artist":a.artist,"video_id":vid,
       "scope":"Japanese retrieval, Korean pronunciation, rendered three-row UI; not vocal-sync verification",
       "samples":[],"screenshots":[],"browser_errors":[],"request_failures":[]}
     try:
@@ -43,7 +45,7 @@ def main():
         until=time.monotonic()+75
         while time.monotonic()<until and not page.evaluate("() => Boolean(window.__musicQa?.setVideo)"): time.sleep(.25)
         if not page.evaluate("() => Boolean(window.__musicQa?.setVideo)"): raise TimeoutError("Music QA bridge unavailable")
-        v={"id":vid,"title":a.query,"channelTitle":"Japanese lyric audit","description":a.query,"duration":0,"thumbnail":f"https://i.ytimg.com/vi/{vid}/hqdefault.jpg"}
+        v={"id":vid,"title":a.song_title,"channelTitle":a.artist+" - Topic","description":a.song_title+" · "+a.artist,"duration":0,"thumbnail":f"https://i.ytimg.com/vi/{vid}/hqdefault.jpg"}
         page.evaluate("(v)=>window.__musicQa.setVideo(v)",v)
         until=time.monotonic()+a.seconds; signature=None; last=0; n=0
         while time.monotonic()<until:
@@ -82,7 +84,7 @@ def main():
     report["checks"]={
       "japanese_lyrics_extracted":len(report["japanese_timed_lines"])>0,
       "korean_pronunciation_present":report.get("japanese_pronunciation_line_count",0)>0,
-      "one_current_highlight":all(x.get("currentRenderedLineCount")==1 for x in ss if x.get("renderedLineCount",0)>0),
+      "one_current_highlight":bool([x for x in ss if x.get("renderedLineCount",0)>0]) and all(x.get("currentRenderedLineCount")==1 for x in ss if x.get("renderedLineCount",0)>0),
       "three_row_window":any(x.get("renderedLineCount")==3 for x in ss),
       "previous_next_rows":any(len(x.get("dom_rows",[]))==3 for x in ss)}
     report["limitations"]=["CI captures deployed PWA, not Android device.","YouTube ads/playback restrictions can prevent audio sync verification."]
