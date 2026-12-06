@@ -74,6 +74,20 @@ assert.ok(
   "a detached lyric row must not discard a valid result for the active song"
 );
 
+const renderStart = source.indexOf("function renderLyrics(){");
+const renderEnd = source.indexOf("function auditExpectedLineIndex", renderStart);
+assert.ok(renderStart >= 0 && renderEnd > renderStart, "lyric renderer must exist");
+const renderSource = source.slice(renderStart, renderEnd);
+assert.ok(
+  renderSource.includes("lyricRenderedLinesRef===lyricState.lines"),
+  "renderer must redraw when a new lyric array arrives even if the current line index is unchanged"
+);
+assert.ok(
+  renderSource.includes("Math.min(Math.max(0,index-1),Math.max(0,lyricState.lines.length-3))") &&
+    renderSource.includes("Math.min(lyricState.lines.length,start+3)"),
+  "renderer must keep previous/current/next rows visible at the start and end of the lyric timeline"
+);
+
 (async () => {
   const workerSource = fs.readFileSync("japanese-pronunciation-worker.js", "utf8");
   assert.ok(source.includes('new Worker(new URL("japanese-pronunciation-worker.js",location.href))'),
