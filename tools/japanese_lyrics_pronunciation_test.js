@@ -57,7 +57,7 @@ assert.equal(context.convertJapaneseLyricLine(kanaTokenizer, "夜に駆ける"),
   "dictionary readings should be converted to Korean phonetic Hangul");
 
 const attachStart = source.indexOf("function attachJapanesePronunciation(");
-const attachEnd = source.indexOf("\\nfunction renderLyrics()", attachStart);
+const attachEnd = source.indexOf("function renderLyrics()", attachStart);
 assert.ok(attachStart >= 0 && attachEnd > attachStart, "Japanese pronunciation attachment logic must exist");
 const attachSource = source.slice(attachStart, attachEnd);
 assert.ok(
