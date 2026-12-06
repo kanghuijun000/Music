@@ -1700,6 +1700,12 @@ function attachJapanesePronunciation(row,line,videoId,requestToken){
  }).catch(error=>console.warn("Japanese lyric pronunciation unavailable; original lyric remains visible:",error?.message||error));
 }
 
+function getLyricRenderWindow(index,lineCount){
+ const count=Math.max(0,Math.floor(Number(lineCount)||0));
+ const active=Number.isFinite(Number(index))?Math.floor(Number(index)):-1;
+ const start=active<0?0:Math.min(Math.max(0,active-1),Math.max(0,count-3));
+ return {start,end:Math.min(count,start+3)};
+}
 function renderLyrics(){
  if(lyricState.loading)return;
  if(!lyricState.lines.length){
@@ -1746,8 +1752,7 @@ function renderLyrics(){
  el.lyricsView.replaceChildren();
  // Keep a stable three-row window (previous/current/next) even at the
  // beginning and end of a song. The old end=index+2 window shrank at boundaries.
- const start=index<0?0:Math.min(Math.max(0,index-1),Math.max(0,lyricState.lines.length-3));
- const end=Math.min(lyricState.lines.length,start+3);
+ const {start,end}=getLyricRenderWindow(index,lyricState.lines.length);
  for(let i=start;i<end;i++){
   const item=lyricState.lines[i],row=document.createElement("div");
   const animateCurrent=i===index&&index>=0&&previousIndex>=0&&index===previousIndex+1&&timelineReady&&observedDelta!==null&&observedDelta>=-0.05&&observedDelta<=0.35;
