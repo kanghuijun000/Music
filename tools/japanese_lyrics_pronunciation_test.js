@@ -72,7 +72,8 @@ assert.ok(
 assert.ok(
   !attachSource.includes("lyricLoadToken!==requestToken||!row.isConnected"),
   "a detached lyric row must not discard a valid result for the active song"
-);\nassert.ok(
+);
+assert.ok(
   attachSource.includes("Array.from(el.lyricsView.children).filter(candidate=>candidate.dataset.lyricSource===line)"),
   "a completed pronunciation must attach to the current matching row after the three-line window is recreated"
 );
