@@ -100,6 +100,15 @@ assert.deepEqual(
 );
 
 assert.ok(
+  source.includes("setTimelineTime(seconds)") && source.includes("qaTimelineOverride!==null"),
+  "QA must advance the real renderer with a virtual clock instead of relying on YouTube autoplay"
+);
+assert.ok(
+  source.includes("waitForPronunciations(timeoutMs=60000)") && source.includes("japanesePronunciationTasks"),
+  "QA must wait for asynchronous Japanese pronunciation tasks before evaluating the UI"
+);
+
+assert.ok(
   source.includes("renderedLineCount:lyricRows.length") &&
     source.includes("currentRenderedLineCount:lyricRows.filter(row=>row.classList.contains(\"current\")).length"),
   "browser QA snapshot must report the actual visible lyric row count and highlighted row count"
