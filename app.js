@@ -1550,6 +1550,9 @@ function hasJapaneseText(value,songTitle=""){
 }
 let japaneseTokenizerWorker=null;
 let japaneseTokenizerRequestId=0;
+const japanesePronunciationTasks=new Set();
+// QA-only virtual clock: lets browser tests exercise the real renderer without YouTube autoplay.
+let qaTimelineOverride=null;
 const japaneseTokenizerRequests=new Map();
 function requestJapaneseTokens(line){
  return new Promise((resolve,reject)=>{
@@ -1680,6 +1683,7 @@ function attachJapanesePronunciation(row,line,videoId,requestToken){
  const append=pronunciation=>{
   if(!pronunciation||!row.isConnected||row.parentElement!==el.lyricsView||currentVideoId!==videoId||
    lyricLoadToken!==requestToken||row.dataset.lyricSource!==line)return;
+  if(row.querySelector(".lyric-pronunciation"))return;
   const reading=document.createElement("span");reading.className="lyric-pronunciation";
   reading.setAttribute("aria-label","한국어 발음");reading.textContent=pronunciation;row.append(reading);
  };
@@ -1689,15 +1693,17 @@ function attachJapanesePronunciation(row,line,videoId,requestToken){
   const direct=convertJapaneseLyricLine(null,line);
   if(direct){saveJapanesePronunciation(line,direct,videoId);append(direct);return;}
  }
- requestJapaneseTokens(line).then(tokens=>{
-  // Keep the request/video guard, but do not tie successful tokenization to the
-  // lifetime of a rendered row. renderLyrics() replaces rows as playback moves;
-  // caching first lets the pronunciation reappear when that lyric is rendered again.
+ const task=requestJapaneseTokens(line).then(tokens=>{
+  // Cache valid work even if the lyric row was replaced while the worker ran.
   if(currentVideoId!==videoId||lyricLoadToken!==requestToken)return;
   const pronunciation=convertJapaneseLyricLine({tokenize:()=>tokens},line);if(!pronunciation)return;
   saveJapanesePronunciation(line,pronunciation,videoId);
   append(pronunciation);
- }).catch(error=>console.warn("Japanese lyric pronunciation unavailable; original lyric remains visible:",error?.message||error));
+ }).catch(error=>{
+  console.warn("Japanese lyric pronunciation unavailable; original lyric remains visible:",error?.message||error);
+ });
+ japanesePronunciationTasks.add(task);
+ task.then(()=>japanesePronunciationTasks.delete(task),()=>japanesePronunciationTasks.delete(task));
 }
 
 function getLyricRenderWindow(index,lineCount){
@@ -1730,8 +1736,9 @@ function renderLyrics(){
   }else {showLyricsMessage("동기화 가능한 가사가 없거나, 가사 정보를 불러오지 못했어요.");lyricState.lastIndex=-3;}
   return;
  }
- const timelineReady=contentTimelineReady;
- const current=timelineReady&&ytPlayer&&typeof ytPlayer.getCurrentTime==="function"?ytPlayer.getCurrentTime():0;
+ const timelineReady=contentTimelineReady||qaTimelineOverride!==null;
+ const current=qaTimelineOverride!==null?qaTimelineOverride:
+  (timelineReady&&ytPlayer&&typeof ytPlayer.getCurrentTime==="function"?ytPlayer.getCurrentTime():0);
  const previousObservedTime=lyricLastObservedPlayerTime;
  const previousIndex=lyricState.lastIndex;
  const observedDelta=Number.isFinite(Number(current))&&Number.isFinite(Number(previousObservedTime))?Number(current)-Number(previousObservedTime):null;
@@ -3462,10 +3469,24 @@ el.auditCopyButton?.addEventListener("click",async()=>{
 
 if(new URLSearchParams(location.search).get("qa")==="1"){
  window.__musicQa={
-  setVideo(video){setPlayer(video);},
+  setVideo(video){qaTimelineOverride=null;setPlayer(video);},
+  setTimelineTime(seconds){
+   const value=Number(seconds);if(!Number.isFinite(value)||value<0)throw new Error("Invalid QA timeline time");
+   qaTimelineOverride=value;contentTimelineReady=true;renderLyrics();return this.snapshot();
+  },
+  async waitForPronunciations(timeoutMs=60000){
+   const deadline=Date.now()+Math.max(1000,Math.min(90000,Number(timeoutMs)||60000));
+   while(Date.now()<deadline){
+    const pending=[...japanesePronunciationTasks];
+    if(!pending.length)return {completed:true,pending:0};
+    await Promise.race([Promise.allSettled(pending),new Promise(resolve=>setTimeout(resolve,100))]);
+   }
+   return {completed:japanesePronunciationTasks.size===0,pending:japanesePronunciationTasks.size};
+  },
   snapshot(){
    let playerState=null,playerTime=0;
    try{if(ytPlayer){playerState=ytPlayer.getPlayerState();playerTime=Number(ytPlayer.getCurrentTime())||0;}}catch(_){}
+   if(qaTimelineOverride!==null)playerTime=qaTimelineOverride;
    const renderedIndex=Number(lyricState.lastIndex);
    const lyricRows=Array.from(el.lyricsView?.querySelectorAll(".lyric-line")||[]);
    const japaneseOriginalLineCount=lyricRows.filter(row=>hasJapaneseText(row.dataset.lyricSource||"",currentLyricsTrack?.title||"")).length;
