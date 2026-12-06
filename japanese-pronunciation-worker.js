@@ -13,7 +13,7 @@ function buildTokenizer(){
     if(!self.kuromoji?.builder)throw new Error("Kuromoji library unavailable");
     const tokenizer=await new Promise((resolve,reject)=>{
      let settled=false;
-     const timer=setTimeout(()=>{if(!settled){settled=true;reject(new Error("Dictionary initialization timed out"));}},45000);
+     const timer=setTimeout(()=>{if(!settled){settled=true;reject(new Error("Dictionary initialization timed out"));}},12000);
      try{
       self.kuromoji.builder({dicPath:source.dict}).build((error,value)=>{
        if(settled)return;settled=true;clearTimeout(timer);

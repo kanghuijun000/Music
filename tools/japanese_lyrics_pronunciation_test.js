@@ -56,6 +56,55 @@ const kanaTokenizer = {
 assert.equal(context.convertJapaneseLyricLine(kanaTokenizer, "夜に駆ける"), "요루니카케루",
   "dictionary readings should be converted to Korean phonetic Hangul");
 
+const attachStart = source.indexOf("function attachJapanesePronunciation(");
+const attachEnd = source.indexOf("function renderLyrics()", attachStart);
+assert.ok(attachStart >= 0 && attachEnd > attachStart, "Japanese pronunciation attachment logic must exist");
+const attachSource = source.slice(attachStart, attachEnd);
+assert.ok(
+  attachSource.includes("if(currentVideoId!==videoId||lyricLoadToken!==requestToken)return;"),
+  "stale video/request results must still be rejected"
+);
+assert.ok(
+  attachSource.indexOf("saveJapanesePronunciation(line,pronunciation,videoId)") <
+    attachSource.indexOf("append(pronunciation)"),
+  "pronunciation must be cached before attempting to append to a transient lyric row"
+);
+assert.ok(
+  !attachSource.includes("lyricLoadToken!==requestToken||!row.isConnected"),
+  "a detached lyric row must not discard a valid result for the active song"
+);
+
+const renderStart = source.indexOf("function renderLyrics(){");
+const renderEnd = source.indexOf("function auditExpectedLineIndex", renderStart);
+assert.ok(renderStart >= 0 && renderEnd > renderStart, "lyric renderer must exist");
+const renderSource = source.slice(renderStart, renderEnd);
+assert.ok(
+  renderSource.includes("lyricRenderedLinesRef===lyricState.lines"),
+  "renderer must redraw when a new lyric array arrives even if the current line index is unchanged"
+);
+const windowStart = source.indexOf("function getLyricRenderWindow(");
+const windowEnd = source.indexOf("function renderLyrics()", windowStart);
+assert.ok(windowStart >= 0 && windowEnd > windowStart, "three-row lyric window helper must exist");
+const windowContext = {};
+vm.createContext(windowContext);
+vm.runInContext(source.slice(windowStart, windowEnd), windowContext);
+for (const [index, expected] of [[-1, [0, 3]], [0, [0, 3]], [1, [0, 3]], [2, [1, 4]], [55, [53, 56]]]) {
+  const actual = windowContext.getLyricRenderWindow(index, 56);
+  assert.deepEqual([actual.start, actual.end], expected,
+    "three lyric rows must remain visible at timeline index " + index);
+}
+assert.deepEqual(
+  [windowContext.getLyricRenderWindow(0, 2).start, windowContext.getLyricRenderWindow(0, 2).end],
+  [0, 2],
+  "short lyric tracks must render all available rows without inventing lines"
+);
+
+assert.ok(
+  source.includes("renderedLineCount:lyricRows.length") &&
+    source.includes("currentRenderedLineCount:lyricRows.filter(row=>row.classList.contains(\"current\")).length"),
+  "browser QA snapshot must report the actual visible lyric row count and highlighted row count"
+);
+
 (async () => {
   const workerSource = fs.readFileSync("japanese-pronunciation-worker.js", "utf8");
   assert.ok(source.includes('new Worker(new URL("japanese-pronunciation-worker.js",location.href))'),
