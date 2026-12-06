@@ -1689,9 +1689,13 @@ function attachJapanesePronunciation(row,line,videoId,requestToken){
   if(direct){saveJapanesePronunciation(line,direct,videoId);append(direct);return;}
  }
  requestJapaneseTokens(line).then(tokens=>{
-  if(currentVideoId!==videoId||lyricLoadToken!==requestToken||!row.isConnected)return;
+  // Keep the request/video guard, but do not tie successful tokenization to the
+  // lifetime of a rendered row. renderLyrics() replaces rows as playback moves;
+  // caching first lets the pronunciation reappear when that lyric is rendered again.
+  if(currentVideoId!==videoId||lyricLoadToken!==requestToken)return;
   const pronunciation=convertJapaneseLyricLine({tokenize:()=>tokens},line);if(!pronunciation)return;
-  saveJapanesePronunciation(line,pronunciation,videoId);append(pronunciation);
+  saveJapanesePronunciation(line,pronunciation,videoId);
+  append(pronunciation);
  }).catch(error=>console.warn("Japanese lyric pronunciation unavailable; original lyric remains visible:",error?.message||error));
 }
 
