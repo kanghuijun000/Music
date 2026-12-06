@@ -213,7 +213,7 @@ def main() -> int:
                 page.on("requestfailed", lambda request: network_errors.append({
                     "url": request.url[:220], "failure": str(request.failure or "")[:180]
                 }) if "youtube" in request.url else None)
-                page.goto("https://kanghuijun000.github.io/?qa=1&qa_version=124",
+                page.goto("https://kanghuijun000.github.io/Music/?qa=1&qa_version=124",
                           wait_until="domcontentloaded", timeout=45000)
                 ready_deadline = time.monotonic() + 60
                 qa_ready = False
