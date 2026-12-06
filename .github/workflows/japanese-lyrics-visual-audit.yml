@@ -1,0 +1,65 @@
+name: Japanese Lyrics Visual Audit
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "app.js"
+      - "index.html"
+      - "japanese-pronunciation-worker.js"
+      - "tools/japanese_lyrics_visual_audit.py"
+      - ".github/workflows/japanese-lyrics-visual-audit.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  heroine-visual-audit:
+    name: "back number — ヒロイン pronunciation and three-row UI"
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check out PR code
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install browser
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install playwright
+          python -m playwright install --with-deps chromium
+
+      - name: Start local preview of the exact PR source
+        run: |
+          python -m http.server 8000 --bind 127.0.0.1 >/tmp/music-preview.log 2>&1 &
+          for i in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:8000/ >/dev/null; then exit 0; fi
+            sleep 1
+          done
+          cat /tmp/music-preview.log
+          exit 1
+
+      - name: Audit Japanese lyric retrieval, pronunciation, and rendering
+        run: |
+          xvfb-run -a python tools/japanese_lyrics_visual_audit.py \
+            --app-url "http://127.0.0.1:8000/?qa=1&qa_version=pr-visual-audit" \
+            --query "back number ヒロイン" \
+            --song-title "ヒロイン" \
+            --artist "back number" \
+            --seconds 75
+
+      - name: Upload screenshots and diagnostic report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: japanese-lyrics-visual-audit
+          path: japanese-lyrics-audit.zip
+          if-no-files-found: warn
+          retention-days: 14
