@@ -72,6 +72,9 @@ assert.ok(
 assert.ok(
   !attachSource.includes("lyricLoadToken!==requestToken||!row.isConnected"),
   "a detached lyric row must not discard a valid result for the active song"
+);\nassert.ok(
+  attachSource.includes("Array.from(el.lyricsView.children).filter(candidate=>candidate.dataset.lyricSource===line)"),
+  "a completed pronunciation must attach to the current matching row after the three-line window is recreated"
 );
 
 const renderStart = source.indexOf("function renderLyrics(){");
@@ -98,6 +101,41 @@ assert.deepEqual(
   [0, 2],
   "short lyric tracks must render all available rows without inventing lines"
 );
+(async () => {
+  // Reproduce the live-playback race: the row that requested pronunciation is
+  // replaced before the worker resolves. The current matching row must receive it.
+  const oldRow = { isConnected: false, parentElement: null, dataset: { lyricSource: "夜に駆ける" } };
+  const currentRow = {
+    dataset: { lyricSource: "夜に駆ける" },
+    children: [],
+    querySelector(selector) { return this.children.find(child => child.className === "lyric-pronunciation") || null; },
+    append(child) { this.children.push(child); }
+  };
+  const fakeDocument = { createElement() { return { className: "", attributes: {}, setAttribute(k,v){this.attributes[k]=v;}, textContent: "" }; } };
+  const attachContext = {
+    getCachedJapanesePronunciation: () => "",
+    currentVideoId: "video-1",
+    lyricLoadToken: 7,
+    el: { lyricsView: { children: [currentRow] } },
+    document: fakeDocument,
+    requestJapaneseTokens: () => Promise.resolve([{ surface_form: "夜", reading: "ヨル", pos: "名詞" }]),
+    japanesePronunciationTasks: new Set(),
+    convertJapaneseLyricLine: () => "요루니카케루",
+    saveJapanesePronunciation: () => {},
+    console
+  };
+  vm.createContext(attachContext);
+  vm.runInContext(attachSource, attachContext);
+  attachContext.attachJapanesePronunciation(oldRow, "夜に駆ける", "video-1", 7);
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(currentRow.children.length, 1,
+    "pronunciation must attach to the current row even after the original row was replaced");
+  assert.equal(currentRow.children[0].textContent, "요루니카케루");
+  console.log("PASS: asynchronous pronunciation survives live three-row DOM replacement.");
+})().catch(error => {
+  console.error(error);
+  process.exitCode = 1;
+});
 
 assert.ok(
   source.includes("setTimelineTime(seconds)") && source.includes("qaTimelineOverride!==null"),
