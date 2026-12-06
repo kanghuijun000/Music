@@ -10,6 +10,16 @@ on:
       - "app.js"
       - "index.html"
       - "sw.js"
+  pull_request:
+    branches: [main]
+    paths:
+      - ".github/workflows/youtube-audio-probe.yml"
+      - "tools/youtube_audio_probe.py"
+      - "tools/lyric_audio_verify.py"
+      - "app.js"
+      - "index.html"
+      - "sw.js"
+      - "japanese-pronunciation-worker.js"
   issue_comment:
     types: [created]
   workflow_dispatch:
@@ -71,9 +81,13 @@ jobs:
                   if not match:
                       raise SystemExit("Use /music-test for random, or /music-test video=YOUTUBE_ID for a chosen song.")
                   video_id = match.group(1)
+          if os.getenv("EVENT_NAME") == "pull_request":
+              label, video_id = "YOASOBI 夜に駆ける — exact user-reported video", "wA_wgGNxImg"
           if not video_id:
               label, video_id = random.choice(pool)
           command = [sys.executable, "tools/youtube_audio_probe.py", "--video-id", video_id, "--seconds", "45"]
+          if os.getenv("EVENT_NAME") == "pull_request":
+              command += ["--skip-audio", "--require-japanese-pronunciation"]
           print("Starting test:", label or video_id, flush=True)
           raise SystemExit(subprocess.call(command))
           PY
