@@ -82,10 +82,21 @@ assert.ok(
   renderSource.includes("lyricRenderedLinesRef===lyricState.lines"),
   "renderer must redraw when a new lyric array arrives even if the current line index is unchanged"
 );
-assert.ok(
-  renderSource.includes("Math.min(Math.max(0,index-1),Math.max(0,lyricState.lines.length-3))") &&
-    renderSource.includes("Math.min(lyricState.lines.length,start+3)"),
-  "renderer must keep previous/current/next rows visible at the start and end of the lyric timeline"
+const windowStart = source.indexOf("function getLyricRenderWindow(");
+const windowEnd = source.indexOf("function renderLyrics()", windowStart);
+assert.ok(windowStart >= 0 && windowEnd > windowStart, "three-row lyric window helper must exist");
+const windowContext = {};
+vm.createContext(windowContext);
+vm.runInContext(source.slice(windowStart, windowEnd), windowContext);
+for (const [index, expected] of [[-1, [0, 3]], [0, [0, 3]], [1, [0, 3]], [2, [1, 4]], [55, [53, 56]]]) {
+  const actual = windowContext.getLyricRenderWindow(index, 56);
+  assert.deepEqual([actual.start, actual.end], expected,
+    "three lyric rows must remain visible at timeline index " + index);
+}
+assert.deepEqual(
+  [windowContext.getLyricRenderWindow(0, 2).start, windowContext.getLyricRenderWindow(0, 2).end],
+  [0, 2],
+  "short lyric tracks must render all available rows without inventing lines"
 );
 
 (async () => {
