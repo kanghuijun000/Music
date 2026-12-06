@@ -164,6 +164,7 @@ function getLyricLineIndexAtPlayerTime(playerTime,videoId=currentVideoId){
 }
 
 let lyricPreviewRenderedToken=0;
+let lyricRenderedLinesRef=null;
 let lyricLastObservedPlayerTime=null;
 function getLyricTransitionDuration(index){
  const start=finiteTimestampSeconds(lyricState.lines[index]?.time),next=finiteTimestampSeconds(lyricState.lines[index+1]?.time);
@@ -1710,6 +1711,7 @@ function renderLyrics(){
   }
   if(lyricState.lastIndex===-2||lyricState.lastIndex===-3)return;
   el.lyricsView.replaceChildren();
+  lyricRenderedLinesRef=null;
   if(lyricState.plain){
    lyricState.plain.split(/\r?\n/).filter(Boolean).slice(0,100).forEach(text=>{
     const row=document.createElement("div");row.className="lyric-line plain";row.dataset.lyricSource=text;
@@ -1734,7 +1736,7 @@ function renderLyrics(){
  if(timelineReady&&Number.isFinite(relativeTime)&&relativeTime>=0&&Number.isFinite(lyricTime)){for(let i=0;i<lyricState.lines.length;i++){if(getLyricLineStartTime(lyricState.lines[i],lyricState.lines,i)<=lyricTime+LYRIC_TIMELINE_EPSILON_SECONDS)index=i;else break;}}
  // 플레이어 타임라인이 준비되기 전에도 첫 세 줄을 미리 보여준다.
  const wordIndex=-1;
- if(index===lyricState.lastIndex&&wordIndex===lyricState.lastWordIndex&&(index>=0?timelineReady:lyricPreviewRenderedToken===lyricLoadToken))return;
+ if(index===lyricState.lastIndex&&wordIndex===lyricState.lastWordIndex&&lyricRenderedLinesRef===lyricState.lines&&(index>=0?timelineReady:lyricPreviewRenderedToken===lyricLoadToken))return;
  lyricState.lastIndex=index;lyricState.lastWordIndex=wordIndex;
   if(index<0)lyricPreviewRenderedToken=lyricLoadToken;
   if(!lyricFlowAudit.renderedRequests.includes(lyricLoadToken)){
@@ -1742,7 +1744,10 @@ function renderLyrics(){
    recordLyricFlow("first_lyrics_rendered_for_request",{requestId:lyricLoadToken,firstLineTime:finiteTimestampSeconds(lyricState.lines[0]?.time),currentLineIndex:index,timelineReady,playerTime:Number(current)||0});
   }
  el.lyricsView.replaceChildren();
- const start=index<0?0:Math.max(0,index-1),end=index<0?Math.min(lyricState.lines.length,3):Math.min(lyricState.lines.length,index+2);
+ // Keep a stable three-row window (previous/current/next) even at the
+ // beginning and end of a song. The old end=index+2 window shrank at boundaries.
+ const start=index<0?0:Math.min(Math.max(0,index-1),Math.max(0,lyricState.lines.length-3));
+ const end=Math.min(lyricState.lines.length,start+3);
  for(let i=start;i<end;i++){
   const item=lyricState.lines[i],row=document.createElement("div");
   const animateCurrent=i===index&&index>=0&&previousIndex>=0&&index===previousIndex+1&&timelineReady&&observedDelta!==null&&observedDelta>=-0.05&&observedDelta<=0.35;
@@ -1753,6 +1758,7 @@ function renderLyrics(){
   el.lyricsView.append(row);
   if(hasJapaneseText(item.text,currentLyricsTrack?.title||""))attachJapanesePronunciation(row,item.text,currentVideoId,lyricLoadToken);
  }
+ lyricRenderedLinesRef=lyricState.lines;
  recordPlaybackAuditRender(index,current);
  el.lyricsStatus.textContent="";
 }
