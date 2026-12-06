@@ -101,7 +101,11 @@ def main():
       "korean_pronunciation_present":report.get("japanese_pronunciation_line_count",0)>0,
       "one_current_highlight":bool(ss) and all(x.get("currentRenderedLineCount")==1 for x in ss),
       "three_row_window":bool(ss) and all(x.get("renderedLineCount")==3 for x in ss),
-      "previous_next_rows":bool(ss) and all(len(x.get("dom_rows",[]))==3 for x in ss)}
+      "previous_next_rows":bool(ss) and all(len(x.get("dom_rows",[]))==3 for x in ss),
+      "all_visible_japanese_rows_have_pronunciation":bool(ss) and all(
+        all(row.get("has_pronunciation") for row in x.get("dom_rows",[]) if jp(row.get("source","")))
+        and any(jp(row.get("source","")) for row in x.get("dom_rows",[]))
+        for x in ss)}
     report["limitations"]=["QA uses a virtual lyric clock; it verifies rendering and highlighting, not real audio synchronization.","CI captures deployed PWA, not Android device."]
     (OUT/"report.json").write_text(json.dumps(report,ensure_ascii=False,indent=2),encoding="utf-8")
     (OUT/"README.txt").write_text("Open report.json and screen-*.png. This audit checks lyric retrieval/pronunciation/rendering, not vocal synchronization.\n",encoding="utf-8")

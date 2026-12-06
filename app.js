@@ -1683,11 +1683,16 @@ function convertJapaneseLyricLine(tokenizer,line){
 function attachJapanesePronunciation(row,line,videoId,requestToken){
  const cached=getCachedJapanesePronunciation(line,videoId);
  const append=pronunciation=>{
-  if(!pronunciation||!row.isConnected||row.parentElement!==el.lyricsView||currentVideoId!==videoId||
-   lyricLoadToken!==requestToken||row.dataset.lyricSource!==line)return;
-  if(row.querySelector(".lyric-pronunciation"))return;
-  const reading=document.createElement("span");reading.className="lyric-pronunciation";
-  reading.setAttribute("aria-label","한국어 발음");reading.textContent=pronunciation;row.append(reading);
+  // Lyric rows are recreated whenever the three-line window advances.
+  // Attach to the currently rendered matching row(s), not only the stale
+  // element that originally started the asynchronous pronunciation request.
+  if(!pronunciation||currentVideoId!==videoId||lyricLoadToken!==requestToken)return;
+  const targets=Array.from(el.lyricsView.children).filter(candidate=>candidate.dataset.lyricSource===line);
+  targets.forEach(target=>{
+   if(target.querySelector(".lyric-pronunciation"))return;
+   const reading=document.createElement("span");reading.className="lyric-pronunciation";
+   reading.setAttribute("aria-label","한국어 발음");reading.textContent=pronunciation;target.append(reading);
+  });
  };
  if(cached){append(cached);return;}
  // Kana-only lines need no dictionary or network request (e.g. ヒロイン).

@@ -16,7 +16,7 @@ permissions:
 
 jobs:
   heroine-visual-audit:
-    name: "back number — ヒロイン pronunciation and three-row UI"
+    name: "YOASOBI — 夜に駆ける pronunciation and three-row UI"
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -50,9 +50,9 @@ jobs:
         run: |
           xvfb-run -a python tools/japanese_lyrics_visual_audit.py \
             --app-url "http://127.0.0.1:8000/?qa=1&qa_version=pr-visual-audit" \
-            --query "back number ヒロイン" \
-            --song-title "ヒロイン" \
-            --artist "back number" \
+            --query "YOASOBI 夜に駆ける" \
+            --song-title "夜に駆ける" \
+            --artist "YOASOBI" \
             --seconds 75
 
       - name: Upload screenshots and diagnostic report
