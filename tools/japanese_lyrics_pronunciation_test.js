@@ -100,6 +100,15 @@ assert.deepEqual(
 );
 
 assert.ok(
+  source.includes("setTimelineTime(seconds)") && source.includes("qaTimelineOverride!==null"),
+  "QA must advance the real renderer with a virtual clock instead of relying on YouTube autoplay"
+);
+assert.ok(
+  source.includes("waitForPronunciations(timeoutMs=60000)") && source.includes("japanesePronunciationTasks"),
+  "QA must wait for asynchronous Japanese pronunciation tasks before evaluating the UI"
+);
+
+assert.ok(
   source.includes("renderedLineCount:lyricRows.length") &&
     source.includes("currentRenderedLineCount:lyricRows.filter(row=>row.classList.contains(\"current\")).length"),
   "browser QA snapshot must report the actual visible lyric row count and highlighted row count"
@@ -109,7 +118,7 @@ assert.ok(
   const workerSource = fs.readFileSync("japanese-pronunciation-worker.js", "utf8");
   assert.ok(source.includes('new Worker(new URL("japanese-pronunciation-worker.js",location.href))'),
     "Japanese dictionary work must run in a dedicated worker");
-  assert.ok(source.includes("requestJapaneseTokens(line).then(tokens=>"),
+  assert.ok(source.includes("const task=requestJapaneseTokens(line).then(tokens=>"),
     "the UI must await worker token results without blocking rendering");
   assert.ok(workerSource.includes("importScripts(source.script)"),
     "the worker must load Kuromoji independently of the main UI thread");
