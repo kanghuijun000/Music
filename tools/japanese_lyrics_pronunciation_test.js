@@ -99,6 +99,12 @@ assert.deepEqual(
   "short lyric tracks must render all available rows without inventing lines"
 );
 
+assert.ok(
+  source.includes("renderedLineCount:lyricRows.length") &&
+    source.includes("currentRenderedLineCount:lyricRows.filter(row=>row.classList.contains(\"current\")).length"),
+  "browser QA snapshot must report the actual visible lyric row count and highlighted row count"
+);
+
 (async () => {
   const workerSource = fs.readFileSync("japanese-pronunciation-worker.js", "utf8");
   assert.ok(source.includes('new Worker(new URL("japanese-pronunciation-worker.js",location.href))'),
