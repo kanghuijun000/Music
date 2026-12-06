@@ -118,7 +118,7 @@ assert.ok(
   const workerSource = fs.readFileSync("japanese-pronunciation-worker.js", "utf8");
   assert.ok(source.includes('new Worker(new URL("japanese-pronunciation-worker.js",location.href))'),
     "Japanese dictionary work must run in a dedicated worker");
-  assert.ok(source.includes("requestJapaneseTokens(line).then(tokens=>"),
+  assert.ok(source.includes("const task=requestJapaneseTokens(line).then(tokens=>"),
     "the UI must await worker token results without blocking rendering");
   assert.ok(workerSource.includes("importScripts(source.script)"),
     "the worker must load Kuromoji independently of the main UI thread");
