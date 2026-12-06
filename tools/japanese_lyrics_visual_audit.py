@@ -20,6 +20,7 @@ def resolve(query):
 
 def main():
     ap=argparse.ArgumentParser()
+    ap.add_argument("--app-url",default=APP)
     ap.add_argument("--query",default="back number ヒロイン")
     ap.add_argument("--video-id",default="")
     ap.add_argument("--song-title",default="ヒロイン")
@@ -32,7 +33,7 @@ def main():
     if OUT.exists():
         import shutil; shutil.rmtree(OUT)
     OUT.mkdir()
-    report={"created_at":datetime.now(timezone.utc).isoformat(),"app_url":APP,"query":a.query,"song_title":a.song_title,"artist":a.artist,"video_id":vid,
+    report={"created_at":datetime.now(timezone.utc).isoformat(),"app_url":a.app_url,"query":a.query,"song_title":a.song_title,"artist":a.artist,"video_id":vid,
       "scope":"Japanese retrieval, Korean pronunciation, rendered three-row UI; not vocal-sync verification",
       "samples":[],"screenshots":[],"browser_errors":[],"request_failures":[]}
     try:
@@ -42,7 +43,7 @@ def main():
         page.on("pageerror",lambda e:report["browser_errors"].append(str(e)[:400]))
         page.on("console",lambda m:report["browser_errors"].append("console."+m.type+": "+m.text[:350]) if m.type=="error" else None)
         page.on("requestfailed",lambda r:report["request_failures"].append({"url":r.url[:220],"failure":str(r.failure or "")[:160]}) if any(x in r.url for x in ("kuromoji","lrclib","youtube")) else None)
-        page.goto(APP,wait_until="domcontentloaded",timeout=60000)
+        page.goto(a.app_url,wait_until="domcontentloaded",timeout=60000)
         until=time.monotonic()+75
         while time.monotonic()<until and not page.evaluate("() => Boolean(window.__musicQa?.setVideo)"): time.sleep(.25)
         if not page.evaluate("() => Boolean(window.__musicQa?.setVideo)"): raise TimeoutError("Music QA bridge unavailable")
