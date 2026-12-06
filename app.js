@@ -3487,6 +3487,7 @@ if(new URLSearchParams(location.search).get("qa")==="1"){
     }:null,
     wordTimingEvidence:getLyricWordTimingEvidence(lyricState.lines,5),
     hangulTimedLineCount,latinOnlyTimedLineCount,plainLineCount:plainLines.length,hangulPlainLineCount,latinOnlyPlainLineCount,
+    renderedLineCount:lyricRows.length,currentRenderedLineCount:lyricRows.filter(row=>row.classList.contains("current")).length,
     japaneseOriginalLineCount,japanesePronunciationLineCount,
     wordSynced:Boolean(lyricState.wordSynced),
     plainLyricsPresent:Boolean(String(lyricState.plain||"").trim()),
