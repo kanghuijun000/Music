@@ -1576,7 +1576,7 @@ function requestJapaneseTokens(line){
     if(!pending)return;
     japaneseTokenizerRequests.delete(id);
     pending.reject(new Error("Japanese pronunciation worker timed out"));
-   },60000);
+   },30000);
    japaneseTokenizerRequests.set(id,{resolve,reject,timer});
    japaneseTokenizerWorker.postMessage({id,line:String(line||"")});
   }catch(error){reject(error);}
