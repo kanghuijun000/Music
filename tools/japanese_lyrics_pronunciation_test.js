@@ -56,6 +56,24 @@ const kanaTokenizer = {
 assert.equal(context.convertJapaneseLyricLine(kanaTokenizer, "夜に駆ける"), "요루니카케루",
   "dictionary readings should be converted to Korean phonetic Hangul");
 
+const attachStart = source.indexOf("function attachJapanesePronunciation(");
+const attachEnd = source.indexOf("\\nfunction renderLyrics()", attachStart);
+assert.ok(attachStart >= 0 && attachEnd > attachStart, "Japanese pronunciation attachment logic must exist");
+const attachSource = source.slice(attachStart, attachEnd);
+assert.ok(
+  attachSource.includes("if(currentVideoId!==videoId||lyricLoadToken!==requestToken)return;"),
+  "stale video/request results must still be rejected"
+);
+assert.ok(
+  attachSource.indexOf("saveJapanesePronunciation(line,pronunciation,videoId)") <
+    attachSource.indexOf("append(pronunciation)"),
+  "pronunciation must be cached before attempting to append to a transient lyric row"
+);
+assert.ok(
+  !attachSource.includes("lyricLoadToken!==requestToken||!row.isConnected"),
+  "a detached lyric row must not discard a valid result for the active song"
+);
+
 (async () => {
   const workerSource = fs.readFileSync("japanese-pronunciation-worker.js", "utf8");
   assert.ok(source.includes('new Worker(new URL("japanese-pronunciation-worker.js",location.href))'),
