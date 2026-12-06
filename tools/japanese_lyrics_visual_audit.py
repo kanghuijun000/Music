@@ -45,6 +45,11 @@ def main():
         until=time.monotonic()+75
         while time.monotonic()<until and not page.evaluate("() => Boolean(window.__musicQa?.setVideo)"): time.sleep(.25)
         if not page.evaluate("() => Boolean(window.__musicQa?.setVideo)"): raise TimeoutError("Music QA bridge unavailable")
+        player_deadline=time.monotonic()+60
+        while time.monotonic()<player_deadline and not page.evaluate("() => Boolean(window.__musicQa?.snapshot().playerReady)"):
+          time.sleep(.25)
+        if not page.evaluate("() => Boolean(window.__musicQa?.snapshot().playerReady)"):
+          raise TimeoutError("YouTube player did not become ready before the test video was selected")
         v={"id":vid,"title":a.song_title,"channelTitle":a.artist+" - Topic","description":a.song_title+" · "+a.artist,"duration":0,"thumbnail":f"https://i.ytimg.com/vi/{vid}/hqdefault.jpg"}
         page.evaluate("(v)=>window.__musicQa.setVideo(v)",v)
         until=time.monotonic()+a.seconds; signature=None; last=0; n=0
