@@ -1651,7 +1651,7 @@ function japaneseKanaToHangul(value,nextInitial=""){
   }
   if(char==="ー"){
    const code=output.slice(-1).charCodeAt(0);
-   if(code>=0xAC00&&code<=0xD7A3){const vowel=Math.floor(((code-0xAC00)%588)/28),longVowel=["아","애","야","얘","어","에","여","예","오","와","왜","외","요","우","워","웨","위","유","으","의","이"][vowel];output+="ㅇ"+longVowel;}
+   if(code>=0xAC00&&code<=0xD7A3){const vowel=Math.floor(((code-0xAC00)%588)/28),longVowel=["아","애","야","얘","어","에","여","예","오","와","왜","외","요","우","워","웨","위","유","으","의","이"][vowel];output+=longVowel;}
    continue;
   }
   if(mora[pair]){output+=mora[pair];i++;continue;}
@@ -1668,8 +1668,12 @@ function convertJapaneseLyricLine(tokenizer,line){
  }
  const tokens=tokenizer.tokenize(source);if(!Array.isArray(tokens)||!tokens.length)return null;let output="";
  const hasFutariReading=/二人(?!称)/u.test(source);
+ const hasImaTonari=/今隣/u.test(source);
  for(let tokenIndex=0;tokenIndex<tokens.length;tokenIndex++){
   const token=tokens[tokenIndex],surface=String(token.surface_form||""),reading=String(token.reading||""),nextSurface=String(tokens[tokenIndex+1]?.surface_form||"");
+  // In lyric phrases such as ああ今隣で, 今 is read いま. Kuromoji can
+  // misread the adjacent compound as コン; override this local context only.
+  if(hasImaTonari&&(surface==="今"||surface==="今隣")){output+=japaneseKanaToHangul(surface==="今隣"?"イマトナリ":"イマ");continue;}
   // Kuromoji may return the counter-style reading ニニン for the common
   // lyric phrase 二人. In ordinary people-counting contexts, the natural
   // reading is フタリ; handle both combined and split dictionary tokens.
