@@ -21,6 +21,33 @@ vm.runInContext(source.slice(start, end), context);
 assert.equal(context.katakanaToHiragana("ヒロイン"), "ひろいん");
 assert.equal(context.japaneseKanaToHangul("ひろいん"), "히로인");
 assert.equal(context.japaneseKanaToHangul("さくら"), "사쿠라");
+assert.equal(context.convertJapaneseLyricLine(null, "メール"), "메에루",
+  "Japanese long-vowel mark ー must extend the preceding vowel without inserting an extra consonant");
+
+const imaTonariTokenizer = {
+  tokenize() {
+    return [
+      { surface_form: "ああ", reading: "アア", pos: "感動詞" },
+      { surface_form: "今", reading: "コン", pos: "名詞" },
+      { surface_form: "隣", reading: "トナリ", pos: "名詞" },
+      { surface_form: "で", reading: "デ", pos: "助詞" }
+    ];
+  }
+};
+assert.equal(context.convertJapaneseLyricLine(imaTonariTokenizer, "ああ今隣で"), "아아이마토나리데",
+  "今 must use the contextual reading ima before 隣 in the lyric phrase ああ今隣で");
+
+const combinedImaTonariTokenizer = {
+  tokenize() {
+    return [
+      { surface_form: "ああ", reading: "アア", pos: "感動詞" },
+      { surface_form: "今隣", reading: "コントナリ", pos: "名詞" },
+      { surface_form: "で", reading: "デ", pos: "助詞" }
+    ];
+  }
+};
+assert.equal(context.convertJapaneseLyricLine(combinedImaTonariTokenizer, "ああ今隣で"), "아아이마토나리데",
+  "the contextual 今隣 reading must also work when Kuromoji groups the phrase into one token");
 assert.equal(context.hasJapaneseKana("ヒロイン"), true);
 assert.equal(context.hasJapaneseKana("Hiroin"), false);
 assert.equal(context.hasJapaneseText("君"), false, "kanji-only Chinese text must not be misclassified as Japanese");
