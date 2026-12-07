@@ -112,9 +112,10 @@ def main():
       "all_visible_pronunciations_have_no_unconverted_kanji":bool(ss) and all(
         not re.search(r"[\u2E80-\u2EFF\u2F00-\u2FDF\u3400-\u4DBF\u4E00-\u9FFF\uF900-\uFAFF]",row.get("pronunciation",""))
         for x in ss for row in x.get("dom_rows",[]) if row.get("has_pronunciation")),
-      "futari_compound_pronunciation":any(
-        ("二人" in row.get("source","") or "⼆⼈" in row.get("source","")) and "후타리" in row.get("pronunciation","")
-        for x in ss for row in x.get("dom_rows",[]))}
+      "futari_compound_pronunciation":all(
+        "후타리" in row.get("pronunciation","")
+        for x in ss for row in x.get("dom_rows",[])
+        if "二人" in row.get("source","") or "⼆⼈" in row.get("source",""))}
     report["limitations"]=["QA uses a virtual lyric clock; it verifies rendering and highlighting, not real audio synchronization.","CI captures deployed PWA, not Android device."]
     (OUT/"report.json").write_text(json.dumps(report,ensure_ascii=False,indent=2),encoding="utf-8")
     (OUT/"README.txt").write_text("Open report.json and screen-*.png. This audit checks lyric retrieval/pronunciation/rendering, not vocal synchronization.\n",encoding="utf-8")
