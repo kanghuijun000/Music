@@ -1542,7 +1542,7 @@ function setLyricsDiagnostics(entries,summary){
 // Japanese lyric pronunciation is an optional display layer.
 // It never edits lyricState, provider data, or the existing synced-lyric cache.
 const JAPANESE_PRONUNCIATION_CACHE_KEY="music_jp_pronunciation_cache_v1";
-const JAPANESE_PRONUNCIATION_VERSION="kuromoji-0.1.2-ko-v5-worker";
+const JAPANESE_PRONUNCIATION_VERSION="kuromoji-0.1.2-ko-v6-normalized-worker";
 const japanesePronunciationCache=new Map();
 let japanesePronunciationCacheLoaded=false;
 function hasJapaneseKana(value){return /[ぁ-ゖァ-ヺーｦ-ﾟ]/u.test(String(value||"").normalize("NFKC"));}
@@ -1665,8 +1665,14 @@ function convertJapaneseLyricLine(tokenizer,line){
   return hasJapaneseKana(source)?japaneseKanaToHangul(source):null;
  }
  const tokens=tokenizer.tokenize(source);if(!Array.isArray(tokens)||!tokens.length)return null;let output="";
+ const hasFutariReading=/二人(?!称)/u.test(source);
  for(let tokenIndex=0;tokenIndex<tokens.length;tokenIndex++){
   const token=tokens[tokenIndex],surface=String(token.surface_form||""),reading=String(token.reading||""),nextSurface=String(tokens[tokenIndex+1]?.surface_form||"");
+  // Kuromoji may return the counter-style reading ニニン for the common
+  // lyric phrase 二人. In ordinary people-counting contexts, the natural
+  // reading is フタリ; handle both combined and split dictionary tokens.
+  if(hasFutariReading&&surface==="二人"){output+=japaneseKanaToHangul("フタリ");continue;}
+  if(hasFutariReading&&surface==="二"&&nextSurface==="人"){output+=japaneseKanaToHangul("フタリ");tokenIndex++;continue;}
   if(reading&&reading!=="*"){
    if(token.pos==="助詞"&&surface==="は")output+="와";
    else if(token.pos==="助詞"&&surface==="へ")output+="에";

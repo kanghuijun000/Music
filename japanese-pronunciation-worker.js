@@ -3,6 +3,9 @@ const SOURCES=[
  {script:"https://cdn.jsdelivr.net/npm/kuromoji@0.1.2/build/kuromoji.js",dict:"https://cdn.jsdelivr.net/npm/kuromoji@0.1.2/dict/"},
  {script:"https://unpkg.com/kuromoji@0.1.2/build/kuromoji.js",dict:"https://unpkg.com/kuromoji@0.1.2/dict/"}
 ];
+function normalizeJapaneseTokenizerInput(value){
+ return String(value||"").normalize("NFKC");
+}
 function buildTokenizer(){
  if(tokenizerPromise)return tokenizerPromise;
  tokenizerPromise=(async()=>{
@@ -33,7 +36,7 @@ self.onmessage=async event=>{
  if(!id)return;
  try{
   const tokenizer=await buildTokenizer();
-  const tokens=tokenizer.tokenize(String(line||"")).map(token=>({
+  const tokens=tokenizer.tokenize(normalizeJapaneseTokenizerInput(line)).map(token=>({
    surface_form:String(token.surface_form||""),
    reading:String(token.reading||""),
    pos:String(token.pos||"")
