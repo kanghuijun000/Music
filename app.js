@@ -1582,7 +1582,9 @@ function requestJapaneseTokens(line){
     if(!pending)return;
     japaneseTokenizerRequests.delete(id);
     pending.reject(new Error("Japanese pronunciation worker timed out"));
-   },30000);
+   // The worker can try two dictionary CDNs, each with a 45s initialization timeout.
+   // Keep the request alive long enough for both attempts to finish.
+   },100000);
    japaneseTokenizerRequests.set(id,{resolve,reject,timer});
    japaneseTokenizerWorker.postMessage({id,line:String(line||"")});
   }catch(error){reject(error);}
@@ -3487,8 +3489,8 @@ if(new URLSearchParams(location.search).get("qa")==="1"){
    const value=Number(seconds);if(!Number.isFinite(value)||value<0)throw new Error("Invalid QA timeline time");
    qaTimelineOverride=value;contentTimelineReady=true;renderLyrics();return this.snapshot();
   },
-  async waitForPronunciations(timeoutMs=60000){
-   const deadline=Date.now()+Math.max(1000,Math.min(90000,Number(timeoutMs)||60000));
+  async waitForPronunciations(timeoutMs=110000){
+   const deadline=Date.now()+Math.max(1000,Math.min(110000,Number(timeoutMs)||110000));
    while(Date.now()<deadline){
     const pending=[...japanesePronunciationTasks];
     if(!pending.length)return {completed:true,pending:0};
