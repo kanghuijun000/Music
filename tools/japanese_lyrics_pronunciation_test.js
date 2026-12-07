@@ -161,8 +161,20 @@ assert.ok(
     "the UI must await worker token results without blocking rendering");
   assert.ok(workerSource.includes("importScripts(source.script)"),
     "the worker must load Kuromoji independently of the main UI thread");
-  assert.ok(workerSource.includes("tokenizer.tokenize(String(line||\"\")).map"),
-    "the worker must return serializable token readings");
+  const normalizeStart = workerSource.indexOf("function normalizeJapaneseTokenizerInput(");
+  const normalizeEnd = workerSource.indexOf("\n}", normalizeStart) + 2;
+  assert.ok(normalizeStart >= 0 && normalizeEnd > normalizeStart,
+    "the worker must normalize compatibility characters before dictionary lookup");
+  const normalizeContext = {};
+  vm.createContext(normalizeContext);
+  vm.runInContext(workerSource.slice(normalizeStart, normalizeEnd), normalizeContext);
+  assert.equal(normalizeContext.normalizeJapaneseTokenizerInput("⼆⼈だけの空と⽇"),
+    "二人だけの空と日",
+    "Kangxi radical forms in Japanese lyric sources must become standard kanji before tokenization");
+  assert.ok(workerSource.includes("tokenizer.tokenize(normalizeJapaneseTokenizerInput(line)).map"),
+    "the worker must tokenize normalized Japanese text and return serializable readings");
+  assert.ok(source.includes('const JAPANESE_PRONUNCIATION_VERSION="kuromoji-0.1.2-ko-v6-normalized-worker"'),
+    "old partial readings must be invalidated after normalization changes");
   assert.ok(workerSource.includes("self.postMessage({id,tokens})"),
     "the worker must return token results to the matching request");
   assert.ok(!source.includes("function loadJapaneseTokenizer()"),
