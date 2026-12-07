@@ -56,6 +56,29 @@ const kanaTokenizer = {
 assert.equal(context.convertJapaneseLyricLine(kanaTokenizer, "夜に駆ける"), "요루니카케루",
   "dictionary readings should be converted to Korean phonetic Hangul");
 
+const futariTokenizer = {
+  tokenize() {
+    return [
+      { surface_form: "二人", reading: "ニニン", pos: "名詞" },
+      { surface_form: "だけ", reading: "ダケ", pos: "助詞" },
+      { surface_form: "の", reading: "ノ", pos: "助詞" }
+    ];
+  }
+};
+assert.equal(context.convertJapaneseLyricLine(futariTokenizer, "二人だけの"), "후타리다케노",
+  "the common people-counting phrase 二人 must use the natural reading futari, not nin-nin");
+const splitFutariTokenizer = {
+  tokenize() {
+    return [
+      { surface_form: "二", reading: "ニ", pos: "名詞" },
+      { surface_form: "人", reading: "ニン", pos: "名詞" },
+      { surface_form: "で", reading: "デ", pos: "助詞" }
+    ];
+  }
+};
+assert.equal(context.convertJapaneseLyricLine(splitFutariTokenizer, "二人で"), "후타리데",
+  "the 二人 reading override must also work when the dictionary splits the compound");
+
 const attachStart = source.indexOf("function attachJapanesePronunciation(");
 const attachEnd = source.indexOf("function renderLyrics()", attachStart);
 assert.ok(attachStart >= 0 && attachEnd > attachStart, "Japanese pronunciation attachment logic must exist");
