@@ -166,7 +166,7 @@ assert.ok(
   "QA must advance the real renderer with a virtual clock instead of relying on YouTube autoplay"
 );
 assert.ok(
-  source.includes("waitForPronunciations(timeoutMs=60000)") && source.includes("japanesePronunciationTasks"),
+  source.includes("waitForPronunciations(timeoutMs=110000)") && source.includes("japanesePronunciationTasks"),
   "QA must wait for asynchronous Japanese pronunciation tasks before evaluating the UI"
 );
 
