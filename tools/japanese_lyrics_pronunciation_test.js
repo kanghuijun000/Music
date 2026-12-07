@@ -183,9 +183,9 @@ assert.ok(
   assert.ok(source.includes("const task=requestJapaneseTokens(line).then(tokens=>"),
     "the UI must await worker token results without blocking rendering");
   const requestStart = source.indexOf("function requestJapaneseTokens(line){");
-  const requestEnd = source.indexOf("\\nfunction loadJapanesePronunciationCache", requestStart);
+  const requestEnd = source.indexOf("\nfunction loadJapanesePronunciationCache", requestStart);
   const requestSource = source.slice(requestStart, requestEnd);
-  const workerTimeoutMatch = requestSource.match(/\\},(\\d+)\\);/);
+  const workerTimeoutMatch = requestSource.match(/},(\d+)\);/);
   assert.ok(workerTimeoutMatch && Number(workerTimeoutMatch[1]) >= 95000,
     "the main thread must not discard a pronunciation request before both 45s dictionary CDN attempts can finish");
   assert.ok(workerSource.includes("}},45000);"),
