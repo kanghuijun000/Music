@@ -3339,6 +3339,34 @@ function saveMusicPlaylists(){
 function playlistId(){return window.crypto?.randomUUID?.()||("pl-"+Date.now().toString(36)+"-"+Math.random().toString(36).slice(2,9));}
 function findPlaylist(id){return musicPlaylists.find(item=>item.id===id)||null;}
 function currentOpenedPlaylist(){return findPlaylist(openedPlaylistId);}
+function shufflePlaylistSongs(songs,random=Math.random){
+ const original=Array.isArray(songs)?songs:[];
+ const shuffled=original.slice();
+ for(let index=shuffled.length-1;index>0;index--){
+  const target=Math.floor(Math.max(0,Math.min(0.999999999,Number(random())||0))*(index+1));
+  [shuffled[index],shuffled[target]]=[shuffled[target],shuffled[index]];
+ }
+ if(shuffled.length>1&&shuffled.every((song,index)=>song?.id===original[index]?.id)){
+  [shuffled[0],shuffled[shuffled.length-1]]=[shuffled[shuffled.length-1],shuffled[0]];
+ }
+ return shuffled;
+}
+function shufflePlaylist(id){
+ const item=findPlaylist(id);
+ if(!item||item.songs.length<2){showToast("섞으려면 노래가 두 곡 이상 필요해요.");return;}
+ const previousSongs=item.songs;
+ const currentSongId=activePlaylistId===id?item.songs[activePlaylistIndex]?.id:"";
+ item.songs=shufflePlaylistSongs(item.songs);
+ if(currentSongId)activePlaylistIndex=item.songs.findIndex(song=>song.id===currentSongId);
+ if(!saveMusicPlaylists()){
+  item.songs=previousSongs;
+  if(currentSongId)activePlaylistIndex=item.songs.findIndex(song=>song.id===currentSongId);
+  renderPlaylistDetail();
+  return;
+ }
+ renderPlaylistDetail();
+ showToast("이 모음곡의 노래 순서를 무작위로 섞었어요.");
+}
 function createPlaylist(){
  const name=String(playlistEl.nameInput.value||"").trim();
  if(!name){showToast("모음곡 이름을 입력해 주세요.");return;}
@@ -3398,6 +3426,8 @@ function renderPlaylistDetail(){
  const activeHere=activePlaylistId===item.id;
  const playButton=document.getElementById("playlistPlayAllButton");
  const stopButton=document.getElementById("playlistStopButton");
+ const shuffleButton=document.getElementById("playlistShuffleButton");
+ shuffleButton.disabled=item.songs.length<2;
  let playerState=-1;try{if(ytPlayer)playerState=ytPlayer.getPlayerState();}catch(_){}
  const isPlaying=activeHere&&playerState===YT.PlayerState.PLAYING;
  playButton.textContent=isPlaying?"Ⅱ 일시정지":(activeHere&&playerState===YT.PlayerState.PAUSED?"▶ 다시 재생":"▶ 재생");
@@ -3660,6 +3690,7 @@ document.getElementById("playlistDeleteButton").addEventListener("click",()=>{
  musicPlaylists=musicPlaylists.filter(entry=>entry.id!==item.id);saveMusicPlaylists();openedPlaylistId="";showPlaylistLibrary();
 });
 document.getElementById("playlistPlayAllButton").addEventListener("click",togglePlaylistPlayback);
+document.getElementById("playlistShuffleButton").addEventListener("click",()=>shufflePlaylist(openedPlaylistId));
 document.getElementById("playlistStopButton").addEventListener("click",stopPlaylistPlayback);
 playlistEl.createForm.addEventListener("submit",event=>{event.preventDefault();createPlaylist();});
 playlistEl.searchForm.addEventListener("submit",event=>{event.preventDefault();searchPlaylistSongs(playlistEl.searchInput.value);});
