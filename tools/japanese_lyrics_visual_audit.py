@@ -115,7 +115,13 @@ def main():
       "futari_compound_pronunciation":all(
         "후타리" in row.get("pronunciation","")
         for x in ss for row in x.get("dom_rows",[])
-        if "二人" in row.get("source","") or "⼆⼈" in row.get("source",""))}
+        if "二人" in row.get("source","") or "⼆⼈" in row.get("source","")),
+      "ima_context_reading":all(
+        "이마토나리" in row.get("pronunciation","")
+        for x in ss for row in x.get("dom_rows",[]) if "今隣" in row.get("source","")),
+      "mail_long_vowel_reading":all(
+        "메에루" in row.get("pronunciation","")
+        for x in ss for row in x.get("dom_rows",[]) if "メール" in row.get("source",""))}
     report["limitations"]=["QA uses a virtual lyric clock; it verifies rendering and highlighting, not real audio synchronization.","CI captures deployed PWA, not Android device."]
     (OUT/"report.json").write_text(json.dumps(report,ensure_ascii=False,indent=2),encoding="utf-8")
     (OUT/"README.txt").write_text("Open report.json and screen-*.png. This audit checks lyric retrieval/pronunciation/rendering, not vocal synchronization.\n",encoding="utf-8")
