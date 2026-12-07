@@ -4,7 +4,7 @@ const vm = require("node:vm");
 const assert = require("node:assert/strict");
 
 const source = fs.readFileSync("app.js", "utf8");
-assert.match(source, /function shufflePlaylist\(id\)\{[\s\S]*?findPlaylist\(id\)/);
+const start = source.indexOf("function shufflePlaylistSongs(");
 const end = source.indexOf("\nfunction shufflePlaylist(id)", start);
 assert.ok(start >= 0 && end > start, "The playlist shuffle helper must exist as an isolated function.");
 const shufflePlaylistSongs = vm.runInNewContext(
@@ -35,7 +35,7 @@ assert.match(source, /const currentSongId=activePlaylistId===id\?item\.songs\[ac
 assert.match(source, /if\(currentSongId\)activePlaylistIndex=item\.songs\.findIndex\(song=>song\.id===currentSongId\)/);
 assert.match(source, /if\(!saveMusicPlaylists\(\)\)\{\s*item\.songs=previousSongs;/);
 assert.ok(source.includes('getElementById("playlistShuffleButton").addEventListener("click",()=>shufflePlaylist(openedPlaylistId))'));
-assert.match(source, /function shufflePlaylist\\(id\\)\\{[\\s\\S]*?findPlaylist\\(id\\)/);
+assert.match(source, /function shufflePlaylist\(id\)\{[\s\S]*?findPlaylist\(id\)/);
 
 const html = fs.readFileSync("index.html", "utf8");
 assert.match(html, /id="playlistShuffleButton"[^>]*disabled/);
