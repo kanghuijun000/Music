@@ -4,7 +4,7 @@ const vm = require("node:vm");
 const assert = require("node:assert/strict");
 
 const source = fs.readFileSync("app.js", "utf8");
-const start = source.indexOf("function shufflePlaylistSongs(");
+assert.match(source, /function shufflePlaylist\(id\)\{[\s\S]*?findPlaylist\(id\)/);
 const end = source.indexOf("\nfunction shufflePlaylist(id)", start);
 assert.ok(start >= 0 && end > start, "The playlist shuffle helper must exist as an isolated function.");
 const shufflePlaylistSongs = vm.runInNewContext(
