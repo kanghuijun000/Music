@@ -34,7 +34,7 @@ assert.deepEqual(Array.from(shufflePlaylistSongs([], () => 0)), []);
 assert.match(source, /const currentSongId=activePlaylistId===id\?item\.songs\[activePlaylistIndex\]\?\.id:""/);
 assert.match(source, /if\(currentSongId\)activePlaylistIndex=item\.songs\.findIndex\(song=>song\.id===currentSongId\)/);
 assert.match(source, /if\(!saveMusicPlaylists\(\)\)\{\s*item\.songs=previousSongs;/);
-assert.match(source, /playlistShuffleButton").addEventListener\("click",\(\)=>shufflePlaylist\(openedPlaylistId\)\)/);
+assert.ok(source.includes('getElementById("playlistShuffleButton").addEventListener("click",()=>shufflePlaylist(openedPlaylistId))'));
 
 const html = fs.readFileSync("index.html", "utf8");
 assert.match(html, /id="playlistShuffleButton"[^>]*disabled/);
