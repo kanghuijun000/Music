@@ -29,7 +29,7 @@ assert.deepEqual(
   "A shuffle must still change the order when random values initially produce the original order."
 );
 assert.deepEqual(Array.from(shufflePlaylistSongs([songs[0]], () => 0), song => song.id), ["a"]);
-assert.deepEqual(shufflePlaylistSongs([], () => 0), []);
+assert.deepEqual(Array.from(shufflePlaylistSongs([], () => 0)), []);
 
 assert.match(source, /const currentSongId=activePlaylistId===id\?item\.songs\[activePlaylistIndex\]\?\.id:""/);
 assert.match(source, /if\(currentSongId\)activePlaylistIndex=item\.songs\.findIndex\(song=>song\.id===currentSongId\)/);
