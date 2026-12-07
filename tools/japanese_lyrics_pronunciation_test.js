@@ -166,7 +166,7 @@ assert.ok(
   "QA must advance the real renderer with a virtual clock instead of relying on YouTube autoplay"
 );
 assert.ok(
-  source.includes("waitForPronunciations(timeoutMs=60000)") && source.includes("japanesePronunciationTasks"),
+  source.includes("waitForPronunciations(timeoutMs=110000)") && source.includes("japanesePronunciationTasks"),
   "QA must wait for asynchronous Japanese pronunciation tasks before evaluating the UI"
 );
 
@@ -182,6 +182,20 @@ assert.ok(
     "Japanese dictionary work must run in a dedicated worker");
   assert.ok(source.includes("const task=requestJapaneseTokens(line).then(tokens=>"),
     "the UI must await worker token results without blocking rendering");
+  const requestStart = source.indexOf("function requestJapaneseTokens(line){");
+  const requestEnd = source.indexOf("\nfunction loadJapanesePronunciationCache", requestStart);
+  const requestSource = source.slice(requestStart, requestEnd);
+  const workerTimeoutMatch = requestSource.match(/},(\d+)\);/);
+  assert.ok(workerTimeoutMatch && Number(workerTimeoutMatch[1]) >= 95000,
+    "the main thread must not discard a pronunciation request before both 45s dictionary CDN attempts can finish");
+  assert.ok(workerSource.includes("}},45000);"),
+    "each dictionary CDN attempt must retain its bounded 45s initialization timeout");
+  assert.ok(source.includes("async waitForPronunciations(timeoutMs=110000)") &&
+    source.includes("Math.min(110000,Number(timeoutMs)||110000)"),
+    "the visual audit must wait longer than the maximum two-source tokenizer initialization path");
+  const visualAuditSource = fs.readFileSync("tools/japanese_lyrics_visual_audit.py", "utf8");
+  assert.ok(visualAuditSource.includes("waitForPronunciations(110000)"),
+    "the visual audit must wait through the complete two-CDN dictionary fallback window");
   assert.ok(workerSource.includes("importScripts(source.script)"),
     "the worker must load Kuromoji independently of the main UI thread");
   const normalizeStart = workerSource.indexOf("function normalizeJapaneseTokenizerInput(");

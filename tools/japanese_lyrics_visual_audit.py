@@ -66,7 +66,7 @@ def main():
         n=0
         for seconds in timeline:
           page.evaluate("(t)=>window.__musicQa.setTimelineTime(t)",seconds)
-          pronunciation_wait=page.evaluate("()=>window.__musicQa.waitForPronunciations(60000)")
+          pronunciation_wait=page.evaluate("()=>window.__musicQa.waitForPronunciations(110000)")
           snap=page.evaluate("()=>window.__musicQa.snapshot()")
           loc=page.locator("#lyricsView .lyric-line"); dom=[]
           for i in range(loc.count()):
