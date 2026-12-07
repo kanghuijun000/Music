@@ -191,4 +191,4 @@ jobs:
           if-no-files-found: error
           retention-days: 30
 
-# Rebuild trigger: include the latest native-v194 app.js changes in the signed APK.
+# Rebuild trigger: include native-v194 playlist shuffle and its regression checks in the signed APK.
