@@ -193,6 +193,9 @@ assert.ok(
   assert.ok(source.includes("async waitForPronunciations(timeoutMs=110000)") &&
     source.includes("Math.min(110000,Number(timeoutMs)||110000)"),
     "the visual audit must wait longer than the maximum two-source tokenizer initialization path");
+  const visualAuditSource = fs.readFileSync("tools/japanese_lyrics_visual_audit.py", "utf8");
+  assert.ok(visualAuditSource.includes("waitForPronunciations(110000)"),
+    "the visual audit must wait through the complete two-CDN dictionary fallback window");
   assert.ok(workerSource.includes("importScripts(source.script)"),
     "the worker must load Kuromoji independently of the main UI thread");
   const normalizeStart = workerSource.indexOf("function normalizeJapaneseTokenizerInput(");
