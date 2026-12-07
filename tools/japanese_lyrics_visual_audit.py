@@ -62,7 +62,7 @@ def main():
           if len(snap.get("lines",[]))>=3 and not snap.get("lyricsLoading"): break
           time.sleep(.25)
         if len(snap.get("lines",[]))<3: raise TimeoutError("Japanese synced lyrics did not load")
-        timeline=[x["time"] for x in snap["lines"][:5]]
+        timeline=[x["time"] for x in snap["lines"]]
         n=0
         for seconds in timeline:
           page.evaluate("(t)=>window.__musicQa.setTimelineTime(t)",seconds)
@@ -83,7 +83,10 @@ def main():
             panel=page.locator("#lyricsView")
             if panel.count() and panel.is_visible(): panel.screenshot(path=str(OUT/name),timeout=10000)
             else: page.screenshot(path=str(OUT/name),full_page=True,timeout=10000)
-            report["screenshots"].append(name)
+            if n<=5 or n==len(timeline):
+              report["screenshots"].append(name)
+            else:
+              (OUT/name).unlink(missing_ok=True)
           except Exception as e: snap["screenshot_error"]=str(e)[:200]
         final=page.evaluate("()=>window.__musicQa.snapshot()")
         report["final_snapshot"]=final
@@ -105,7 +108,10 @@ def main():
       "all_visible_japanese_rows_have_pronunciation":bool(ss) and all(
         all(row.get("has_pronunciation") for row in x.get("dom_rows",[]) if jp(row.get("source","")))
         and any(jp(row.get("source","")) for row in x.get("dom_rows",[]))
-        for x in ss)}
+        for x in ss),
+      "all_visible_pronunciations_have_no_unconverted_kanji":bool(ss) and all(
+        not re.search(r"[\\u2E80-\\u2EFF\\u2F00-\\u2FDF\\u3400-\\u4DBF\\u4E00-\\u9FFF\\uF900-\\uFAFF]",row.get("pronunciation",""))
+        for x in ss for row in x.get("dom_rows",[]) if row.get("has_pronunciation"))}
     report["limitations"]=["QA uses a virtual lyric clock; it verifies rendering and highlighting, not real audio synchronization.","CI captures deployed PWA, not Android device."]
     (OUT/"report.json").write_text(json.dumps(report,ensure_ascii=False,indent=2),encoding="utf-8")
     (OUT/"README.txt").write_text("Open report.json and screen-*.png. This audit checks lyric retrieval/pronunciation/rendering, not vocal synchronization.\n",encoding="utf-8")
@@ -113,5 +119,7 @@ def main():
       for f in OUT.rglob("*"):
         if f.is_file(): z.write(f,f.relative_to(ROOT))
     print(json.dumps({"video_id":vid,"checks":report["checks"],"samples":n,"screenshots":len(report["screenshots"]),"fatal_error":report.get("fatal_error")},ensure_ascii=False,indent=2))
-    return 1 if report.get("fatal_error") else 0
+    failed_checks=[name for name,passed in report["checks"].items() if not passed]
+    print(json.dumps({"failed_checks":failed_checks},ensure_ascii=False))
+    return 1 if report.get("fatal_error") or failed_checks else 0
 if __name__=="__main__": raise SystemExit(main())
