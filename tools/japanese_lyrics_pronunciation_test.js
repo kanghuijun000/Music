@@ -279,7 +279,7 @@ assert.ok(
     "Kangxi radical forms in Japanese lyric sources must become standard kanji before tokenization");
   assert.ok(workerSource.includes("tokenizer.tokenize(normalizeJapaneseTokenizerInput(line)).map"),
     "the worker must tokenize normalized Japanese text and return serializable readings");
-  assert.ok(source.includes('const JAPANESE_PRONUNCIATION_VERSION="kuromoji-0.1.2-ko-v6-normalized-worker"'),
+  assert.ok(source.includes('const JAPANESE_PRONUNCIATION_VERSION="kuromoji-0.1.2-ko-v7-token-stream"'),
     "old partial readings must be invalidated after normalization changes");
   assert.ok(workerSource.includes("self.postMessage({id,tokens})"),
     "the worker must return token results to the matching request");
