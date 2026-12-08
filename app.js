@@ -472,6 +472,8 @@ if(leadingParentheticalArtist&&!artistKnown){
  // Commas can be part of one artist name; add only known whole-name aliases.
  if(trackText(artist)==="car the garden")artistAliases.push("카더가든");
  if(trackText(artist)==="카더가든")artistAliases.push("Car, the garden");
+ if(trackText(artist)==="백넘버")artistAliases.push("back number");
+ if(trackText(artist)==="back number")artistAliases.push("백넘버");
  artistAliases=[...new Set(artistAliases.filter(Boolean))];
  if(artistKnown){
   for(const alias of artistAliases){
