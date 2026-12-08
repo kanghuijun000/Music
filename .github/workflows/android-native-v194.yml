@@ -88,13 +88,24 @@ jobs:
           cp node_modules/kuromoji/build/kuromoji.js www/vendor/kuromoji.js
           cp -R node_modules/kuromoji/dict/. www/vendor/kuromoji-dict/
           test -s www/vendor/kuromoji.js
-          test -s www/vendor/kuromoji-dict/base.dat.gz
+          for file in base.dat.gz cc.dat.gz check.dat.gz tid.dat.gz tid_map.dat.gz tid_pos.dat.gz unk.dat.gz unk_char.dat.gz unk_compat.dat.gz unk_invoke.dat.gz unk_map.dat.gz unk_pos.dat.gz; do
+            test -s "www/vendor/kuromoji-dict/$file"
+          done
 
       - name: Generate Android project
         run: npx cap add android
 
       - name: Synchronize bundled web assets
         run: npx cap sync android
+
+      - name: Verify native Japanese tokenizer assets
+        run: |
+          public_dir="android/app/src/main/assets/public"
+          test -s "$public_dir/japanese-pronunciation-worker.js"
+          test -s "$public_dir/vendor/kuromoji.js"
+          for file in base.dat.gz cc.dat.gz check.dat.gz tid.dat.gz tid_map.dat.gz tid_pos.dat.gz unk.dat.gz unk_char.dat.gz unk_compat.dat.gz unk_invoke.dat.gz unk_map.dat.gz unk_pos.dat.gz; do
+            test -s "$public_dir/vendor/kuromoji-dict/$file"
+          done
 
       - name: Apply the PWA launcher icon to Android
         run: |
