@@ -192,6 +192,7 @@ const recoveryBox={
  readAllStoredLyricEntries(){return [["source-video",sourceVideoItem]];},
  getLyricsIdentity(video,identified){return {title:identified?.title||"夜に駆ける",artist:identified?.artist||"YOASOBI",artistAliases:[],titles:["夜に駆ける"],artistKnown:true};},
  hasJapaneseKana(value){return /[ぁ-ゖァ-ヺーｦ-ﾟ]/u.test(String(value||"").normalize("NFKC"));},
+ hasUsableCachedLyrics(item){return Boolean(item&&Array.isArray(item.lines)&&item.lines.length>=2&&item.lines.every(line=>line&&Number.isFinite(Number(line.time))&&Number(line.time)>=0&&String(line.text||"").trim()));},
  sharedLyricCacheMatches(){return true;},trackSimilarity(){return 1;},cachedArtistIdentityNames(){return ["YOASOBI"];},
  resolveReferenceVideoSongOffset:async()=>12.5,
  normalizeVideoBoundLyricsToSongTimeline(lines,offset){return lines.map(line=>({...line,time:Number(line.time)-offset}));},
@@ -352,7 +353,7 @@ assert.ok(
     "Kangxi radical forms in Japanese lyric sources must become standard kanji before tokenization");
   assert.ok(workerSource.includes("tokenizer.tokenize(normalizeJapaneseTokenizerInput(line)).map"),
     "the worker must tokenize normalized Japanese text and return serializable readings");
-  assert.ok(source.includes('const JAPANESE_PRONUNCIATION_VERSION="kuromoji-0.1.2-ko-v8-contextual-readings"'),
+  assert.ok(source.includes('const JAPANESE_PRONUNCIATION_VERSION="kuromoji-0.1.2-ko-v9-cross-video-repeat-shuffle"'),
     "old partial readings must be invalidated after normalization changes");
   assert.ok(workerSource.includes("self.postMessage({id,tokens})"),
     "the worker must return token results to the matching request");
