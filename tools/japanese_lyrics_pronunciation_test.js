@@ -78,7 +78,9 @@ const recoveryBox={
  readAllStoredLyricEntries(){return [["source-video",sourceVideoItem]];},
  hasUsableCachedLyrics(item){return Boolean(item&&Array.isArray(item.lines)&&item.lines.length>=2&&item.lines.every(line=>Number.isFinite(Number(line.time))&&String(line.text||"").trim()));},
  sharedLyricCacheMatches(){return true;},
- getLyricsIdentity(){return {title:"Heroine",artist:"back number",artistAliases:[],titles:["Heroine"],artistKnown:true};},
+ getLyricsIdentity(video,identifiedTrack){return identifiedTrack
+  ?{title:identifiedTrack.title,artist:identifiedTrack.artist,artistAliases:[],titles:[identifiedTrack.title],artistKnown:true}
+  :{title:"Heroine",artist:"back number",artistAliases:[],titles:["Heroine"],artistKnown:true};},
  trackSimilarity(){return 1;},
  cachedArtistIdentityNames(){return ["back number"];},
  trackText(value){return String(value||"").toLowerCase();},
@@ -94,6 +96,11 @@ const recoveryBox={
 const recoveryApi=new Function("box",`with(box){${source.slice(sharedStart,sharedEnd)};return {findVideoBoundSharedLyricCache,recoverVideoBoundSharedLyrics};}`)(recoveryBox);
 const pendingShared=recoveryApi.findVideoBoundSharedLyricCache({id:"target-video",title:"Heroine",duration:240});
 assert.equal(pendingShared.sourceVideoId,"source-video","Matching song must discover the prior video's timed lyrics");
+const identifiedPending=recoveryApi.findVideoBoundSharedLyricCache(
+ {id:"target-video-2",title:"unrecognized upload",duration:240},
+ {title:"Heroine",artist:"back number"}
+);
+assert.equal(identifiedPending.sourceVideoId,"source-video","Audio-identified songs must recover lyrics even when video titles are ambiguous");
 async function verifyCrossVideoRecovery(){
  const recovered=await recoveryApi.recoverVideoBoundSharedLyrics(
   {id:"target-video",title:"Heroine",channelTitle:"back number - Topic",duration:240},
