@@ -106,8 +106,8 @@ const tokenizer = {
     ];
   }
 };
-assert.equal(context.convertJapaneseLyricLine(tokenizer, "君と歩くよ"), "키미토歩く요",
-  "unknown kanji must remain visible without discarding converted neighboring tokens");
+assert.equal(context.convertJapaneseLyricLine(tokenizer, "君と歩くよ"), null,
+  "a line with an unknown kanji reading must not display a misleading mixed-script pronunciation");
 
 const kanaTokenizer = {
   tokenize() {
