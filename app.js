@@ -619,8 +619,15 @@ function findVideoBoundSharedLyricCache(video){
  return best;
 }
 async function recoverVideoBoundSharedLyrics(video,pending,requestId){
- const sourceVideo=pending?.videoMetadata;
- if(!sourceVideo?.id||!Array.isArray(pending?.item?.lines))return false;
+ const sourceMetadata=pending?.videoMetadata;
+ if(!sourceMetadata?.id||!Array.isArray(pending?.item?.lines))return false;
+ const sourceVideo={
+  ...sourceMetadata,
+  // Use the provider-verified cached song identity for fingerprint matching,
+  // while retaining the original source video ID and duration.
+  title:[pending.item.artistName,pending.item.trackName].filter(Boolean).join(" - ")||sourceMetadata.title,
+  channelTitle:pending.item.artistName?String(pending.item.artistName)+" - Topic":sourceMetadata.channelTitle
+ };
  try{
   // Video-relative timestamps are never copied directly. First identify the
   // source recording's song start, then convert its timestamps to song time.
