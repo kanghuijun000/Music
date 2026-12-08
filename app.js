@@ -559,9 +559,9 @@ function cachedArtistIdentityNames(cached){
  }
  return [...new Set(names.map(value=>String(value||"").trim()).filter(Boolean))];
 }
-function sharedLyricCacheMatches(cached,video){
+function sharedLyricCacheMatches(cached,video,identifiedTrack=null){
  if(!cached||!cached.trackName||!lyricCacheVersionMatches(cached,video))return false;
- const identity=getLyricsIdentity(video);
+ const identity=getLyricsIdentity(video,identifiedTrack);
  const titleScore=Math.max(0,...identity.titles.map(title=>trackSimilarity(title,cached.trackName)));
  if(titleScore<0.92)return false;
  // Shared lyrics must never be reused from title guesses alone.
@@ -599,15 +599,15 @@ function prepareSharedCacheForVideo(item,sourceKey,targetVideoId){
  if(item.timingBasis==="video"&&sourceKey!==targetVideoId)return null;
  return item;
 }
-function findVideoBoundSharedLyricCache(video){
+function findVideoBoundSharedLyricCache(video,identifiedTrack=null){
  const entries=readAllStoredLyricEntries();
+ const identity=getLyricsIdentity(video,identifiedTrack);
  let best=null,bestScore=0;
  for(const [key,cached] of entries){
   const sourceVideoId=String(cached?.videoMetadata?.id||"");
   if(!sourceVideoId||sourceVideoId===String(video?.id||"")||key!==sourceVideoId||
     cached?.timingBasis!=="video"||!hasUsableCachedLyrics(cached)||cached.source==="Unison shared text")continue;
-  if(!sharedLyricCacheMatches(cached,video))continue;
-  const identity=getLyricsIdentity(video);
+  if(!sharedLyricCacheMatches(cached,video,identifiedTrack))continue;
   const titleScore=Math.max(0,...identity.titles.map(title=>trackSimilarity(title,cached.trackName)));
   const artistScore=Math.max(0,...[identity.artist,...(identity.artistAliases||[])].filter(Boolean)
    .flatMap(target=>cachedArtistIdentityNames(cached).map(candidate=>trackSimilarity(target,candidate))));
@@ -2151,7 +2151,7 @@ async function loadLyrics(video,usePuter=false,identifiedTrack=null){
  const validVideoCache=videoCached&&videoLyricCacheMatches(videoCached,video)?videoCached:null;
  const cached=identifiedTrack?findIdentifiedLyricCache(video,identifiedTrack):
   (validVideoCache&&hasUsableCachedLyrics(validVideoCache)?validVideoCache:(findSharedLyricCache(video)||validVideoCache));
- const videoBoundSharedCache=!identifiedTrack&&!hasUsableCachedLyrics(cached)?findVideoBoundSharedLyricCache(video):null;
+ const videoBoundSharedCache=!hasUsableCachedLyrics(cached)?findVideoBoundSharedLyricCache(video,identifiedTrack):null;
  if(videoBoundSharedCache)void recoverVideoBoundSharedLyrics(video,videoBoundSharedCache,requestId);
  const cachedPlain=String(cached?.plain||"").split(/\r?\n/).filter(line=>line.trim()&&!isCreditMetadata(line)).join("\n");
  const cachedLines=(cached?.lines||[]).filter(item=>item&&Number.isFinite(finiteTimestampSeconds(item.time))&&String(item.text||"").trim()&&!isCreditMetadata(item.text)).map(item=>({...item,time:finiteTimestampSeconds(item.time)}));
