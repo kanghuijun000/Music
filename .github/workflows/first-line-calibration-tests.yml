@@ -13,6 +13,10 @@ on:
       - "tools/lyric_cache_alias_test.js"
       - "tools/provider_timing_consensus.py"
       - "tools/provider_timing_consensus_test.py"
+      - "tools/playlist_shuffle_test.js"
+      - "tools/repeat_one_test.js"
+      - "index.html"
+      - "style.css"
       - "app.js"
   push:
     branches: [sync-final-calibration, sync-final-calibration-native, sync-microfilter-final, sync-microfilter-final-native]
@@ -48,4 +52,6 @@ jobs:
           node tools/japanese_lyrics_pronunciation_test.js
           python -m py_compile tools/japanese_lyrics_visual_audit.py
           node tools/lyric_cache_alias_test.js
+          node tools/playlist_shuffle_test.js
+          node tools/repeat_one_test.js
           python tools/provider_timing_consensus_test.py
