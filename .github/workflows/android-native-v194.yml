@@ -86,11 +86,44 @@ jobs:
           cp index.html app.js style.css manifest.json sw.js install.html japanese-pronunciation-worker.js www/
           cp icons/* www/icons/
           cp node_modules/kuromoji/build/kuromoji.js www/vendor/kuromoji.js
-          cp -R node_modules/kuromoji/dict/. www/vendor/kuromoji-dict/
+          python3 - <<'PY'
+          from pathlib import Path
+          import gzip, re
+          dictionary_dir = Path("www/vendor/kuromoji-dict")
+          source_files = sorted(Path("node_modules/kuromoji/dict").glob("*.dat.gz"))
+          expected = {
+              "base.dat.gz", "cc.dat.gz", "check.dat.gz", "tid.dat.gz",
+              "tid_map.dat.gz", "tid_pos.dat.gz", "unk.dat.gz",
+              "unk_char.dat.gz", "unk_compat.dat.gz", "unk_invoke.dat.gz",
+              "unk_map.dat.gz", "unk_pos.dat.gz"
+          }
+          if {path.name for path in source_files} != expected:
+              raise SystemExit("Unexpected Kuromoji dictionary file set")
+          for source in source_files:
+              target = dictionary_dir / source.name[:-3]
+              with gzip.open(source, "rb") as compressed:
+                  target.write_bytes(compressed.read())
+          bundle_path = Path("www/vendor/kuromoji.js")
+          bundle = bundle_path.read_text().replace(".dat.gz", ".dat")
+          gunzip = re.compile(
+              r'var gz = new zlib\.Zlib\.Gunzip\(new Uint8Array\(arraybuffer\)\);\s*'
+              r'var typed_array = gz\.decompress\(\);\s*'
+              r'callback\(null, typed_array\.buffer\);'
+          )
+          bundle, patched = gunzip.subn(
+              'var typed_array = new Uint8Array(arraybuffer);\n        callback(null, typed_array.buffer);',
+              bundle, count=1
+          )
+          if patched != 1 or ".dat.gz" in bundle:
+              raise SystemExit("Could not patch Kuromoji browser loader for raw .dat dictionaries")
+          bundle_path.write_text(bundle)
+          print("Prepared Kuromoji browser bundle for raw .dat dictionaries")
+          PY
           test -s www/vendor/kuromoji.js
-          for file in base.dat.gz cc.dat.gz check.dat.gz tid.dat.gz tid_map.dat.gz tid_pos.dat.gz unk.dat.gz unk_char.dat.gz unk_compat.dat.gz unk_invoke.dat.gz unk_map.dat.gz unk_pos.dat.gz; do
+          for file in base.dat cc.dat check.dat tid.dat tid_map.dat tid_pos.dat unk.dat unk_char.dat unk_compat.dat unk_invoke.dat unk_map.dat unk_pos.dat; do
             test -s "www/vendor/kuromoji-dict/$file"
           done
+          ! find www/vendor/kuromoji-dict -name '*.gz' | grep .
 
       - name: Generate Android project
         run: npx cap add android
@@ -103,9 +136,10 @@ jobs:
           public_dir="android/app/src/main/assets/public"
           test -s "$public_dir/japanese-pronunciation-worker.js"
           test -s "$public_dir/vendor/kuromoji.js"
-          for file in base.dat.gz cc.dat.gz check.dat.gz tid.dat.gz tid_map.dat.gz tid_pos.dat.gz unk.dat.gz unk_char.dat.gz unk_compat.dat.gz unk_invoke.dat.gz unk_map.dat.gz unk_pos.dat.gz; do
+          for file in base.dat cc.dat check.dat tid.dat tid_map.dat tid_pos.dat unk.dat unk_char.dat unk_compat.dat unk_invoke.dat unk_map.dat unk_pos.dat; do
             test -s "$public_dir/vendor/kuromoji-dict/$file"
           done
+          ! find "$public_dir/vendor/kuromoji-dict" -name '*.gz' | grep .
 
       - name: Apply the PWA launcher icon to Android
         run: |
@@ -183,21 +217,10 @@ jobs:
               s, release_count = re.subn(r'(buildTypes\s*\{\s*release\s*\{)', r'\1\n            signingConfig signingConfigs.release', s, count=1)
           else:
               release_count = 1
-          # Keep the .gz suffix and compressed bytes of Kuromoji dictionaries.
-          # aapt otherwise expands .gz assets and removes the suffix, while
-          # BrowserDictionaryLoader explicitly requests *.dat.gz.
-          if 'noCompress += ["gz"]' not in s:
-              s, no_compress_count = re.subn(
-                  r'android\s*\{',
-                  'android {\n    androidResources {\n        noCompress += ["gz"]\n    }',
-                  s, count=1
-              )
-          else:
-              no_compress_count = 1
-          if code_count != 1 or name_count != 1 or release_count != 1 or no_compress_count != 1 or "signingConfig signingConfigs.release" not in s:
-              raise SystemExit("Gradle signing/version/gzip configuration verification failed")
+          if code_count != 1 or name_count != 1 or release_count != 1 or "signingConfig signingConfigs.release" not in s:
+              raise SystemExit("Gradle signing/version configuration verification failed")
           p.write_text(s)
-          print("Configured versionCode", version_code, "stable release signing and gzip no-compress")
+          print("Configured versionCode", version_code, "and stable release signing")
           PY
           grep -nE 'applicationId|versionCode|versionName|signingConfig' android/app/build.gradle
 
@@ -219,18 +242,18 @@ jobs:
           apk = "android/app/build/outputs/apk/release/app-release.apk"
           prefix = "assets/public/vendor/kuromoji-dict/"
           files = [
-              "base.dat.gz", "cc.dat.gz", "check.dat.gz", "tid.dat.gz",
-              "tid_map.dat.gz", "tid_pos.dat.gz", "unk.dat.gz",
-              "unk_char.dat.gz", "unk_compat.dat.gz", "unk_invoke.dat.gz",
-              "unk_map.dat.gz", "unk_pos.dat.gz"
+              "base.dat", "cc.dat", "check.dat", "tid.dat",
+              "tid_map.dat", "tid_pos.dat", "unk.dat",
+              "unk_char.dat", "unk_compat.dat", "unk_invoke.dat",
+              "unk_map.dat", "unk_pos.dat"
           ]
           with ZipFile(apk) as archive:
               names = set(archive.namelist())
           missing = [prefix + name for name in files if prefix + name not in names]
-          stripped = [prefix + name[:-3] for name in files if prefix + name[:-3] in names]
-          if missing or stripped:
-              raise SystemExit(f"Kuromoji APK asset paths invalid; missing={missing}, stripped={stripped}")
-          print("Verified all 12 compressed Kuromoji dictionary files retain their .dat.gz paths in the APK")
+          unexpected_gzip = [prefix + name + ".gz" for name in files if prefix + name + ".gz" in names]
+          if missing or unexpected_gzip:
+              raise SystemExit(f"Kuromoji APK raw dictionary paths invalid; missing={missing}, gzip={unexpected_gzip}")
+          print("Verified all 12 raw Kuromoji dictionary files retain their .dat paths in the APK")
           PY
 
       - name: Publish v194 APK
