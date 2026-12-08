@@ -21,6 +21,44 @@ vm.runInContext(source.slice(start, end), context);
 assert.equal(context.katakanaToHiragana("ヒロイン"), "ひろいん");
 assert.equal(context.japaneseKanaToHangul("ひろいん"), "히로인");
 assert.equal(context.japaneseKanaToHangul("さくら"), "사쿠라");
+// Token boundaries must not break Japanese mora composition.
+const splitNdaTokenizer = { tokenize(){ return [
+  {surface_form:"いろ",reading:"イロ",pos:"名詞"},
+  {surface_form:"ん",reading:"ン",pos:"助詞"},
+  {surface_form:"だ",reading:"ダ",pos:"助動詞"}
+]; }};
+const combinedNdaTokenizer = { tokenize(){ return [
+  {surface_form:"いろんだ",reading:"イロンダ",pos:"名詞"}
+]; }};
+assert.equal(context.convertJapaneseLyricLine(splitNdaTokenizer,"いろんだ"),"이론다",
+  "ん followed by だ must be composed across tokenizer boundaries without a detached ㄴ");
+assert.equal(context.convertJapaneseLyricLine(splitNdaTokenizer,"いろんだ"),
+  context.convertJapaneseLyricLine(combinedNdaTokenizer,"いろんだ"),
+  "split and combined tokenization must produce identical pronunciation");
+const splitSokuonTokenizer = { tokenize(){ return [
+  {surface_form:"ま",reading:"マ",pos:"名詞"},
+  {surface_form:"っ",reading:"ッ",pos:"記号"},
+  {surface_form:"て",reading:"テ",pos:"助詞"}
+]; }};
+assert.equal(context.convertJapaneseLyricLine(splitSokuonTokenizer,"まって"),"맛테",
+  "っ must attach to the preceding Hangul syllable even when Kuromoji splits it into a separate token");
+assert.ok(!/[ㄱ-ㅎㅏ-ㅣ]/u.test(context.convertJapaneseLyricLine(splitSokuonTokenizer,"まって")),
+  "pronunciation must not contain detached Korean jamo");
+const kimiTokenizer = { tokenize(){ return [
+  {surface_form:"全部",reading:"ゼンブ",pos:"名詞"},
+  {surface_form:"君",reading:"クン",pos:"名詞"},
+  {surface_form:"が",reading:"ガ",pos:"助詞"},
+  {surface_form:"いい",reading:"イイ",pos:"形容詞"}
+]; }};
+assert.equal(context.convertJapaneseLyricLine(kimiTokenizer,"全部君がいい"),"젬부키미가이이",
+  "君 in the lyric context 君が must use kimi, not the dictionary's kun reading");
+const unresolvedTokenizer = { tokenize(){ return [
+  {surface_form:"君",reading:"キミ",pos:"名詞"},
+  {surface_form:"謎語",reading:"*",pos:"名詞"},
+  {surface_form:"だ",reading:"ダ",pos:"助動詞"}
+]; }};
+assert.equal(context.convertJapaneseLyricLine(unresolvedTokenizer,"君謎語だ"),null,
+  "a line with an unresolved kanji token must not emit a misleading partial pronunciation");
 assert.equal(context.convertJapaneseLyricLine(null, "メール"), "메에루",
   "Japanese long-vowel mark ー must extend the preceding vowel without inserting an extra consonant");
 
