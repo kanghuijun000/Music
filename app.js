@@ -3526,6 +3526,38 @@ if(new URLSearchParams(location.search).get("qa")==="1"){
    }
    return {completed:japanesePronunciationTasks.size===0,pending:japanesePronunciationTasks.size};
   },
+  async auditAllJapanesePronunciations(){
+   const title=String(currentLyricsTrack?.title||"");
+   const sourceLines=Array.isArray(lyricState.lines)?lyricState.lines:[];
+   const failures=[],counts={total:0,converted:0,unresolved:0,detachedJamo:0,remainingJapaneseScript:0,empty:0};
+   for(let index=0;index<sourceLines.length;index++){
+    const text=String(sourceLines[index]?.text||"");
+    if(!hasJapaneseText(text,title))continue;
+    counts.total++;
+    let pronunciation=null;
+    try{
+     if(!/[一-龯々〆ヵヶ]/u.test(text))pronunciation=convertJapaneseLyricLine(null,text);
+     else{
+      const tokens=await requestJapaneseTokens(text);
+      pronunciation=convertJapaneseLyricLine({tokenize:()=>tokens},text);
+     }
+    }catch(_){pronunciation=null;}
+    if(!pronunciation){
+     counts.unresolved++;failures.push({lineIndex:index,reason:"unresolved"});continue;
+    }
+    counts.converted++;
+    if(/[ㄱ-ㅎㅏ-ㅣ]/u.test(pronunciation)){
+     counts.detachedJamo++;failures.push({lineIndex:index,reason:"detached_jamo"});
+    }
+    if(/[ぁ-ゖァ-ヺー一-龯々〆ヵヶ]/u.test(pronunciation)){
+     counts.remainingJapaneseScript++;failures.push({lineIndex:index,reason:"remaining_japanese_script"});
+    }
+    if(!pronunciation.trim()){
+     counts.empty++;failures.push({lineIndex:index,reason:"empty"});
+    }
+   }
+   return {...counts,failures};
+  },
   snapshot(){
    let playerState=null,playerTime=0;
    try{if(ytPlayer){playerState=ytPlayer.getPlayerState();playerTime=Number(ytPlayer.getCurrentTime())||0;}}catch(_){}
