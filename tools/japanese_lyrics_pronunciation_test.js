@@ -197,7 +197,8 @@ async function verifyRealKuromoji(){
   ["白い空","시로이소라"],
   ["隣で","토나리데"],
   ["君の毎日","키미노마이니치"],
-  ["メール","메에루"]
+  ["メール","메에루"],
+  ["二人今夜に駆け出していく","후타리이마요루니카케다시테이쿠"]
  ];
  for(const [japanese,expected] of cases){
   const actual=context.convertJapaneseLyricLine(real,japanese);
