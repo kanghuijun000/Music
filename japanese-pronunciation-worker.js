@@ -1,5 +1,8 @@
 let tokenizerPromise=null;
 const SOURCES=[
+ // Native APKs ship Kuromoji and its dictionary locally so readings do not
+ // depend on third-party CDN availability inside Android WebView.
+ {script:new URL("./vendor/kuromoji.js",self.location.href).href,dict:new URL("./vendor/kuromoji-dict/",self.location.href).href},
  {script:"https://cdn.jsdelivr.net/npm/kuromoji@0.1.2/build/kuromoji.js",dict:"https://cdn.jsdelivr.net/npm/kuromoji@0.1.2/dict/"},
  {script:"https://unpkg.com/kuromoji@0.1.2/build/kuromoji.js",dict:"https://unpkg.com/kuromoji@0.1.2/dict/"}
 ];
