@@ -1,12 +1,26 @@
 const CACHE_PREFIX="music-pwa-";
-const CACHE_VERSION="playlist-lyrics-metadata-20261205-1";
+const CACHE_VERSION="native-japanese-readings-20261208-2";
 const CACHE_NAME=CACHE_PREFIX+CACHE_VERSION;
 const APP_SHELL=[
  "./",
  "./index.html",
  "./install.html",
  "./style.css",
- "./app.js?v=playlist-lyrics-metadata-20261205-1",
+ "./app.js?v=japanese-pronunciation-v194-20261208-2",
+ "./japanese-pronunciation-worker.js",
+ "./vendor/kuromoji.js",
+ "./vendor/kuromoji-dict/base.dat.gz",
+ "./vendor/kuromoji-dict/cc.dat.gz",
+ "./vendor/kuromoji-dict/check.dat.gz",
+ "./vendor/kuromoji-dict/tid.dat.gz",
+ "./vendor/kuromoji-dict/tid_map.dat.gz",
+ "./vendor/kuromoji-dict/tid_pos.dat.gz",
+ "./vendor/kuromoji-dict/unk.dat.gz",
+ "./vendor/kuromoji-dict/unk_char.dat.gz",
+ "./vendor/kuromoji-dict/unk_compat.dat.gz",
+ "./vendor/kuromoji-dict/unk_invoke.dat.gz",
+ "./vendor/kuromoji-dict/unk_map.dat.gz",
+ "./vendor/kuromoji-dict/unk_pos.dat.gz",
  "./manifest.json",
  "./icons/music-icon.svg",
  "./icons/icon-192.svg",
