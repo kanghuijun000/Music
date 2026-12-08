@@ -608,6 +608,9 @@ function findVideoBoundSharedLyricCache(video,identifiedTrack=null){
   if(!sourceVideoId||sourceVideoId===String(video?.id||"")||key!==sourceVideoId||
     cached?.timingBasis!=="video"||!hasUsableCachedLyrics(cached)||cached.source==="Unison shared text")continue;
   if(!sharedLyricCacheMatches(cached,video,identifiedTrack))continue;
+  const japaneseEvidence=(Array.isArray(identity.titles)&&identity.titles.some(hasJapaneseKana))||
+   cached.lines.some(line=>hasJapaneseKana(line?.text));
+  if(!japaneseEvidence)continue;
   const titleScore=Math.max(0,...identity.titles.map(title=>trackSimilarity(title,cached.trackName)));
   const artistScore=Math.max(0,...[identity.artist,...(identity.artistAliases||[])].filter(Boolean)
    .flatMap(target=>cachedArtistIdentityNames(cached).map(candidate=>trackSimilarity(target,candidate))));
