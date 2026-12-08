@@ -1713,9 +1713,17 @@ function japaneseKanaToHangul(value,nextInitial=""){
    const next=chars[i+1]||katakanaToHiragana(nextInitial).charAt(0)||"",final=/[かきくけこがぎぐげご]/u.test(next)?"ㅇ":/[まみむめもばびぶべぼぱぴぷぺぽ]/u.test(next)?"ㅁ":"ㄴ";
    output=appendJapaneseHangulFinal(output,final);continue;
   }
+  if(char==="う"){
+   const code=output.slice(-1).charCodeAt(0);
+   if(code>=0xAC00&&code<=0xD7A3){
+    const vowel=Math.floor(((code-0xAC00)%588)/28);
+    // おう / よう and similar sequences are long /oː/, not "ou".
+    if(vowel===8||vowel===12){output+="오";continue;}
+   }
+  }
   if(char==="ー"){
    const code=output.slice(-1).charCodeAt(0);
-   if(code>=0xAC00&&code<=0xD7A3){const vowel=Math.floor(((code-0xAC00)%588)/28),longVowel=["아","애","야","얘","어","에","여","예","오","와","왜","외","요","우","워","웨","위","유","으","의","이"][vowel];output+=longVowel;}
+   if(code>=0xAC00&&code<=0xD7A3){const vowel=Math.floor(((code-0xAC00)%588)/28),longVowel=["아","애","야","얘","어","에","여","예","오","와","왜","외","오","우","워","웨","위","유","으","의","이"][vowel];output+=longVowel;}
    continue;
   }
   if(mora[pair]){output+=mora[pair];i++;continue;}
