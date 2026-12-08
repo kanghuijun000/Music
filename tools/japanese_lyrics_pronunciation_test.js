@@ -6,7 +6,7 @@ const source=fs.readFileSync("app.js","utf8");
 const start=source.indexOf("function katakanaToHiragana(");
 const end=source.indexOf("function getLyricRenderWindow(",start);
 assert.ok(start>=0&&end>start,"Japanese pronunciation implementation must exist");
-const context={currentLyricsTrack:{title:"ヒロイン",artist:"back number"},currentVideoId:"U7pccqyUIr8",lyricLoadToken:1,
+const context={hasJapaneseKana:value=>/[ぁ-ゖァ-ヺーｦ-ﾟ]/u.test(String(value||"").normalize("NFKC")),currentLyricsTrack:{title:"ヒロイン",artist:"back number"},currentVideoId:"U7pccqyUIr8",lyricLoadToken:1,
  localStorage:{getItem(){return null},setItem(){}},console,Map,Set,Promise,Array,String,Number,Math,Date,URL};
 vm.createContext(context);
 vm.runInContext(source.slice(start,end),context);
