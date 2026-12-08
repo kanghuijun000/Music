@@ -246,6 +246,7 @@ assert.deepEqual(
     el: { lyricsView: { children: [currentRow] } },
     document: fakeDocument,
     requestJapaneseTokens: () => Promise.resolve([{ surface_form: "夜", reading: "ヨル", pos: "名詞" }]),
+    requestJapaneseTokensWithRetry: () => Promise.resolve([{ surface_form: "夜", reading: "ヨル", pos: "名詞" }]),
     japanesePronunciationTasks: new Set(),
     convertJapaneseLyricLine: () => "요루니카케루",
     saveJapanesePronunciation: () => {},
@@ -324,7 +325,7 @@ assert.ok(
     "Kangxi radical forms in Japanese lyric sources must become standard kanji before tokenization");
   assert.ok(workerSource.includes("tokenizer.tokenize(normalizeJapaneseTokenizerInput(line)).map"),
     "the worker must tokenize normalized Japanese text and return serializable readings");
-  assert.ok(source.includes('const JAPANESE_PRONUNCIATION_VERSION="kuromoji-0.1.2-ko-v7-token-stream"'),
+  assert.ok(source.includes('const JAPANESE_PRONUNCIATION_VERSION="kuromoji-0.1.2-ko-v8-contextual-readings"'),
     "old partial readings must be invalidated after normalization changes");
   assert.ok(workerSource.includes("self.postMessage({id,tokens})"),
     "the worker must return token results to the matching request");
