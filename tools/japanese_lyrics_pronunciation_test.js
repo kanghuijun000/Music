@@ -70,6 +70,13 @@ const yoruImayoruSplit={tokenize(){return [
 ];}};
 assert.equal(context.convertJapaneseLyricLine(yoruImayoruCombined,"二人今夜に駆け出していく"),"후타리이마요루니카케다시테이쿠");
 assert.equal(context.convertJapaneseLyricLine(yoruImayoruSplit,"二人今夜に駆け出していく"),"후타리이마요루니카케다시테이쿠");
+// The override is contextual: ordinary 今夜 must retain its dictionary reading.
+const ordinaryKonya={tokenize(){return [
+ {surface_form:"今夜",reading:"コンヤ",pos:"名詞"},
+ {surface_form:"は",reading:"ハ",pos:"助詞"},
+ {surface_form:"寒い",reading:"サムイ",pos:"形容詞"}
+];}};
+assert.equal(context.convertJapaneseLyricLine(ordinaryKonya,"今夜は寒い"),"콘야와사무이");
 const asuCombined={tokenize(){return [
  {surface_form:"思い付く",reading:"オモイツク",pos:"動詞"},{surface_form:"限り",reading:"カギリ",pos:"名詞"},
  {surface_form:"眩しい",reading:"マブシイ",pos:"形容詞"},{surface_form:"明日",reading:"アシタ",pos:"名詞"},
