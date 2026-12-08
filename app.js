@@ -3529,7 +3529,7 @@ if(new URLSearchParams(location.search).get("qa")==="1"){
   async auditAllJapanesePronunciations(){
    const title=String(currentLyricsTrack?.title||"");
    const sourceLines=Array.isArray(lyricState.lines)?lyricState.lines:[];
-   const failures=[],counts={total:0,converted:0,unresolved:0,detachedJamo:0,remainingJapaneseScript:0,empty:0};
+   const failures=[],counts={total:0,converted:0,unresolved:0,detachedJamo:0,remainingJapaneseScript:0,empty:0,retriedLines:0};
    for(let index=0;index<sourceLines.length;index++){
     const text=String(sourceLines[index]?.text||"");
     if(!hasJapaneseText(text,title))continue;
@@ -3541,16 +3541,26 @@ if(new URLSearchParams(location.search).get("qa")==="1"){
      // A single transient worker/CDN failure must not be mistaken for a
      // permanent unreadable lyric. Retry the same deterministic conversion,
      // but still fail the line if all bounded attempts remain unresolved.
+     let lastTokenDiagnostics={tokenCount:0,unknownKanjiTokens:0,tokenSurfaceLength:0};
      for(let attempt=0;attempt<3&&!pronunciation;attempt++){
       try{
        const tokens=await requestJapaneseTokens(text);
+       if(attempt>0)counts.retriedLines++;
+       lastTokenDiagnostics={
+        tokenCount:tokens.length,
+        unknownKanjiTokens:tokens.filter(token=>/[一-龯々〆ヵヶ]/u.test(String(token.surface_form||""))&&(!token.reading||token.reading==="*")).length,
+        tokenSurfaceLength:tokens.reduce((sum,token)=>sum+Array.from(String(token.surface_form||"")).length,0)
+       };
        pronunciation=convertJapaneseLyricLine({tokenize:()=>tokens},text);
       }catch(_){pronunciation=null;}
       if(!pronunciation&&attempt<2)await new Promise(resolve=>setTimeout(resolve,250));
      }
+     if(!pronunciation)failures.push({lineIndex:index,reason:"unresolved_after_three_attempts",...lastTokenDiagnostics,
+      normalizedSourceLength:Array.from(text.normalize("NFKC")).length,
+      futariContext:/二人(?!称)/u.test(text.normalize("NFKC"))});
     }
     if(!pronunciation){
-     counts.unresolved++;failures.push({lineIndex:index,reason:"unresolved_after_three_attempts"});continue;
+     counts.unresolved++;continue;
     }
     counts.converted++;
     if(/[ㄱ-ㅎㅏ-ㅣ]/u.test(pronunciation)){
