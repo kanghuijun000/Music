@@ -1771,6 +1771,7 @@ function convertJapaneseLyricLine(tokenizer,line){
    readingSequence+="トナリ";
    continue;
   }
+  if(hasFutariImaReading&&surface==="今夜"){readingSequence+="イマヨル";continue;}
   if(hasFutariImaReading&&surface==="今"){readingSequence+="イマ";continue;}
   if(hasAsuReading&&surface==="明日"){readingSequence+="アス";continue;}
   if(hasAsuReading&&surface==="明"&&nextSurface==="日"){readingSequence+="アス";tokenIndex++;continue;}
