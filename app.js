@@ -2135,8 +2135,8 @@ async function loadLyrics(video,usePuter=false,identifiedTrack=null){
  const videoCached=identifiedTrack?null:(lyricCache.get(video.id)||readStoredLyric(video.id));
  const validVideoCache=videoCached&&videoLyricCacheMatches(videoCached,video)?videoCached:null;
  const cached=identifiedTrack?findIdentifiedLyricCache(video,identifiedTrack):
-  (validVideoCache||findSharedLyricCache(video));
- const videoBoundSharedCache=!cached&&!identifiedTrack?findVideoBoundSharedLyricCache(video):null;
+  (validVideoCache&&hasUsableCachedLyrics(validVideoCache)?validVideoCache:(findSharedLyricCache(video)||validVideoCache));
+ const videoBoundSharedCache=!identifiedTrack&&!hasUsableCachedLyrics(cached)?findVideoBoundSharedLyricCache(video):null;
  if(videoBoundSharedCache)void recoverVideoBoundSharedLyrics(video,videoBoundSharedCache,requestId);
  const cachedPlain=String(cached?.plain||"").split(/\r?\n/).filter(line=>line.trim()&&!isCreditMetadata(line)).join("\n");
  const cachedLines=(cached?.lines||[]).filter(item=>item&&Number.isFinite(finiteTimestampSeconds(item.time))&&String(item.text||"").trim()&&!isCreditMetadata(item.text)).map(item=>({...item,time:finiteTimestampSeconds(item.time)}));
