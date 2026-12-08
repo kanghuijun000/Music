@@ -192,6 +192,7 @@ const recoveryBox={
  readAllStoredLyricEntries(){return [["source-video",sourceVideoItem]];},
  getLyricsIdentity(video,identified){return {title:identified?.title||"夜に駆ける",artist:identified?.artist||"YOASOBI",artistAliases:[],titles:["夜に駆ける"],artistKnown:true};},
  hasJapaneseKana(value){return /[ぁ-ゖァ-ヺーｦ-ﾟ]/u.test(String(value||"").normalize("NFKC"));},
+ hasUsableCachedLyrics(item){return Boolean(item&&Array.isArray(item.lines)&&item.lines.length>=2&&item.lines.every(line=>line&&Number.isFinite(Number(line.time))&&Number(line.time)>=0&&String(line.text||"").trim()));},
  sharedLyricCacheMatches(){return true;},trackSimilarity(){return 1;},cachedArtistIdentityNames(){return ["YOASOBI"];},
  resolveReferenceVideoSongOffset:async()=>12.5,
  normalizeVideoBoundLyricsToSongTimeline(lines,offset){return lines.map(line=>({...line,time:Number(line.time)-offset}));},
