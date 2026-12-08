@@ -188,8 +188,8 @@ jobs:
           # BrowserDictionaryLoader explicitly requests *.dat.gz.
           if 'noCompress += ["gz"]' not in s:
               s, no_compress_count = re.subn(
-                  r'android\\s*\\{',
-                  'android {\\n    androidResources {\\n        noCompress += ["gz"]\\n    }',
+                  r'android\s*\{',
+                  'android {\n    androidResources {\n        noCompress += ["gz"]\n    }',
                   s, count=1
               )
           else:
