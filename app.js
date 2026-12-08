@@ -3535,15 +3535,22 @@ if(new URLSearchParams(location.search).get("qa")==="1"){
     if(!hasJapaneseText(text,title))continue;
     counts.total++;
     let pronunciation=null;
-    try{
-     if(!/[一-龯々〆ヵヶ]/u.test(text))pronunciation=convertJapaneseLyricLine(null,text);
-     else{
-      const tokens=await requestJapaneseTokens(text);
-      pronunciation=convertJapaneseLyricLine({tokenize:()=>tokens},text);
+    if(!/[一-龯々〆ヵヶ]/u.test(text)){
+     pronunciation=convertJapaneseLyricLine(null,text);
+    }else{
+     // A single transient worker/CDN failure must not be mistaken for a
+     // permanent unreadable lyric. Retry the same deterministic conversion,
+     // but still fail the line if all bounded attempts remain unresolved.
+     for(let attempt=0;attempt<3&&!pronunciation;attempt++){
+      try{
+       const tokens=await requestJapaneseTokens(text);
+       pronunciation=convertJapaneseLyricLine({tokenize:()=>tokens},text);
+      }catch(_){pronunciation=null;}
+      if(!pronunciation&&attempt<2)await new Promise(resolve=>setTimeout(resolve,250));
      }
-    }catch(_){pronunciation=null;}
+    }
     if(!pronunciation){
-     counts.unresolved++;failures.push({lineIndex:index,reason:"unresolved"});continue;
+     counts.unresolved++;failures.push({lineIndex:index,reason:"unresolved_after_three_attempts"});continue;
     }
     counts.converted++;
     if(/[ㄱ-ㅎㅏ-ㅣ]/u.test(pronunciation)){
