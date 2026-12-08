@@ -37,6 +37,8 @@ vm.runInContext(source.slice(converterStart,converterEnd),context);
 assert.equal(context.convertJapaneseLyricLine(null,"ヒロイン"),"히로인");
 assert.equal(context.convertJapaneseLyricLine(null,"メール"),"메에루");
 assert.equal(context.convertJapaneseLyricLine(null,"さくら"),"사쿠라");
+assert.equal(context.convertJapaneseLyricLine(null,"そう"),"소오","Japanese おう long vowels must not be rendered as ou");
+assert.equal(context.convertJapaneseLyricLine(null,"きょう"),"쿄오","Japanese よう long vowels must be rendered with a long o");
 assert.equal(context.convertJapaneseLyricLine(null,"夜に駆ける"),null,"Kanji must not be guessed without a dictionary");
 
 context.lyricState.lines=[{text:"さくらが咲く"},{text:"春"},{text:"空"},{text:"君"}];
