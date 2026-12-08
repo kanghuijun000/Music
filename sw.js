@@ -1,12 +1,12 @@
 const CACHE_PREFIX="music-pwa-";
-const CACHE_VERSION="native-japanese-readings-20261208-2";
+const CACHE_VERSION="native-japanese-readings-20261208-3";
 const CACHE_NAME=CACHE_PREFIX+CACHE_VERSION;
 const APP_SHELL=[
  "./",
  "./index.html",
  "./install.html",
  "./style.css",
- "./app.js?v=japanese-pronunciation-v194-20261208-2",
+ "./app.js?v=japanese-pronunciation-v194-20261208-3",
  "./japanese-pronunciation-worker.js",
  "./vendor/kuromoji.js",
  "./vendor/kuromoji-dict/base.dat.gz",
