@@ -188,7 +188,7 @@ function trackText(value){return String(value||"").toLocaleLowerCase().normalize
 function trackSimilarity(a,b){const x=trackText(a),y=trackText(b);if(!x||!y)return 0;if(x===y)return 1;if(x.includes(y)||y.includes(x))return Math.min(x.length,y.length)/Math.max(x.length,y.length);const xs=new Set(x.split(" ")),ys=new Set(y.split(" "));return [...xs].filter(v=>ys.has(v)).length/Math.max(xs.size,ys.size);}
  // Verified artist-name aliases allow the same catalog track to be shared
  // across Korean/English channel metadata without relaxing song matching.
- const ARTIST_IDENTITY_ALIASES=[["버즈","buzz"],["카더가든","car the garden"],["너드커넥션","nerd connection"],["범진","beomjin","beom jin","beom-jin"],["허각","huh gak","heo gak"]];
+ const ARTIST_IDENTITY_ALIASES=[["버즈","buzz"],["카더가든","car the garden"],["너드커넥션","nerd connection"],["범진","beomjin","beom jin","beom-jin"],["허각","huh gak","heo gak"],["back number","백넘버"]];
  function canonicalArtistIdentity(value){
   const normalized=trackText(value);
   if(!normalized)return "";
@@ -262,8 +262,10 @@ function getLyricsIdentity(video,identifiedTrack=null){
  const identityTitleSource=originalTitle.replace(/\s*\[[^\]]*\]\s*$/,"").trim();
  const hasExplicitLyricsLabel=/(?:\[[^\]]*(?:가사|lyrics?)[^\]]*\]|\([^)]*(?:가사|lyrics?)[^)]*\)|\b(?:lyrics?)\b|가사)/i.test(originalTitle);
  const leadingParentheticalArtist=identityTitleSource.match(/^\s*([^()]+?)\s*\(([^()]*)\)\s*[-–—|]\s*(.+?)\s*$/);
- const parentheticalAliases=[...originalTitle.matchAll(/\(([^()]*)\)/g)]
-  .map(match=>String(match[1]||"").trim())
+ const parentheticalAliases=[
+  ...[...originalTitle.matchAll(/\(([^()]*)\)/g)].map(match=>String(match[1]||"").trim()),
+  ...[...originalTitle.matchAll(/[「『]([^「」『』]+)[」』]/g)].map(match=>String(match[1]||"").trim())
+ ]
   .filter(value=>value
    &&!/(?:official|lyrics?|가사|audio|video|뮤직비디오|뮤비|live|performance|remaster(?:ed)?|4k|hd|color coded)/i.test(value)
    &&!/^(?:prod\.?|produced by|feat\.?|ft\.?|featuring)\b/i.test(value)
@@ -301,6 +303,18 @@ function getLyricsIdentity(video,identifiedTrack=null){
   queries=[{title,artist:rest},{title:rest,artist:title},{title,artist:""},{title:rest,artist:""}];
  }else if(!generic&&isTopic){
   artist=channel;artistKnown=Boolean(channel);
+ }
+ // Japanese lyric uploads often add a Korean subtitle before the actual
+ // artist-title pair. Use the Japanese parenthetical title as independent evidence.
+ const hasJapaneseTitleAlias=parentheticalAliases.some(alias=>hasJapaneseKana(alias));
+ const localizedJapaneseTitle=raw.match(/^.{1,120}?[:：]\s*(.{2,100}?)\s*[-–—]\s*(.{1,140})$/);
+ if(!artistKnown&&hasExplicitLyricsLabel&&hasJapaneseTitleAlias&&localizedJapaneseTitle){
+  const candidateArtist=String(localizedJapaneseTitle[1]||"").trim();
+  const candidateTitle=String(localizedJapaneseTitle[2]||"").trim();
+  if(candidateArtist&&candidateTitle){
+   title=candidateTitle;artist=candidateArtist;artistKnown=true;
+   queries=[{title,artist},{title,artist:""}];
+  }
  }
  // Quoted song names are common in curator titles such as
  // "NewJeans 'Ditto' Lyrics". Only trust this form when a lyric label is present.
@@ -1526,9 +1540,23 @@ const JAPANESE_PRONUNCIATION_VERSION="kuromoji-0.1.2-ko-v7-token-stream";
 const japanesePronunciationCache=new Map();
 let japanesePronunciationCacheLoaded=false;
 function hasJapaneseKana(value){return /[ぁ-ゖァ-ヺーｦ-ﾟ]/u.test(String(value||"").normalize("NFKC"));}
+function isJapaneseLyricsTrack(songTitle=""){
+ if(hasJapaneseKana(songTitle))return true;
+ const lines=[
+  ...(Array.isArray(lyricState?.lines)?lyricState.lines.map(item=>item?.text):[]),
+  ...String(lyricState?.plain||"").split(/\r?\n/)
+ ].map(value=>String(value||"").normalize("NFKC"));
+ const scriptLines=lines.filter(line=>/[一-龯々〆ヵヶぁ-ゖァ-ヺー]/u.test(line));
+ const kanaLines=scriptLines.filter(hasJapaneseKana);
+ const kanaCount=scriptLines.reduce((count,line)=>count+[...line].filter(char=>/[ぁ-ゖァ-ヺーｦ-ﾟ]/u.test(char)).length,0);
+ // A few kana-bearing lines establish the language of a song; this lets
+ // kanji-only lines in that same Japanese track receive readings too.
+ return kanaLines.length>=2||(kanaLines.length>=1&&kanaCount>=4&&scriptLines.length>=3);
+}
 function hasJapaneseText(value,songTitle=""){
  const text=String(value||"").normalize("NFKC");
- return hasJapaneseKana(text)||(/[一-龯々〆ヵヶ]/u.test(text)&&hasJapaneseKana(songTitle));
+ if(hasJapaneseKana(text))return true;
+ return /[一-龯々〆ヵヶ]/u.test(text)&&(hasJapaneseKana(songTitle)||isJapaneseLyricsTrack(songTitle));
 }
 let japaneseTokenizerWorker=null;
 let japaneseTokenizerRequestId=0;
