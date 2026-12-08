@@ -1516,7 +1516,10 @@ function setLyricsDiagnostics(entries,summary){
  if(!panel||!output)return;
  if(!entries||!entries.length){panel.hidden=true;return;}
  output.textContent=[summary||"가사 검색 진단",...entries.map(item=>"["+item.code+"] "+item.provider+(item.detail?" — "+item.detail:"")+(item.status?" (HTTP "+item.status+")":"")+(item.elapsed?" ("+item.elapsed+"ms)":""))].join("\n");
- panel.hid// Japanese lyric pronunciation is an optional display layer.
+ panel.hidden=false;
+ panel.open=false;
+}
+// Japanese lyric pronunciation is an optional display layer.
 // It never edits lyricState, provider data, or the existing synced-lyric cache.
 const JAPANESE_PRONUNCIATION_CACHE_KEY="music_jp_pronunciation_cache_v1";
 const JAPANESE_PRONUNCIATION_VERSION="kuromoji-0.1.2-ko-v7-token-stream";
