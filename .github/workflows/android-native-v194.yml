@@ -183,10 +183,21 @@ jobs:
               s, release_count = re.subn(r'(buildTypes\s*\{\s*release\s*\{)', r'\1\n            signingConfig signingConfigs.release', s, count=1)
           else:
               release_count = 1
-          if code_count != 1 or name_count != 1 or release_count != 1 or "signingConfig signingConfigs.release" not in s:
-              raise SystemExit("Gradle signing/version configuration verification failed")
+          # Keep the .gz suffix and compressed bytes of Kuromoji dictionaries.
+          # aapt otherwise expands .gz assets and removes the suffix, while
+          # BrowserDictionaryLoader explicitly requests *.dat.gz.
+          if 'noCompress += ["gz"]' not in s:
+              s, no_compress_count = re.subn(
+                  r'android\\s*\\{',
+                  'android {\\n    androidResources {\\n        noCompress += ["gz"]\\n    }',
+                  s, count=1
+              )
+          else:
+              no_compress_count = 1
+          if code_count != 1 or name_count != 1 or release_count != 1 or no_compress_count != 1 or "signingConfig signingConfigs.release" not in s:
+              raise SystemExit("Gradle signing/version/gzip configuration verification failed")
           p.write_text(s)
-          print("Configured versionCode", version_code, "and stable release signing")
+          print("Configured versionCode", version_code, "stable release signing and gzip no-compress")
           PY
           grep -nE 'applicationId|versionCode|versionName|signingConfig' android/app/build.gradle
 
@@ -199,9 +210,28 @@ jobs:
         working-directory: android
         run: ./gradlew --no-daemon assembleRelease
 
-      - name: Verify APK signature
+      - name: Verify APK signature and Kuromoji dictionary paths
         run: |
-          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose android/app/build/outputs/apk/release/app-release.apk
+          apk="android/app/build/outputs/apk/release/app-release.apk"
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose "$apk"
+          python3 - <<'PY'
+          from zipfile import ZipFile
+          apk = "android/app/build/outputs/apk/release/app-release.apk"
+          prefix = "assets/public/vendor/kuromoji-dict/"
+          files = [
+              "base.dat.gz", "cc.dat.gz", "check.dat.gz", "tid.dat.gz",
+              "tid_map.dat.gz", "tid_pos.dat.gz", "unk.dat.gz",
+              "unk_char.dat.gz", "unk_compat.dat.gz", "unk_invoke.dat.gz",
+              "unk_map.dat.gz", "unk_pos.dat.gz"
+          ]
+          with ZipFile(apk) as archive:
+              names = set(archive.namelist())
+          missing = [prefix + name for name in files if prefix + name not in names]
+          stripped = [prefix + name[:-3] for name in files if prefix + name[:-3] in names]
+          if missing or stripped:
+              raise SystemExit(f"Kuromoji APK asset paths invalid; missing={missing}, stripped={stripped}")
+          print("Verified all 12 compressed Kuromoji dictionary files retain their .dat.gz paths in the APK")
+          PY
 
       - name: Publish v194 APK
         uses: actions/upload-artifact@v4
