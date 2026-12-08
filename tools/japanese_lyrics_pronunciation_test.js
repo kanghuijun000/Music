@@ -182,6 +182,33 @@ const unrelatedAshita={tokenize(){return [
 ];}};
 assert.equal(context.convertJapaneseLyricLine(unrelatedAshita,"明日が来る"),"아시타가쿠루",
   "the 眩しい明日→あす rule must not rewrite unrelated 明日 contexts");
+// PWA must reuse verified Japanese timed lyrics across matching uploads,
+// but only after converting source-video timestamps into song-relative time.
+const crossVideoStart=source.indexOf("function findVideoBoundSharedLyricCache(");
+const crossVideoEnd=source.indexOf("function findSharedLyricCache(",crossVideoStart);
+assert.ok(crossVideoStart>=0&&crossVideoEnd>crossVideoStart,"PWA cross-video Japanese lyric recovery must exist");
+const sourceVideoItem={lines:[{time:12.5,text:"夜に駆ける"},{time:16.2,text:"二人今、夜に駆け出していく"}],timingBasis:"video",trackName:"夜に駆ける",artistName:"YOASOBI",duration:200,videoMetadata:{id:"source-video",title:"YOASOBI - 夜に駆ける",channelTitle:"YOASOBI - Topic",duration:210}};
+const recoveryBox={
+ readAllStoredLyricEntries(){return [["source-video",sourceVideoItem]];},
+ getLyricsIdentity(video,identified){return {title:identified?.title||"夜に駆ける",artist:identified?.artist||"YOASOBI",artistAliases:[],titles:["夜に駆ける"],artistKnown:true};},
+ hasJapaneseKana(value){return /[ぁ-ゖァ-ヺーｦ-ﾟ]/u.test(String(value||"").normalize("NFKC"));},
+ sharedLyricCacheMatches(){return true;},trackSimilarity(){return 1;},cachedArtistIdentityNames(){return ["YOASOBI"];},
+ resolveReferenceVideoSongOffset:async()=>12.5,
+ normalizeVideoBoundLyricsToSongTimeline(lines,offset){return lines.map(line=>({...line,time:Number(line.time)-offset}));},
+ storeLyricsForVideo(video,item){this.stored={video,item};},
+ lyricLoadToken:7,currentVideoId:"target-video",lyricState:{lines:[],plain:"",wordSynced:false,loading:true,lastIndex:-1,lastWordIndex:-1},
+ currentLyricsTrack:null,setLyricsStatus(value){this.status=value;},recordLyricFlow(){},renderLyrics(){this.rendered=true;},console:{warn(){}}
+};
+const recoveryApi=new Function("box",`with(box){${source.slice(crossVideoStart,crossVideoEnd)};return {findVideoBoundSharedLyricCache,recoverVideoBoundSharedLyrics};}`)(recoveryBox);
+const pendingCrossVideo=recoveryApi.findVideoBoundSharedLyricCache({id:"target-video",title:"夜に駆ける",channelTitle:"YOASOBI - Topic",duration:210},{title:"夜に駆ける",artist:"YOASOBI"});
+assert.equal(pendingCrossVideo.sourceVideoId,"source-video","same Japanese song must find its prior video-bound lyric cache");
+(async()=>{
+ const recovered=await recoveryApi.recoverVideoBoundSharedLyrics({id:"target-video",title:"new upload",channelTitle:"YOASOBI - Topic",duration:210},pendingCrossVideo,7);
+ assert.equal(recovered,true);assert.equal(recoveryBox.stored.item.timingBasis,"catalog");
+ assert.equal(recoveryBox.lyricState.lines[0].time,0);assert.ok(Math.abs(recoveryBox.lyricState.lines[1].time-3.7)<1e-9);
+ assert.equal(recoveryBox.rendered,true);
+ console.log("PASS: PWA cross-video Japanese lyric cache recovery uses song-relative timestamps.");
+})().catch(error=>{console.error(error);process.exitCode=1;});
 const attachStart = source.indexOf("function attachJapanesePronunciation(");
 const attachEnd = source.indexOf("function renderLyrics()", attachStart);
 assert.ok(attachStart >= 0 && attachEnd > attachStart, "Japanese pronunciation attachment logic must exist");
