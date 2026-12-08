@@ -228,6 +228,8 @@ assert.deepEqual(
 
 assert.ok(source.includes("async auditAllJapanesePronunciations()"),
   "QA must audit every Japanese timed lyric line, not only the three visible rows");
+assert.ok(source.includes("attempt<3&&!pronunciation") && source.includes("unresolved_after_three_attempts"),
+  "full-track QA must retry transient worker failures but still report persistent unresolved readings");
 assert.ok(source.includes("counts.detachedJamo") && source.includes("counts.remainingJapaneseScript"),
   "full-track QA must detect detached Korean jamo and unresolved Japanese script");
 assert.ok(
