@@ -1542,7 +1542,7 @@ function setLyricsDiagnostics(entries,summary){
 // Japanese lyric pronunciation is an optional display layer.
 // It never edits lyricState, provider data, or the existing synced-lyric cache.
 const JAPANESE_PRONUNCIATION_CACHE_KEY="music_jp_pronunciation_cache_v1";
-const JAPANESE_PRONUNCIATION_VERSION="kuromoji-0.1.2-ko-v7-token-stream";
+const JAPANESE_PRONUNCIATION_VERSION="kuromoji-0.1.2-ko-v8-contextual-readings";
 const japanesePronunciationCache=new Map();
 let japanesePronunciationCacheLoaded=false;
 function hasJapaneseKana(value){return /[ぁ-ゖァ-ヺーｦ-ﾟ]/u.test(String(value||"").normalize("NFKC"));}
