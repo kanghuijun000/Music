@@ -3535,7 +3535,10 @@ if(new URLSearchParams(location.search).get("qa")==="1"){
     if(!hasJapaneseText(text,title))continue;
     counts.total++;
     let pronunciation=null;
-    if(!/[一-龯々〆ヵヶ]/u.test(text)){
+    // Compatibility ideographs (e.g. Kangxi radical forms in lyric sources)
+    // must be normalized before deciding whether dictionary analysis is needed.
+    const normalizedText=text.normalize("NFKC");
+    if(!/[一-龯々〆ヵヶ]/u.test(normalizedText)){
      pronunciation=convertJapaneseLyricLine(null,text);
     }else{
      // A single transient worker/CDN failure must not be mistaken for a
