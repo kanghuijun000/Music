@@ -8,6 +8,8 @@ on:
       - native-v194
     paths:
       - 'app.js'
+      - 'japanese-pronunciation-worker.js'
+      - 'tools/japanese_lyrics_pronunciation_test.js'
       - 'tools/playlist_lyrics_metadata_test.js'
       - 'tools/playlist_shuffle_test.js'
       - 'tools/repeat_one_test.js'
@@ -59,6 +61,7 @@ jobs:
           node tools/playlist_lyrics_metadata_test.js
           node tools/playlist_shuffle_test.js
           node tools/repeat_one_test.js
+          node tools/japanese_lyrics_pronunciation_test.js
 
       - name: Set up Java
         uses: actions/setup-java@v4
@@ -80,7 +83,7 @@ jobs:
       - name: Stage the current Music web app
         run: |
           mkdir -p www/icons
-          cp index.html app.js style.css manifest.json sw.js install.html www/
+          cp index.html app.js style.css manifest.json sw.js install.html japanese-pronunciation-worker.js www/
           cp icons/* www/icons/
 
       - name: Generate Android project
