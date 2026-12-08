@@ -566,9 +566,9 @@ function cachedArtistIdentityNames(cached){
  }
  return [...new Set(names.map(value=>String(value||"").trim()).filter(Boolean))];
 }
-function sharedLyricCacheMatches(cached,video){
+function sharedLyricCacheMatches(cached,video,identifiedTrack=null){
  if(!cached||!cached.trackName||!lyricCacheVersionMatches(cached,video))return false;
- const identity=getLyricsIdentity(video);
+ const identity=getLyricsIdentity(video,identifiedTrack);
  const titleScore=Math.max(0,...identity.titles.map(title=>trackSimilarity(title,cached.trackName)));
  if(titleScore<0.92)return false;
  // Shared lyrics must never be reused from title guesses alone.
@@ -605,6 +605,65 @@ function prepareSharedCacheForVideo(item,sourceKey,targetVideoId){
  if(!hasUsableCachedLyrics(item))return null;
  if(item.timingBasis==="video"&&sourceKey!==targetVideoId)return null;
  return item;
+}
+function findVideoBoundSharedLyricCache(video,identifiedTrack=null){
+ const entries=readAllStoredLyricEntries();
+ const identity=getLyricsIdentity(video,identifiedTrack);
+ let best=null,bestScore=0;
+ for(const [key,cached] of entries){
+  const sourceVideoId=String(cached?.videoMetadata?.id||"");
+  if(!sourceVideoId||sourceVideoId===String(video?.id||"")||key!==sourceVideoId||
+    cached?.timingBasis!=="video"||!hasUsableCachedLyrics(cached)||cached.source==="Unison shared text")continue;
+  if(!sharedLyricCacheMatches(cached,video,identifiedTrack))continue;
+  const japaneseEvidence=(Array.isArray(identity.titles)&&identity.titles.some(hasJapaneseKana))||
+   cached.lines.some(line=>hasJapaneseKana(line?.text));
+  if(!japaneseEvidence)continue;
+  const titleScore=Math.max(0,...identity.titles.map(title=>trackSimilarity(title,cached.trackName)));
+  const artistScore=Math.max(0,...[identity.artist,...(identity.artistAliases||[])].filter(Boolean)
+   .flatMap(target=>cachedArtistIdentityNames(cached).map(candidate=>trackSimilarity(target,candidate))));
+  const sourceDuration=Number(cached.videoMetadata.duration)||0,targetDuration=Number(video?.duration)||0;
+  const durationScore=sourceDuration&&targetDuration?Math.max(0,1-Math.abs(sourceDuration-targetDuration)/Math.max(sourceDuration,targetDuration)):0;
+  const score=titleScore*0.55+artistScore*0.35+durationScore*0.10;
+  if(score>bestScore){bestScore=score;best={sourceVideoId,item:cached,videoMetadata:cached.videoMetadata};}
+ }
+ return best;
+}
+async function recoverVideoBoundSharedLyrics(video,pending,requestId){
+ const sourceMetadata=pending?.videoMetadata;
+ if(!sourceMetadata?.id||!Array.isArray(pending?.item?.lines))return false;
+ const sourceVideo={
+  ...sourceMetadata,
+  // Use the provider-verified cached song identity for fingerprint matching,
+  // while retaining the original source video ID and duration.
+  title:[pending.item.artistName,pending.item.trackName].filter(Boolean).join(" - ")||sourceMetadata.title,
+  channelTitle:pending.item.artistName?String(pending.item.artistName)+" - Topic":sourceMetadata.channelTitle
+ };
+ try{
+  // Video-relative timestamps are never copied directly. First identify the
+  // source recording's song start, then convert its timestamps to song time.
+  const sourceOffset=await resolveReferenceVideoSongOffset(sourceVideo);
+  if(!Number.isFinite(sourceOffset))return false;
+  const normalizedLines=normalizeVideoBoundLyricsToSongTimeline(pending.item.lines,sourceOffset);
+  if(!hasUsableCachedLyrics({lines:normalizedLines}))return false;
+  const sharedItem={...pending.item,lines:normalizedLines,timingBasis:"catalog",
+   source:"Recovered cross-video synced lyrics",sourceVideoId:String(sourceVideo.id),
+   videoMetadata:{id:video.id,title:video.title,channelTitle:video.channelTitle,duration:Number(video.duration)||0}};
+  storeLyricsForVideo(video,sharedItem,true);
+  if(requestId!==lyricLoadToken||currentVideoId!==video.id||lyricState.lines.length)return true;
+  lyricState.lines=normalizedLines.map(line=>({...line}));
+  lyricState.plain=String(sharedItem.plain||"");
+  lyricState.wordSynced=Boolean(sharedItem.wordSynced);
+  lyricState.loading=false;lyricTimingBasis="catalog";
+  currentLyricsTrack={title:sharedItem.trackName||"",artist:sharedItem.artistName||"",duration:Number(sharedItem.duration)||0};
+  lyricState.lastIndex=-1;lyricState.lastWordIndex=-1;
+  setLyricsStatus("같은 곡의 다른 영상에서 확인한 싱크 가사를 적용했어요.");
+  recordLyricFlow("cross_video_cached_video_lyrics_recovered",{sourceVideoId:String(sourceVideo.id),lineCount:normalizedLines.length,sourceOffset});
+  renderLyrics();
+  return true;
+ }catch(error){
+  console.warn("Cached cross-video lyric recovery failed:",error);
+  return false;
+ }
 }
 function findSharedLyricCache(video){
  const entries=readAllStoredLyricEntries(),identity=getLyricsIdentity(video);
@@ -2089,6 +2148,8 @@ async function loadLyrics(video,usePuter=false,identifiedTrack=null){
  const validVideoCache=videoCached&&videoLyricCacheMatches(videoCached,video)?videoCached:null;
  const cached=identifiedTrack?findIdentifiedLyricCache(video,identifiedTrack):
   (validVideoCache||findSharedLyricCache(video));
+ const videoBoundSharedCache=!hasUsableCachedLyrics(cached)?findVideoBoundSharedLyricCache(video,identifiedTrack):null;
+ if(videoBoundSharedCache)void recoverVideoBoundSharedLyrics(video,videoBoundSharedCache,requestId);
  const cachedPlain=String(cached?.plain||"").split(/\r?\n/).filter(line=>line.trim()&&!isCreditMetadata(line)).join("\n");
  const cachedLines=(cached?.lines||[]).filter(item=>item&&Number.isFinite(finiteTimestampSeconds(item.time))&&String(item.text||"").trim()&&!isCreditMetadata(item.text)).map(item=>({...item,time:finiteTimestampSeconds(item.time)}));
  const cacheSpacing=normalizeTimedLyricsSpacing(cachedLines,cachedPlain);
