@@ -1597,7 +1597,7 @@ function setLyricsDiagnostics(entries,summary){
 // Japanese lyric pronunciation is an optional display layer.
 // It never edits lyricState, provider data, or the existing synced-lyric cache.
 const JAPANESE_PRONUNCIATION_CACHE_KEY="music_jp_pronunciation_cache_v1";
-const JAPANESE_PRONUNCIATION_VERSION="kuromoji-0.1.2-ko-v9-long-vowels";
+const JAPANESE_PRONUNCIATION_VERSION="kuromoji-0.1.2-ko-v10-contextual-readings";
 const japanesePronunciationCache=new Map();
 let japanesePronunciationCacheLoaded=false;
 function hasJapaneseKana(value){return /[ぁ-ゖァ-ヺーｦ-ﾟ]/u.test(String(value||"").normalize("NFKC"));}
@@ -1753,6 +1753,8 @@ function convertJapaneseLyricLine(tokenizer,line){
  if(!Array.isArray(tokens)||!tokens.length)return null;
  const hasFutariReading=/二人(?!称)/u.test(source);
  const hasImaTonari=/今隣/u.test(source);
+ const hasFutariImaReading=/二人\s*今/u.test(source);
+ const hasAsuReading=/眩しい\s*明日/u.test(source);
  const hasKimiReading=/君(?:が|は|と|を|に|の|も|だけ|まで|へ|さえ|って|でも|なら)/u.test(source);
  let readingSequence="";
  for(let tokenIndex=0;tokenIndex<tokens.length;tokenIndex++){
@@ -1769,6 +1771,9 @@ function convertJapaneseLyricLine(tokenizer,line){
    readingSequence+="トナリ";
    continue;
   }
+  if(hasFutariImaReading&&surface==="今"){readingSequence+="イマ";continue;}
+  if(hasAsuReading&&surface==="明日"){readingSequence+="アス";continue;}
+  if(hasAsuReading&&surface==="明"&&nextSurface==="日"){readingSequence+="アス";tokenIndex++;continue;}
   if(hasFutariReading&&surface==="二人"){
    readingSequence+="フタリ";
    continue;
