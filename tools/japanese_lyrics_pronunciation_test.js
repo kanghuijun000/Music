@@ -21,6 +21,71 @@ vm.runInContext(source.slice(start, end), context);
 assert.equal(context.katakanaToHiragana("ヒロイン"), "ひろいん");
 assert.equal(context.japaneseKanaToHangul("ひろいん"), "히로인");
 assert.equal(context.japaneseKanaToHangul("さくら"), "사쿠라");
+// Token boundaries must not break Japanese mora composition.
+const splitNdaTokenizer = { tokenize(){ return [
+  {surface_form:"いろ",reading:"イロ",pos:"名詞"},
+  {surface_form:"ん",reading:"ン",pos:"助詞"},
+  {surface_form:"だ",reading:"ダ",pos:"助動詞"}
+]; }};
+const combinedNdaTokenizer = { tokenize(){ return [
+  {surface_form:"いろんだ",reading:"イロンダ",pos:"名詞"}
+]; }};
+assert.equal(context.convertJapaneseLyricLine(splitNdaTokenizer,"いろんだ"),"이론다",
+  "ん followed by だ must be composed across tokenizer boundaries without a detached ㄴ");
+assert.equal(context.convertJapaneseLyricLine(splitNdaTokenizer,"いろんだ"),
+  context.convertJapaneseLyricLine(combinedNdaTokenizer,"いろんだ"),
+  "split and combined tokenization must produce identical pronunciation");
+const splitSokuonTokenizer = { tokenize(){ return [
+  {surface_form:"ま",reading:"マ",pos:"名詞"},
+  {surface_form:"っ",reading:"ッ",pos:"記号"},
+  {surface_form:"て",reading:"テ",pos:"助詞"}
+]; }};
+assert.equal(context.convertJapaneseLyricLine(splitSokuonTokenizer,"まって"),"맛테",
+  "っ must attach to the preceding Hangul syllable even when Kuromoji splits it into a separate token");
+assert.ok(!/[ㄱ-ㅎㅏ-ㅣ]/u.test(context.convertJapaneseLyricLine(splitSokuonTokenizer,"まって")),
+  "pronunciation must not contain detached Korean jamo");
+const kimiTokenizer = { tokenize(){ return [
+  {surface_form:"全部",reading:"ゼンブ",pos:"名詞"},
+  {surface_form:"君",reading:"クン",pos:"名詞"},
+  {surface_form:"が",reading:"ガ",pos:"助詞"},
+  {surface_form:"いい",reading:"イイ",pos:"形容詞"}
+]; }};
+assert.equal(context.convertJapaneseLyricLine(kimiTokenizer,"全部君がいい"),"젬부키미가이이",
+  "君 in the lyric context 君が must use kimi, not the dictionary's kun reading");
+const unresolvedTokenizer = { tokenize(){ return [
+  {surface_form:"君",reading:"キミ",pos:"名詞"},
+  {surface_form:"謎語",reading:"*",pos:"名詞"},
+  {surface_form:"だ",reading:"ダ",pos:"助動詞"}
+]; }};
+assert.equal(context.convertJapaneseLyricLine(unresolvedTokenizer,"君謎語だ"),null,
+  "a line with an unresolved kanji token must not emit a misleading partial pronunciation");
+assert.equal(context.convertJapaneseLyricLine(null, "メール"), "메에루",
+  "Japanese long-vowel mark ー must extend the preceding vowel without inserting an extra consonant");
+
+const imaTonariTokenizer = {
+  tokenize() {
+    return [
+      { surface_form: "ああ", reading: "アア", pos: "感動詞" },
+      { surface_form: "今", reading: "コン", pos: "名詞" },
+      { surface_form: "隣", reading: "トナリ", pos: "名詞" },
+      { surface_form: "で", reading: "デ", pos: "助詞" }
+    ];
+  }
+};
+assert.equal(context.convertJapaneseLyricLine(imaTonariTokenizer, "ああ今隣で"), "아아이마토나리데",
+  "今 must use the contextual reading ima before 隣 in the lyric phrase ああ今隣で");
+
+const combinedImaTonariTokenizer = {
+  tokenize() {
+    return [
+      { surface_form: "ああ", reading: "アア", pos: "感動詞" },
+      { surface_form: "今隣", reading: "コントナリ", pos: "名詞" },
+      { surface_form: "で", reading: "デ", pos: "助詞" }
+    ];
+  }
+};
+assert.equal(context.convertJapaneseLyricLine(combinedImaTonariTokenizer, "ああ今隣で"), "아아이마토나리데",
+  "the contextual 今隣 reading must also work when Kuromoji groups the phrase into one token");
 assert.equal(context.hasJapaneseKana("ヒロイン"), true);
 assert.equal(context.hasJapaneseKana("Hiroin"), false);
 assert.equal(context.hasJapaneseText("君"), false, "kanji-only Chinese text must not be misclassified as Japanese");
@@ -41,8 +106,8 @@ const tokenizer = {
     ];
   }
 };
-assert.equal(context.convertJapaneseLyricLine(tokenizer, "君と歩くよ"), "키미토歩く요",
-  "unknown kanji must remain visible without discarding converted neighboring tokens");
+assert.equal(context.convertJapaneseLyricLine(tokenizer, "君と歩くよ"), null,
+  "a line with an unknown kanji reading must not display a misleading mixed-script pronunciation");
 
 const kanaTokenizer = {
   tokenize() {
@@ -161,6 +226,15 @@ assert.deepEqual(
   process.exitCode = 1;
 });
 
+assert.ok(source.includes("const normalizedText=text.normalize(\"NFKC\")") &&
+  source.includes("test(normalizedText)"),
+  "full-track audit must normalize compatibility kanji before deciding whether Kuromoji is required");
+assert.ok(source.includes("async auditAllJapanesePronunciations()"),
+  "QA must audit every Japanese timed lyric line, not only the three visible rows");
+assert.ok(source.includes("attempt<3&&!pronunciation") && source.includes("unresolved_after_three_attempts"),
+  "full-track QA must retry transient worker failures but still report persistent unresolved readings");
+assert.ok(source.includes("counts.detachedJamo") && source.includes("counts.remainingJapaneseScript"),
+  "full-track QA must detect detached Korean jamo and unresolved Japanese script");
 assert.ok(
   source.includes("setTimelineTime(seconds)") && source.includes("qaTimelineOverride!==null"),
   "QA must advance the real renderer with a virtual clock instead of relying on YouTube autoplay"
@@ -210,7 +284,7 @@ assert.ok(
     "Kangxi radical forms in Japanese lyric sources must become standard kanji before tokenization");
   assert.ok(workerSource.includes("tokenizer.tokenize(normalizeJapaneseTokenizerInput(line)).map"),
     "the worker must tokenize normalized Japanese text and return serializable readings");
-  assert.ok(source.includes('const JAPANESE_PRONUNCIATION_VERSION="kuromoji-0.1.2-ko-v6-normalized-worker"'),
+  assert.ok(source.includes('const JAPANESE_PRONUNCIATION_VERSION="kuromoji-0.1.2-ko-v7-token-stream"'),
     "old partial readings must be invalidated after normalization changes");
   assert.ok(workerSource.includes("self.postMessage({id,tokens})"),
     "the worker must return token results to the matching request");

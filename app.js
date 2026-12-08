@@ -1542,7 +1542,7 @@ function setLyricsDiagnostics(entries,summary){
 // Japanese lyric pronunciation is an optional display layer.
 // It never edits lyricState, provider data, or the existing synced-lyric cache.
 const JAPANESE_PRONUNCIATION_CACHE_KEY="music_jp_pronunciation_cache_v1";
-const JAPANESE_PRONUNCIATION_VERSION="kuromoji-0.1.2-ko-v6-normalized-worker";
+const JAPANESE_PRONUNCIATION_VERSION="kuromoji-0.1.2-ko-v7-token-stream";
 const japanesePronunciationCache=new Map();
 let japanesePronunciationCacheLoaded=false;
 function hasJapaneseKana(value){return /[ぁ-ゖァ-ヺーｦ-ﾟ]/u.test(String(value||"").normalize("NFKC"));}
@@ -1651,7 +1651,7 @@ function japaneseKanaToHangul(value,nextInitial=""){
   }
   if(char==="ー"){
    const code=output.slice(-1).charCodeAt(0);
-   if(code>=0xAC00&&code<=0xD7A3){const vowel=Math.floor(((code-0xAC00)%588)/28),longVowel=["아","애","야","얘","어","에","여","예","오","와","왜","외","요","우","워","웨","위","유","으","의","이"][vowel];output+="ㅇ"+longVowel;}
+   if(code>=0xAC00&&code<=0xD7A3){const vowel=Math.floor(((code-0xAC00)%588)/28),longVowel=["아","애","야","얘","어","에","여","예","오","와","왜","외","요","우","워","웨","위","유","으","의","이"][vowel];output+=longVowel;}
    continue;
   }
   if(mora[pair]){output+=mora[pair];i++;continue;}
@@ -1666,27 +1666,55 @@ function convertJapaneseLyricLine(tokenizer,line){
   if(/[一-龯々〆ヵヶ]/u.test(source))return null;
   return hasJapaneseKana(source)?japaneseKanaToHangul(source):null;
  }
- const tokens=tokenizer.tokenize(source);if(!Array.isArray(tokens)||!tokens.length)return null;let output="";
+ const tokens=tokenizer.tokenize(source);
+ if(!Array.isArray(tokens)||!tokens.length)return null;
  const hasFutariReading=/二人(?!称)/u.test(source);
+ const hasImaTonari=/今隣/u.test(source);
+ const hasKimiReading=/君(?:が|は|と|を|に|の|も|だけ|まで|へ|さえ|って|でも|なら)/u.test(source);
+ let readingSequence="";
  for(let tokenIndex=0;tokenIndex<tokens.length;tokenIndex++){
-  const token=tokens[tokenIndex],surface=String(token.surface_form||""),reading=String(token.reading||""),nextSurface=String(tokens[tokenIndex+1]?.surface_form||"");
-  // Kuromoji may return the counter-style reading ニニン for the common
-  // lyric phrase 二人. In ordinary people-counting contexts, the natural
-  // reading is フタリ; handle both combined and split dictionary tokens.
-  if(hasFutariReading&&surface==="二人"){output+=japaneseKanaToHangul("フタリ");continue;}
-  if(hasFutariReading&&surface==="二"&&nextSurface==="人"){output+=japaneseKanaToHangul("フタリ");tokenIndex++;continue;}
+  const token=tokens[tokenIndex],surface=String(token.surface_form||""),reading=String(token.reading||"");
+  const nextSurface=String(tokens[tokenIndex+1]?.surface_form||"");
+  if(!surface)continue;
+  // Contextual lyric readings are applied to the complete lexical token,
+  // independent of whether Kuromoji emits a compound or split tokens.
+  if(hasImaTonari&&(surface==="今"||surface==="今隣")){
+   readingSequence+=surface==="今隣"?"イマトナリ":"イマ";
+   continue;
+  }
+  if(hasImaTonari&&surface==="隣"&&String(tokens[tokenIndex-1]?.surface_form||"")==="今"){
+   readingSequence+="トナリ";
+   continue;
+  }
+  if(hasFutariReading&&surface==="二人"){
+   readingSequence+="フタリ";
+   continue;
+  }
+  if(hasFutariReading&&surface==="二"&&nextSurface==="人"){
+   readingSequence+="フタリ";tokenIndex++;continue;
+  }
+  if(hasKimiReading&&surface==="君"){
+   readingSequence+="キミ";continue;
+  }
+  if(token.pos==="助詞"&&surface==="は"){readingSequence+="ワ";continue;}
+  if(token.pos==="助詞"&&surface==="へ"){readingSequence+="エ";continue;}
   if(reading&&reading!=="*"){
-   if(token.pos==="助詞"&&surface==="は")output+="와";
-   else if(token.pos==="助詞"&&surface==="へ")output+="에";
-   else output+=japaneseKanaToHangul(reading,nextSurface);
-  }else if(/[一-龯々〆ヵヶ]/u.test(surface)){
-   // A missing dictionary reading must not erase the pronunciation for the
-   // entire lyric line. Preserve only this unresolved token rather than guessing.
-   output+=surface;
-  }else if(hasJapaneseKana(surface))output+=japaneseKanaToHangul(surface,nextSurface);
-  else output+=surface;
+   readingSequence+=reading;
+   continue;
+  }
+  // Never mix guessed/unknown kanji with a seemingly valid Hangul result.
+  // Kana and punctuation are safe to preserve; unresolved kanji invalidate
+  // this line so the original Japanese remains visible without false reading.
+  if(/[一-龯々〆ヵヶ]/u.test(surface))return null;
+  if(hasJapaneseKana(surface))readingSequence+=surface;
+  else readingSequence+=surface;
  }
- return /[가-힣]/u.test(output)?output:null;
+ if(!hasJapaneseKana(readingSequence))return null;
+ const pronunciation=japaneseKanaToHangul(readingSequence);
+ // A pronunciation line must be fully rendered in Hangul (plus safe spacing
+ // and punctuation); unresolved Japanese script must never leak into the cue.
+ if(!pronunciation||/[ぁ-ゖァ-ヺー一-龯々〆ヵヶ]/u.test(pronunciation))return null;
+ return /[가-힣]/u.test(pronunciation)?pronunciation:null;
 }
 function attachJapanesePronunciation(row,line,videoId,requestToken){
  const cached=getCachedJapanesePronunciation(line,videoId);
@@ -3497,6 +3525,58 @@ if(new URLSearchParams(location.search).get("qa")==="1"){
     await Promise.race([Promise.allSettled(pending),new Promise(resolve=>setTimeout(resolve,100))]);
    }
    return {completed:japanesePronunciationTasks.size===0,pending:japanesePronunciationTasks.size};
+  },
+  async auditAllJapanesePronunciations(){
+   const title=String(currentLyricsTrack?.title||"");
+   const sourceLines=Array.isArray(lyricState.lines)?lyricState.lines:[];
+   const failures=[],counts={total:0,converted:0,unresolved:0,detachedJamo:0,remainingJapaneseScript:0,empty:0,retriedLines:0};
+   for(let index=0;index<sourceLines.length;index++){
+    const text=String(sourceLines[index]?.text||"");
+    if(!hasJapaneseText(text,title))continue;
+    counts.total++;
+    let pronunciation=null;
+    // Compatibility ideographs (e.g. Kangxi radical forms in lyric sources)
+    // must be normalized before deciding whether dictionary analysis is needed.
+    const normalizedText=text.normalize("NFKC");
+    if(!/[一-龯々〆ヵヶ]/u.test(normalizedText)){
+     pronunciation=convertJapaneseLyricLine(null,text);
+    }else{
+     // A single transient worker/CDN failure must not be mistaken for a
+     // permanent unreadable lyric. Retry the same deterministic conversion,
+     // but still fail the line if all bounded attempts remain unresolved.
+     let lastTokenDiagnostics={tokenCount:0,unknownKanjiTokens:0,tokenSurfaceLength:0};
+     for(let attempt=0;attempt<3&&!pronunciation;attempt++){
+      try{
+       const tokens=await requestJapaneseTokens(text);
+       if(attempt>0)counts.retriedLines++;
+       lastTokenDiagnostics={
+        tokenCount:tokens.length,
+        unknownKanjiTokens:tokens.filter(token=>/[一-龯々〆ヵヶ]/u.test(String(token.surface_form||""))&&(!token.reading||token.reading==="*")).length,
+        tokenSurfaceLength:tokens.reduce((sum,token)=>sum+Array.from(String(token.surface_form||"")).length,0)
+       };
+       pronunciation=convertJapaneseLyricLine({tokenize:()=>tokens},text);
+      }catch(_){pronunciation=null;}
+      if(!pronunciation&&attempt<2)await new Promise(resolve=>setTimeout(resolve,250));
+     }
+     if(!pronunciation)failures.push({lineIndex:index,reason:"unresolved_after_three_attempts",...lastTokenDiagnostics,
+      normalizedSourceLength:Array.from(text.normalize("NFKC")).length,
+      futariContext:/二人(?!称)/u.test(text.normalize("NFKC"))});
+    }
+    if(!pronunciation){
+     counts.unresolved++;continue;
+    }
+    counts.converted++;
+    if(/[ㄱ-ㅎㅏ-ㅣ]/u.test(pronunciation)){
+     counts.detachedJamo++;failures.push({lineIndex:index,reason:"detached_jamo"});
+    }
+    if(/[ぁ-ゖァ-ヺー一-龯々〆ヵヶ]/u.test(pronunciation)){
+     counts.remainingJapaneseScript++;failures.push({lineIndex:index,reason:"remaining_japanese_script"});
+    }
+    if(!pronunciation.trim()){
+     counts.empty++;failures.push({lineIndex:index,reason:"empty"});
+    }
+   }
+   return {...counts,failures};
   },
   snapshot(){
    let playerState=null,playerTime=0;

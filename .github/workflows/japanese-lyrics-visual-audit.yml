@@ -8,6 +8,7 @@ on:
       - "index.html"
       - "japanese-pronunciation-worker.js"
       - "tools/japanese_lyrics_visual_audit.py"
+      - "tools/japanese_lyrics_pronunciation_test.js"
       - ".github/workflows/japanese-lyrics-visual-audit.yml"
   workflow_dispatch:
 
@@ -15,10 +16,10 @@ permissions:
   contents: read
 
 jobs:
-  heroine-visual-audit:
-    name: "YOASOBI — 夜に駆ける pronunciation and three-row UI"
+  exact-video-visual-audit:
+    name: "Exact-upload Japanese pronunciation and three-row UI"
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
     steps:
       - name: Check out PR code
         uses: actions/checkout@v4
@@ -29,6 +30,11 @@ jobs:
         uses: actions/setup-python@v5
         with:
           python-version: "3.12"
+
+      - name: Validate Japanese pronunciation conversion
+        run: |
+          node --check app.js
+          node tools/japanese_lyrics_pronunciation_test.js
 
       - name: Install browser
         run: |
@@ -46,20 +52,38 @@ jobs:
           cat /tmp/music-preview.log
           exit 1
 
-      - name: Audit Japanese lyric retrieval, pronunciation, and rendering
+      - name: Audit the exact YOASOBI 夜に駆ける upload
         run: |
           xvfb-run -a python tools/japanese_lyrics_visual_audit.py \
-            --app-url "http://127.0.0.1:8000/?qa=1&qa_version=pr-visual-audit" \
-            --query "YOASOBI 夜に駆ける" \
+            --app-url "http://127.0.0.1:8000/?qa=1&qa_version=exact-yoasobi" \
+            --video-id "wA_wgGNxImg" \
             --song-title "夜に駆ける" \
             --artist "YOASOBI" \
             --seconds 75
 
-      - name: Upload screenshots and diagnostic report
+      - name: Upload YOASOBI exact-upload report
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: japanese-lyrics-visual-audit
+          name: japanese-lyrics-audit-yoasobi-exact
+          path: japanese-lyrics-audit.zip
+          if-no-files-found: warn
+          retention-days: 14
+
+      - name: Audit the exact back number ヒロイン upload
+        run: |
+          xvfb-run -a python tools/japanese_lyrics_visual_audit.py \
+            --app-url "http://127.0.0.1:8000/?qa=1&qa_version=exact-heroine" \
+            --video-id "U7pccqyUIr8" \
+            --song-title "ヒロイン" \
+            --artist "back number" \
+            --seconds 75
+
+      - name: Upload back number exact-upload report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: japanese-lyrics-audit-heroine-exact
           path: japanese-lyrics-audit.zip
           if-no-files-found: warn
           retention-days: 14
