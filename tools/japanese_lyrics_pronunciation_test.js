@@ -84,6 +84,7 @@ const recoveryBox={
  trackSimilarity(){return 1;},
  cachedArtistIdentityNames(){return ["back number"];},
  trackText(value){return String(value||"").toLowerCase();},
+ hasJapaneseKana(value){return /[ぁ-ゖァ-ヺーｦ-ﾟ]/u.test(String(value||"").normalize("NFKC"));},
  resolveReferenceVideoSongOffset:async function(video){this.resolvedSource=video;return 12.5;},
  normalizeVideoBoundLyricsToSongTimeline(lines,offset){return lines.map(line=>({...line,time:Number(line.time)-offset}));},
  storeLyricsForVideo(video,item){this.stored={video,item};},
@@ -101,6 +102,22 @@ const identifiedPending=recoveryApi.findVideoBoundSharedLyricCache(
  {title:"Heroine",artist:"back number"}
 );
 assert.equal(identifiedPending.sourceVideoId,"source-video","Audio-identified songs must recover lyrics even when video titles are ambiguous");
+const koreanOnlyCache={
+ lines:[{time:0,text:"안녕하세요"},{time:4,text:"사랑해"}],
+ timingBasis:"video",trackName:"Love",artistName:"Korean Singer",duration:200,
+ videoMetadata:{id:"korean-source",title:"Korean Singer - Love",channelTitle:"Korean Singer - Topic",duration:210}
+};
+const koreanBox={
+ readAllStoredLyricEntries(){return [["korean-source",koreanOnlyCache]];},
+ hasUsableCachedLyrics:item=>Boolean(item?.lines?.length>=2),
+ sharedLyricCacheMatches:()=>true,
+ getLyricsIdentity:()=>({title:"Love",artist:"Korean Singer",artistAliases:[],titles:["Love"],artistKnown:true}),
+ trackSimilarity:()=>1,cachedArtistIdentityNames:()=>["Korean Singer"],trackText:value=>String(value||""),
+ hasJapaneseKana:value=>/[ぁ-ゖァ-ヺーｦ-ﾟ]/u.test(String(value||"").normalize("NFKC"))
+};
+const koreanRecoveryApi=new Function("box",`with(box){${source.slice(sharedStart,sharedEnd)};return {findVideoBoundSharedLyricCache};}`)(koreanBox);
+assert.equal(koreanRecoveryApi.findVideoBoundSharedLyricCache({id:"korean-target",title:"Love",duration:210}),null,
+ "New cross-video recovery must not alter existing Korean lyric handling");
 async function verifyCrossVideoRecovery(){
  const recovered=await recoveryApi.recoverVideoBoundSharedLyrics(
   {id:"target-video",title:"Heroine",channelTitle:"back number - Topic",duration:240},
