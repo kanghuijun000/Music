@@ -226,6 +226,10 @@ assert.deepEqual(
   process.exitCode = 1;
 });
 
+assert.ok(source.includes("async auditAllJapanesePronunciations()"),
+  "QA must audit every Japanese timed lyric line, not only the three visible rows");
+assert.ok(source.includes("counts.detachedJamo") && source.includes("counts.remainingJapaneseScript"),
+  "full-track QA must detect detached Korean jamo and unresolved Japanese script");
 assert.ok(
   source.includes("setTimelineTime(seconds)") && source.includes("qaTimelineOverride!==null"),
   "QA must advance the real renderer with a virtual clock instead of relying on YouTube autoplay"
