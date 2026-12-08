@@ -55,6 +55,9 @@ jobs:
           cache: npm
           cache-dependency-path: package.json
 
+      - name: Install JavaScript dependencies
+        run: npm install --no-audit --no-fund
+
       - name: Validate playlist lyric metadata preservation
         run: |
           node --check app.js
@@ -77,14 +80,15 @@ jobs:
       - name: Install Android SDK platform
         run: sdkmanager "platforms;android-35" "build-tools;35.0.0"
 
-      - name: Install Capacitor dependencies
-        run: npm install --no-audit --no-fund
-
-      - name: Stage the current Music web app
+      - name: Stage the current Music web app and local Japanese dictionary
         run: |
-          mkdir -p www/icons
+          mkdir -p www/icons www/vendor/kuromoji-dict
           cp index.html app.js style.css manifest.json sw.js install.html japanese-pronunciation-worker.js www/
           cp icons/* www/icons/
+          cp node_modules/kuromoji/build/kuromoji.js www/vendor/kuromoji.js
+          cp -R node_modules/kuromoji/dict/. www/vendor/kuromoji-dict/
+          test -s www/vendor/kuromoji.js
+          test -s www/vendor/kuromoji-dict/base.dat.gz
 
       - name: Generate Android project
         run: npx cap add android
