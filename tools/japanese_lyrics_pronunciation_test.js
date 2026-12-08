@@ -22,10 +22,10 @@ const context={
  localStorage:{getItem(){return null},setItem(){}},
  console,Map,Set,Promise,Array,String,Number,Math,Date,URL,
  extractVideoTitleMetadata(){return {featuredArtists:[],producerNames:[],contextTags:[],versionKey:""};},
- trackText(value){return String(value||"").toLocaleLowerCase().normalize("NFKC").replace(/[^\\p{L}\\p{N}]+/gu,"");},
+ trackText(value){return String(value||"").toLocaleLowerCase().normalize("NFKC").replace(/[^\p{L}\p{N}]+/gu,"");},
  trackSimilarity(a,b){
-  const x=String(a||"").toLocaleLowerCase().normalize("NFKC").replace(/[^\\p{L}\\p{N}]+/gu,"");
-  const y=String(b||"").toLocaleLowerCase().normalize("NFKC").replace(/[^\\p{L}\\p{N}]+/gu,"");
+  const x=String(a||"").toLocaleLowerCase().normalize("NFKC").replace(/[^\p{L}\p{N}]+/gu,"");
+  const y=String(b||"").toLocaleLowerCase().normalize("NFKC").replace(/[^\p{L}\p{N}]+/gu,"");
   if(!x||!y)return 0;if(x===y)return 1;if(x.includes(y)||y.includes(x))return Math.min(x.length,y.length)/Math.max(x.length,y.length);
   return 0;
  }
@@ -49,7 +49,7 @@ assert.equal(context.hasJapaneseText("春","Heroine"),true);
 const identityContext={
  ...context,
  ARTIST_IDENTITY_ALIASES:[["back number","백넘버"]],
- canonicalArtistIdentity(value){return String(value||"").toLocaleLowerCase().normalize("NFKC").replace(/[^\\p{L}\\p{N}]+/gu,"");},
+ canonicalArtistIdentity(value){return String(value||"").toLocaleLowerCase().normalize("NFKC").replace(/[^\p{L}\p{N}]+/gu,"");},
  artistIdentityMatches(a,b){return this.canonicalArtistIdentity(a)===this.canonicalArtistIdentity(b);}
 };
 vm.createContext(identityContext);
