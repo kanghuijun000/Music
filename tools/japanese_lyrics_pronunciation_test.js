@@ -110,6 +110,21 @@ const yoruSplit={tokenize(){return [
 ];}};
 assert.equal(context.convertJapaneseLyricLine(yoruCombined,"二人今、夜に駆け出していく"),"후타리이마、요루니카케다시테이쿠");
 assert.equal(context.convertJapaneseLyricLine(yoruSplit,"二人今、夜に駆け出していく"),"후타리이마、요루니카케다시테이쿠");
+// Actual lyric form: Kuromoji may return 今夜 as one token (reading コンヤ).
+const yoruImayoruCombined={tokenize(){return [
+ {surface_form:"二人",reading:"ニニン",pos:"名詞"},
+ {surface_form:"今夜",reading:"コンヤ",pos:"名詞"},
+ {surface_form:"に",reading:"ニ",pos:"助詞"},
+ {surface_form:"駆け出していく",reading:"カケダシテイク",pos:"動詞"}
+];}};
+const yoruImayoruSplit={tokenize(){return [
+ {surface_form:"二",reading:"ニ",pos:"名詞"},{surface_form:"人",reading:"ニン",pos:"名詞"},
+ {surface_form:"今",reading:"コン",pos:"名詞"},{surface_form:"夜",reading:"ヨル",pos:"名詞"},
+ {surface_form:"に",reading:"ニ",pos:"助詞"},
+ {surface_form:"駆け出していく",reading:"カケダシテイク",pos:"動詞"}
+];}};
+assert.equal(context.convertJapaneseLyricLine(yoruImayoruCombined,"二人今夜に駆け出していく"),"후타리이마요루니카케다시테이쿠");
+assert.equal(context.convertJapaneseLyricLine(yoruImayoruSplit,"二人今夜に駆け出していく"),"후타리이마요루니카케다시테이쿠");
 const asuCombined={tokenize(){return [
  {surface_form:"思い付く",reading:"オモイツク",pos:"動詞"},{surface_form:"限り",reading:"カギリ",pos:"名詞"},
  {surface_form:"眩しい",reading:"マブシイ",pos:"形容詞"},{surface_form:"明日",reading:"アシタ",pos:"名詞"},
