@@ -203,6 +203,14 @@ const recoveryBox={
 const recoveryApi=new Function("box",`with(box){${source.slice(crossVideoStart,crossVideoEnd)};return {findVideoBoundSharedLyricCache,recoverVideoBoundSharedLyrics};}`)(recoveryBox);
 const pendingCrossVideo=recoveryApi.findVideoBoundSharedLyricCache({id:"target-video",title:"夜に駆ける",channelTitle:"YOASOBI - Topic",duration:210},{title:"夜に駆ける",artist:"YOASOBI"});
 assert.equal(pendingCrossVideo.sourceVideoId,"source-video","same Japanese song must find its prior video-bound lyric cache");
+const koreanCacheBox={...recoveryBox,
+ readAllStoredLyricEntries(){return [["korean-source",{lines:[{time:0,text:"안녕하세요"},{time:4,text:"사랑해"}],timingBasis:"video",trackName:"Love",artistName:"Korean Singer",videoMetadata:{id:"korean-source",title:"Korean Singer - Love",channelTitle:"Korean Singer - Topic",duration:210}}]];},
+ getLyricsIdentity(){return {title:"Love",artist:"Korean Singer",artistAliases:[],titles:["Love"],artistKnown:true};}
+};
+const koreanCacheApi=new Function("box",`with(box){${source.slice(crossVideoStart,crossVideoEnd)};return {findVideoBoundSharedLyricCache};}`)(koreanCacheBox);
+assert.equal(koreanCacheApi.findVideoBoundSharedLyricCache({id:"korean-target",title:"Love",channelTitle:"Korean Singer - Topic",duration:210}),null,
+ "cross-video Japanese cache recovery must not alter existing Korean-only lyric handling");
+
 (async()=>{
  const recovered=await recoveryApi.recoverVideoBoundSharedLyrics({id:"target-video",title:"new upload",channelTitle:"YOASOBI - Topic",duration:210},pendingCrossVideo,7);
  assert.equal(recovered,true);assert.equal(recoveryBox.stored.item.timingBasis,"catalog");

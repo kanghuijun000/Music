@@ -37,6 +37,7 @@ assert.deepEqual(result.calls, []);
 assert.match(source, /if\(repeatCurrentSong\(\)\)\{el\.playbackState\.textContent="한 곡 반복 중";return;\}/);
 assert.match(source, /localStorage\.setItem\(REPEAT_ONE_STORAGE_KEY,repeatOneEnabled\?"1":"0"\)/);
 assert.ok(source.includes('el.repeatOneButton?.addEventListener("click",()=>setRepeatOneEnabled(!repeatOneEnabled))'));
+assert.match(source, /currentVideoId=video\.id;updateRepeatOneButton\(\);/);
 const html = fs.readFileSync("index.html", "utf8");
 assert.match(html, /id="repeatOneButton"[^>]*disabled/);
 const css = fs.readFileSync("style.css", "utf8");
