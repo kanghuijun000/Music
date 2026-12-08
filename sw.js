@@ -1,5 +1,5 @@
 const CACHE_PREFIX="music-pwa-";
-const CACHE_VERSION="native-japanese-readings-20261208-3";
+const CACHE_VERSION="native-japanese-readings-20261208-4";
 const CACHE_NAME=CACHE_PREFIX+CACHE_VERSION;
 const APP_SHELL=[
  "./",
@@ -9,18 +9,18 @@ const APP_SHELL=[
  "./app.js?v=japanese-pronunciation-v194-20261208-3",
  "./japanese-pronunciation-worker.js",
  "./vendor/kuromoji.js",
- "./vendor/kuromoji-dict/base.dat.gz",
- "./vendor/kuromoji-dict/cc.dat.gz",
- "./vendor/kuromoji-dict/check.dat.gz",
- "./vendor/kuromoji-dict/tid.dat.gz",
- "./vendor/kuromoji-dict/tid_map.dat.gz",
- "./vendor/kuromoji-dict/tid_pos.dat.gz",
- "./vendor/kuromoji-dict/unk.dat.gz",
- "./vendor/kuromoji-dict/unk_char.dat.gz",
- "./vendor/kuromoji-dict/unk_compat.dat.gz",
- "./vendor/kuromoji-dict/unk_invoke.dat.gz",
- "./vendor/kuromoji-dict/unk_map.dat.gz",
- "./vendor/kuromoji-dict/unk_pos.dat.gz",
+ "./vendor/kuromoji-dict/base.dat",
+ "./vendor/kuromoji-dict/cc.dat",
+ "./vendor/kuromoji-dict/check.dat",
+ "./vendor/kuromoji-dict/tid.dat",
+ "./vendor/kuromoji-dict/tid_map.dat",
+ "./vendor/kuromoji-dict/tid_pos.dat",
+ "./vendor/kuromoji-dict/unk.dat",
+ "./vendor/kuromoji-dict/unk_char.dat",
+ "./vendor/kuromoji-dict/unk_compat.dat",
+ "./vendor/kuromoji-dict/unk_invoke.dat",
+ "./vendor/kuromoji-dict/unk_map.dat",
+ "./vendor/kuromoji-dict/unk_pos.dat",
  "./manifest.json",
  "./icons/music-icon.svg",
  "./icons/icon-192.svg",
