@@ -172,6 +172,16 @@ const splitFutariTokenizer = {
 assert.equal(context.convertJapaneseLyricLine(splitFutariTokenizer, "二人で"), "후타리데",
   "the 二人 reading override must also work when the dictionary splits the compound");
 
+// Context overrides are intentionally narrow: do not rewrite unrelated 今夜 or 明日.
+const unrelatedImaYoru={tokenize(){return [{surface_form:"今夜",reading:"コンヤ",pos:"名詞"}];}};
+assert.equal(context.convertJapaneseLyricLine(unrelatedImaYoru,"今夜"),"콘야",
+  "the 夜に駆ける 今→いま rule must not rewrite standalone 今夜");
+const unrelatedAshita={tokenize(){return [
+ {surface_form:"明日",reading:"アシタ",pos:"名詞"},{surface_form:"が",reading:"ガ",pos:"助詞"},
+ {surface_form:"来る",reading:"クル",pos:"動詞"}
+];}};
+assert.equal(context.convertJapaneseLyricLine(unrelatedAshita,"明日が来る"),"아시타가쿠루",
+  "the 眩しい明日→あす rule must not rewrite unrelated 明日 contexts");
 const attachStart = source.indexOf("function attachJapanesePronunciation(");
 const attachEnd = source.indexOf("function renderLyrics()", attachStart);
 assert.ok(attachStart >= 0 && attachEnd > attachStart, "Japanese pronunciation attachment logic must exist");
@@ -236,6 +246,7 @@ assert.deepEqual(
     el: { lyricsView: { children: [currentRow] } },
     document: fakeDocument,
     requestJapaneseTokens: () => Promise.resolve([{ surface_form: "夜", reading: "ヨル", pos: "名詞" }]),
+    requestJapaneseTokensWithRetry: () => Promise.resolve([{ surface_form: "夜", reading: "ヨル", pos: "名詞" }]),
     japanesePronunciationTasks: new Set(),
     convertJapaneseLyricLine: () => "요루니카케루",
     saveJapanesePronunciation: () => {},
@@ -314,7 +325,7 @@ assert.ok(
     "Kangxi radical forms in Japanese lyric sources must become standard kanji before tokenization");
   assert.ok(workerSource.includes("tokenizer.tokenize(normalizeJapaneseTokenizerInput(line)).map"),
     "the worker must tokenize normalized Japanese text and return serializable readings");
-  assert.ok(source.includes('const JAPANESE_PRONUNCIATION_VERSION="kuromoji-0.1.2-ko-v7-token-stream"'),
+  assert.ok(source.includes('const JAPANESE_PRONUNCIATION_VERSION="kuromoji-0.1.2-ko-v8-contextual-readings"'),
     "old partial readings must be invalidated after normalization changes");
   assert.ok(workerSource.includes("self.postMessage({id,tokens})"),
     "the worker must return token results to the matching request");
