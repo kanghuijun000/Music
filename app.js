@@ -1542,7 +1542,7 @@ function setLyricsDiagnostics(entries,summary){
 // Japanese lyric pronunciation is an optional display layer.
 // It never edits lyricState, provider data, or the existing synced-lyric cache.
 const JAPANESE_PRONUNCIATION_CACHE_KEY="music_jp_pronunciation_cache_v1";
-const JAPANESE_PRONUNCIATION_VERSION="kuromoji-0.1.2-ko-v6-normalized-worker";
+const JAPANESE_PRONUNCIATION_VERSION="kuromoji-0.1.2-ko-v7-token-stream";
 const japanesePronunciationCache=new Map();
 let japanesePronunciationCacheLoaded=false;
 function hasJapaneseKana(value){return /[ぁ-ゖァ-ヺーｦ-ﾟ]/u.test(String(value||"").normalize("NFKC"));}
@@ -1666,31 +1666,55 @@ function convertJapaneseLyricLine(tokenizer,line){
   if(/[一-龯々〆ヵヶ]/u.test(source))return null;
   return hasJapaneseKana(source)?japaneseKanaToHangul(source):null;
  }
- const tokens=tokenizer.tokenize(source);if(!Array.isArray(tokens)||!tokens.length)return null;let output="";
+ const tokens=tokenizer.tokenize(source);
+ if(!Array.isArray(tokens)||!tokens.length)return null;
  const hasFutariReading=/二人(?!称)/u.test(source);
  const hasImaTonari=/今隣/u.test(source);
+ const hasKimiReading=/君(?:が|は|と|を|に|の|も|だけ|まで|へ|さえ|って|でも|なら)/u.test(source);
+ let readingSequence="";
  for(let tokenIndex=0;tokenIndex<tokens.length;tokenIndex++){
-  const token=tokens[tokenIndex],surface=String(token.surface_form||""),reading=String(token.reading||""),nextSurface=String(tokens[tokenIndex+1]?.surface_form||"");
-  // In lyric phrases such as ああ今隣で, 今 is read いま. Kuromoji can
-  // misread the adjacent compound as コン; override this local context only.
-  if(hasImaTonari&&(surface==="今"||surface==="今隣")){output+=japaneseKanaToHangul(surface==="今隣"?"イマトナリ":"イマ");continue;}
-  // Kuromoji may return the counter-style reading ニニン for the common
-  // lyric phrase 二人. In ordinary people-counting contexts, the natural
-  // reading is フタリ; handle both combined and split dictionary tokens.
-  if(hasFutariReading&&surface==="二人"){output+=japaneseKanaToHangul("フタリ");continue;}
-  if(hasFutariReading&&surface==="二"&&nextSurface==="人"){output+=japaneseKanaToHangul("フタリ");tokenIndex++;continue;}
+  const token=tokens[tokenIndex],surface=String(token.surface_form||""),reading=String(token.reading||"");
+  const nextSurface=String(tokens[tokenIndex+1]?.surface_form||"");
+  if(!surface)continue;
+  // Contextual lyric readings are applied to the complete lexical token,
+  // independent of whether Kuromoji emits a compound or split tokens.
+  if(hasImaTonari&&(surface==="今"||surface==="今隣")){
+   readingSequence+=surface==="今隣"?"イマトナリ":"イマ";
+   continue;
+  }
+  if(hasImaTonari&&surface==="隣"&&String(tokens[tokenIndex-1]?.surface_form||"")==="今"){
+   readingSequence+="トナリ";
+   continue;
+  }
+  if(hasFutariReading&&surface==="二人"){
+   readingSequence+="フタリ";
+   continue;
+  }
+  if(hasFutariReading&&surface==="二"&&nextSurface==="人"){
+   readingSequence+="フタリ";tokenIndex++;continue;
+  }
+  if(hasKimiReading&&surface==="君"){
+   readingSequence+="キミ";continue;
+  }
+  if(token.pos==="助詞"&&surface==="は"){readingSequence+="ワ";continue;}
+  if(token.pos==="助詞"&&surface==="へ"){readingSequence+="エ";continue;}
   if(reading&&reading!=="*"){
-   if(token.pos==="助詞"&&surface==="は")output+="와";
-   else if(token.pos==="助詞"&&surface==="へ")output+="에";
-   else output+=japaneseKanaToHangul(reading,nextSurface);
-  }else if(/[一-龯々〆ヵヶ]/u.test(surface)){
-   // A missing dictionary reading must not erase the pronunciation for the
-   // entire lyric line. Preserve only this unresolved token rather than guessing.
-   output+=surface;
-  }else if(hasJapaneseKana(surface))output+=japaneseKanaToHangul(surface,nextSurface);
-  else output+=surface;
+   readingSequence+=reading;
+   continue;
+  }
+  // Never mix guessed/unknown kanji with a seemingly valid Hangul result.
+  // Kana and punctuation are safe to preserve; unresolved kanji invalidate
+  // this line so the original Japanese remains visible without false reading.
+  if(/[一-龯々〆ヵヶ]/u.test(surface))return null;
+  if(hasJapaneseKana(surface))readingSequence+=surface;
+  else readingSequence+=surface;
  }
- return /[가-힣]/u.test(output)?output:null;
+ if(!hasJapaneseKana(readingSequence))return null;
+ const pronunciation=japaneseKanaToHangul(readingSequence);
+ // A pronunciation line must be fully rendered in Hangul (plus safe spacing
+ // and punctuation); unresolved Japanese script must never leak into the cue.
+ if(!pronunciation||/[ぁ-ゖァ-ヺー一-龯々〆ヵヶ]/u.test(pronunciation))return null;
+ return /[가-힣]/u.test(pronunciation)?pronunciation:null;
 }
 function attachJapanesePronunciation(row,line,videoId,requestToken){
  const cached=getCachedJapanesePronunciation(line,videoId);
