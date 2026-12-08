@@ -96,6 +96,34 @@ assert.equal(context.convertJapaneseLyricLine(null, "ヒロイン"), "히로인"
 assert.equal(context.convertJapaneseLyricLine(null, "夜に駆ける"), null,
   "kanji readings must not be guessed when the dictionary is unavailable");
 
+// YOASOBI 夜に駆ける: contextual readings must survive combined and split tokens.
+const yoruCombined={tokenize(){return [
+ {surface_form:"二人",reading:"ニニン",pos:"名詞"},{surface_form:"今",reading:"コン",pos:"名詞"},
+ {surface_form:"、",reading:"、",pos:"記号"},{surface_form:"夜",reading:"ヨル",pos:"名詞"},
+ {surface_form:"に",reading:"ニ",pos:"助詞"},{surface_form:"駆け出していく",reading:"カケダシテイク",pos:"動詞"}
+];}};
+const yoruSplit={tokenize(){return [
+ {surface_form:"二",reading:"ニ",pos:"名詞"},{surface_form:"人",reading:"ニン",pos:"名詞"},
+ {surface_form:"今",reading:"コン",pos:"名詞"},{surface_form:"、",reading:"、",pos:"記号"},
+ {surface_form:"夜",reading:"ヨル",pos:"名詞"},{surface_form:"に",reading:"ニ",pos:"助詞"},
+ {surface_form:"駆け出していく",reading:"カケダシテイク",pos:"動詞"}
+];}};
+assert.equal(context.convertJapaneseLyricLine(yoruCombined,"二人今、夜に駆け出していく"),"후타리이마、요루니카케다시테이쿠");
+assert.equal(context.convertJapaneseLyricLine(yoruSplit,"二人今、夜に駆け出していく"),"후타리이마、요루니카케다시테이쿠");
+const asuCombined={tokenize(){return [
+ {surface_form:"思い付く",reading:"オモイツク",pos:"動詞"},{surface_form:"限り",reading:"カギリ",pos:"名詞"},
+ {surface_form:"眩しい",reading:"マブシイ",pos:"形容詞"},{surface_form:"明日",reading:"アシタ",pos:"名詞"},
+ {surface_form:"を",reading:"ヲ",pos:"助詞"}
+];}};
+const asuSplit={tokenize(){return [
+ {surface_form:"思い付く",reading:"オモイツク",pos:"動詞"},{surface_form:"限り",reading:"カギリ",pos:"名詞"},
+ {surface_form:"眩しい",reading:"マブシイ",pos:"形容詞"},{surface_form:"明",reading:"メイ",pos:"名詞"},
+ {surface_form:"日",reading:"ニチ",pos:"名詞"},{surface_form:"を",reading:"ヲ",pos:"助詞"}
+];}};
+assert.equal(context.convertJapaneseLyricLine(asuCombined,"思い付く限り眩しい明日を"),"오모이츠쿠카기리마부시이아스오");
+assert.equal(context.convertJapaneseLyricLine(asuSplit,"思い付く限り眩しい明日を"),"오모이츠쿠카기리마부시이아스오");
+
+
 const tokenizer = {
   tokenize() {
     return [
