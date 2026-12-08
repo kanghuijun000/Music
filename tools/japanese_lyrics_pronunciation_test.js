@@ -226,6 +226,9 @@ assert.deepEqual(
   process.exitCode = 1;
 });
 
+assert.ok(source.includes("const normalizedText=text.normalize(\"NFKC\")") &&
+  source.includes("test(normalizedText)"),
+  "full-track audit must normalize compatibility kanji before deciding whether Kuromoji is required");
 assert.ok(source.includes("async auditAllJapanesePronunciations()"),
   "QA must audit every Japanese timed lyric line, not only the three visible rows");
 assert.ok(source.includes("attempt<3&&!pronunciation") && source.includes("unresolved_after_three_attempts"),
