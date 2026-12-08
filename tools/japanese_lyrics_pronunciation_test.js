@@ -209,6 +209,10 @@ assert.equal(pendingCrossVideo.sourceVideoId,"source-video","same Japanese song 
  assert.equal(recoveryBox.rendered,true);
  console.log("PASS: PWA cross-video Japanese lyric cache recovery uses song-relative timestamps.");
 })().catch(error=>{console.error(error);process.exitCode=1;});
+assert.ok(source.includes("const videoBoundSharedCache=!hasUsableCachedLyrics(cached)?findVideoBoundSharedLyricCache(video,identifiedTrack):null;"),
+  "loadLyrics must look for a Japanese source-video cache when no reusable song cache exists");
+assert.ok(source.includes("if(videoBoundSharedCache)void recoverVideoBoundSharedLyrics(video,videoBoundSharedCache,requestId);"),
+  "cross-video lyric recovery must remain asynchronous and must not block playback");
 const attachStart = source.indexOf("function attachJapanesePronunciation(");
 const attachEnd = source.indexOf("function renderLyrics()", attachStart);
 assert.ok(attachStart >= 0 && attachEnd > attachStart, "Japanese pronunciation attachment logic must exist");
