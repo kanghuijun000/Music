@@ -190,6 +190,7 @@ async function verifyRealKuromoji(){
   kuromoji.builder({dicPath:dictionaryPath}).build((error,value)=>error?reject(error):resolve(value));
  });
  const real={tokenize(line){return tokenizer.tokenize(line);}};
+ console.log("YOASOBI_REAL_KUROMOJI_TOKENS",JSON.stringify(tokenizer.tokenize("二人今夜に駆け出していく").map(token=>({surface:token.surface_form,reading:token.reading,pos:token.pos}))));
  const cases=[
   ["雪が降る","유키가후루"],
   ["毎日","마이니치"],
