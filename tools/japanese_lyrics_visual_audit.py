@@ -62,6 +62,8 @@ def main():
           if len(snap.get("lines",[]))>=3 and not snap.get("lyricsLoading"): break
           time.sleep(.25)
         if len(snap.get("lines",[]))<3: raise TimeoutError("Japanese synced lyrics did not load")
+        pronunciation_audit=page.evaluate("()=>window.__musicQa.auditAllJapanesePronunciations()")
+        report["full_track_pronunciation_audit"]=pronunciation_audit
         timeline=[x["time"] for x in snap["lines"]]
         n=0
         for seconds in timeline:
@@ -101,6 +103,13 @@ def main():
     ss=report["samples"]
     report["checks"]={
       "japanese_lyrics_extracted":len(report["japanese_timed_lines"])>=3,
+      "all_timed_japanese_lines_have_pronunciation":bool(report.get("full_track_pronunciation_audit")) and
+        report["full_track_pronunciation_audit"].get("total",0)>0 and
+        report["full_track_pronunciation_audit"].get("unresolved",1)==0,
+      "no_detached_korean_jamo":bool(report.get("full_track_pronunciation_audit")) and
+        report["full_track_pronunciation_audit"].get("detachedJamo",1)==0,
+      "no_japanese_script_in_pronunciation":bool(report.get("full_track_pronunciation_audit")) and
+        report["full_track_pronunciation_audit"].get("remainingJapaneseScript",1)==0,
       "korean_pronunciation_present":report.get("japanese_pronunciation_line_count",0)>0,
       "one_current_highlight":bool(ss) and all(x.get("currentRenderedLineCount")==1 for x in ss),
       "three_row_window":bool(ss) and all(x.get("renderedLineCount")==3 for x in ss),
