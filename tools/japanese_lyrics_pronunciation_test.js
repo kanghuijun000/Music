@@ -111,7 +111,7 @@ async function verifyCrossVideoRecovery(){
  assert.equal(recoveryBox.stored.item.sourceVideoId,"source-video");
  assert.equal(recoveryBox.resolvedSource.title,"back number - Heroine","Source fingerprinting must use the verified song identity");
  assert.equal(recoveryBox.lyricState.lines[0].time,0,"Source video intro offset must be removed");
- assert.equal(recoveryBox.lyricState.lines[1].time,3.7);
+ assert.ok(Math.abs(recoveryBox.lyricState.lines[1].time-3.7)<1e-9,"Normalized cross-video timestamp must preserve the relative offset");
 }
 
 async function verifyRealKuromoji(){
