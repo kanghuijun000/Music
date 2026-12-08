@@ -80,7 +80,7 @@ const recoveryBox={
  trackSimilarity(){return 1;},
  cachedArtistIdentityNames(){return ["back number"];},
  trackText(value){return String(value||"").toLowerCase();},
- resolveReferenceVideoSongOffset:async()=>12.5,
+ resolveReferenceVideoSongOffset:async function(video){this.resolvedSource=video;return 12.5;},
  normalizeVideoBoundLyricsToSongTimeline(lines,offset){return lines.map(line=>({...line,time:Number(line.time)-offset}));},
  storeLyricsForVideo(video,item){this.stored={video,item};},
  lyricLoadToken:7,currentVideoId:"target-video",
@@ -100,6 +100,7 @@ async function verifyCrossVideoRecovery(){
  assert.equal(recovered,true);
  assert.equal(recoveryBox.stored.item.timingBasis,"catalog","Video-relative lyrics must be normalized before song-level caching");
  assert.equal(recoveryBox.stored.item.sourceVideoId,"source-video");
+ assert.equal(recoveryBox.resolvedSource.title,"back number - Heroine","Source fingerprinting must use the verified song identity");
  assert.equal(recoveryBox.lyricState.lines[0].time,0,"Source video intro offset must be removed");
  assert.equal(recoveryBox.lyricState.lines[1].time,3.7);
 }
