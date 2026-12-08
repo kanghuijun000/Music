@@ -1590,6 +1590,14 @@ function requestJapaneseTokens(line){
   }catch(error){reject(error);}
  });
 }
+function requestJapaneseTokensWithRetry(line){
+ return requestJapaneseTokens(line).catch(firstError=>{
+  // Match native behavior: one asynchronous retry for transient worker or
+  // dictionary initialization failures. Playback and lyric timing stay live.
+  console.warn("Retrying Japanese pronunciation tokenization:",firstError?.message||firstError);
+  return requestJapaneseTokens(line);
+ });
+}
 function loadJapanesePronunciationCache(){
  if(japanesePronunciationCacheLoaded)return;japanesePronunciationCacheLoaded=true;
  try{
@@ -1741,7 +1749,7 @@ function attachJapanesePronunciation(row,line,videoId,requestToken){
   const direct=convertJapaneseLyricLine(null,line);
   if(direct){saveJapanesePronunciation(line,direct,videoId);append(direct);return;}
  }
- const task=requestJapaneseTokens(line).then(tokens=>{
+ const task=requestJapaneseTokensWithRetry(line).then(tokens=>{
   // Cache valid work even if the lyric row was replaced while the worker ran.
   if(currentVideoId!==videoId||lyricLoadToken!==requestToken)return;
   const pronunciation=convertJapaneseLyricLine({tokenize:()=>tokens},line);if(!pronunciation)return;
