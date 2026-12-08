@@ -1795,8 +1795,6 @@ function renderLyrics(){
  recordLyricFlow("lyrics_rendered",{currentLineIndex:index,renderedLineCount:end-start});
  el.lyricsStatus.textContent="";
 }
-.lyricsStatus.textContent="";
-}
 
 function auditExpectedLineIndex(playerTime){
  return getLyricLineIndexAtPlayerTime(playerTime,currentVideoId);
