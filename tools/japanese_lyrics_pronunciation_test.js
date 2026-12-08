@@ -64,6 +64,46 @@ assert.equal(parsed.artist,"백넘버","Localized title must resolve to back num
 assert.ok(parsed.artistAliases.includes("back number"),"Korean and English artist names must be aliases");
 assert.ok(parsed.queries.some(q=>q.title==="히로인"&&q.artist==="back number"),"Search must include the canonical artist alias");
 
+const sharedStart=source.indexOf("function findVideoBoundSharedLyricCache(");
+const sharedEnd=source.indexOf("function findSharedLyricCache(",sharedStart);
+assert.ok(sharedStart>=0&&sharedEnd>sharedStart,"Cross-video lyric recovery implementation must exist");
+const sourceVideoItem={
+ lines:[{time:12.5,text:"雪が降る"},{time:16.2,text:"毎日"}],
+ timingBasis:"video",trackName:"Heroine",artistName:"back number",duration:234,
+ videoMetadata:{id:"source-video",title:"back number - Heroine",channelTitle:"back number - Topic",duration:240}
+};
+const recoveryBox={
+ readAllStoredLyricEntries(){return [["source-video",sourceVideoItem]];},
+ hasUsableCachedLyrics(item){return Boolean(item&&Array.isArray(item.lines)&&item.lines.length>=2&&item.lines.every(line=>Number.isFinite(Number(line.time))&&String(line.text||"").trim()));},
+ sharedLyricCacheMatches(){return true;},
+ getLyricsIdentity(){return {title:"Heroine",artist:"back number",artistAliases:[],titles:["Heroine"],artistKnown:true};},
+ trackSimilarity(){return 1;},
+ cachedArtistIdentityNames(){return ["back number"];},
+ trackText(value){return String(value||"").toLowerCase();},
+ resolveReferenceVideoSongOffset:async()=>12.5,
+ normalizeVideoBoundLyricsToSongTimeline(lines,offset){return lines.map(line=>({...line,time:Number(line.time)-offset}));},
+ storeLyricsForVideo(video,item){this.stored={video,item};},
+ lyricLoadToken:7,currentVideoId:"target-video",
+ lyricState:{lines:[],plain:"",wordSynced:false,loading:true,lastIndex:-1,lastWordIndex:-1},
+ setLyricsStatus(value){this.status=value;},
+ recordLyricFlow(){},renderLyrics(){},
+ console:{warn(){}}
+};
+const recoveryApi=new Function("box",`with(box){${source.slice(sharedStart,sharedEnd)};return {findVideoBoundSharedLyricCache,recoverVideoBoundSharedLyrics};}`)(recoveryBox);
+const pendingShared=recoveryApi.findVideoBoundSharedLyricCache({id:"target-video",title:"Heroine",duration:240});
+assert.equal(pendingShared.sourceVideoId,"source-video","Matching song must discover the prior video's timed lyrics");
+async function verifyCrossVideoRecovery(){
+ const recovered=await recoveryApi.recoverVideoBoundSharedLyrics(
+  {id:"target-video",title:"Heroine",channelTitle:"back number - Topic",duration:240},
+  pendingShared,7
+ );
+ assert.equal(recovered,true);
+ assert.equal(recoveryBox.stored.item.timingBasis,"catalog","Video-relative lyrics must be normalized before song-level caching");
+ assert.equal(recoveryBox.stored.item.sourceVideoId,"source-video");
+ assert.equal(recoveryBox.lyricState.lines[0].time,0,"Source video intro offset must be removed");
+ assert.equal(recoveryBox.lyricState.lines[1].time,3.7);
+}
+
 async function verifyRealKuromoji(){
  const kuromoji=require("kuromoji");
  const packageMain=require.resolve("kuromoji");
@@ -89,4 +129,4 @@ async function verifyRealKuromoji(){
  }
  console.log("PASS: real Kuromoji dictionary, whole-track Japanese detection, localized back-number title parsing, kana and kanji readings.");
 }
-verifyRealKuromoji().catch(error=>{console.error(error);process.exitCode=1;});
+Promise.all([verifyRealKuromoji(),verifyCrossVideoRecovery()]).catch(error=>{console.error(error);process.exitCode=1;});
