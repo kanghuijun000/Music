@@ -85,9 +85,6 @@ const yoruContinuation={tokenize(){return [
 ];}};
 assert.equal(context.convertJapaneseLyricLine(yoruContinuation,"今夜に駆け出していく"),"이마요루니카케다시테이쿠",
  "the phrase-specific reading must survive when 二人 and 今夜 are split into separate synced lyric rows");
-const ordinaryKonya={tokenize(){return [
- {surface_form:"今夜",reading:"コンヤ",pos:"名詞"},{surface_form:"は",reading:"ハ",pos:"助詞"},{surface_form:"寒い",reading:"サムイ",pos:"形容詞"}
-];}};
 assert.equal(context.convertJapaneseLyricLine(ordinaryKonya,"今夜は寒い"),"콘야와사무이",
  "ordinary 今夜 must keep its dictionary reading outside the target lyric phrase");
 const asuCombined={tokenize(){return [
