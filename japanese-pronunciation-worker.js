@@ -35,15 +35,31 @@ function buildTokenizer(){
  return tokenizerPromise;
 }
 self.onmessage=async event=>{
- const {id,line}=event.data||{};
+ const {id,line,contextBefore="",contextAfter=""}=event.data||{};
  if(!id)return;
  try{
   const tokenizer=await buildTokenizer();
-  const tokens=tokenizer.tokenize(normalizeJapaneseTokenizerInput(line)).map(token=>({
+  const target=normalizeJapaneseTokenizerInput(line);
+  const before=normalizeJapaneseTokenizerInput(contextBefore);
+  const after=normalizeJapaneseTokenizerInput(contextAfter);
+  const separator="\\n";
+  const input=before+separator+target+separator+after;
+  const targetStart=before.length+separator.length+1;
+  const targetEnd=targetStart+target.length;
+  const tokens=tokenizer.tokenize(input).filter(token=>{
+   const start=Number(token.word_position);
+   if(!Number.isFinite(start)||start<1)return false;
+   const end=start+String(token.surface_form||"").length;
+   return end>targetStart&&start<targetEnd;
+  }).map(token=>({
    surface_form:String(token.surface_form||""),
    reading:String(token.reading||""),
-   pos:String(token.pos||"")
+   pos:String(token.pos||""),
+   pos_detail_1:String(token.pos_detail_1||""),
+   basic_form:String(token.basic_form||""),
+   conjugated_form:String(token.conjugated_form||""),
+   conjugated_type:String(token.conjugated_type||"")
   }));
-  self.postMessage({id,tokens});
+  self.postMessage({id,tokens,contextual:true});
  }catch(error){self.postMessage({id,error:String(error?.message||error)});}
 };
