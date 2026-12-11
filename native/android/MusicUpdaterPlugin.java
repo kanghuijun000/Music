@@ -45,9 +45,11 @@ public class MusicUpdaterPlugin extends Plugin {
         try {
             String raw = call.getString("url");
             Uri uri = raw == null ? null : Uri.parse(raw);
+            String path = uri == null ? "" : uri.getPath();
             if (uri == null || !"https".equalsIgnoreCase(uri.getScheme())
                     || !"github.com".equalsIgnoreCase(uri.getHost())
-                    || !uri.getPath().contains("/releases/download/")) {
+                    || path == null
+                    || !path.startsWith("/kanghuijun000/Music/releases/download/")) {
                 call.reject("허용되지 않은 업데이트 주소입니다.");
                 return;
             }
