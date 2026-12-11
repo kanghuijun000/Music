@@ -389,19 +389,19 @@ assert.ok(
 const contextWorker = fs.readFileSync("japanese-pronunciation-worker.js", "utf8");
 assert.ok(contextWorker.includes("contextBefore") && contextWorker.includes("contextAfter"),
   "worker must accept neighboring lyric-line context");
-assert.ok(contextWorker.includes("tokenizer.tokenize(input)"),
-  "worker must tokenize the contextual window rather than an isolated lyric row");
+assert.ok(contextWorker.includes("tokenizer.tokenize(input).flatMap"),
+  "worker must tokenize the contextual window and safely isolate the target lyric row");
 assert.ok(contextWorker.includes("token.word_position") && contextWorker.includes("targetStart") && contextWorker.includes("targetEnd"),
- assert.ok(contextWorker.includes("overlapsBoundary") && contextWorker.includes('reading:overlapsBoundary?"*":'),
-  "PWA worker must not assign a whole-word reading to a fragment crossing lyric-row boundaries");
-  "worker must return only tokens overlapping the requested lyric row");
+  "worker must use source positions to isolate target-line tokens");
+assert.ok(contextWorker.includes("overlapsBoundary") && contextWorker.includes('reading:overlapsBoundary?"*":'),
+  "worker must not assign a whole-word reading to a fragment crossing lyric-row boundaries");
 assert.ok(contextWorker.includes("basic_form") && contextWorker.includes("conjugated_form"),
   "worker must preserve lexical and inflection metadata for context-aware reading resolution");
 assert.ok(source.includes("lyricState.lines[i-1]?.text||\"\"") &&
   source.includes("lyricState.lines[i+1]?.text||\"\""),
   "synced lyric pronunciation requests must include previous and next lyric lines");
 assert.ok(source.includes("kuromoji-0.1.2-ko-v11-track-context"),
-  "contextual pronunciation cache must be versioned independently from prior isolated-line readings");
+  "contextual pronunciation cache must invalidate prior isolated-line readings");
 
 })().catch(error => {
   console.error(error);
