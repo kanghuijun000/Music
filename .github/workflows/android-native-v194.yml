@@ -5,7 +5,7 @@ on:
   workflow_dispatch:
   pull_request:
     branches:
-      - ci/native-updater-validation-base
+      - fix/native-contextual-pronunciation-v194
   push:
     branches:
       - native-v194
