@@ -173,6 +173,25 @@ const futariTokenizer = {
     ];
   }
 };
+const hitoriTokenizer={tokenize(){return [
+ {surface_form:"一人",reading:"イチニン",pos:"名詞"},
+ {surface_form:"で",reading:"デ",pos:"助詞"},
+ {surface_form:"歩く",reading:"アルク",pos:"動詞"}
+];}};
+assert.equal(context.convertJapaneseLyricLine(hitoriTokenizer,"一人で歩く"),"히토리데아루쿠",
+ "the generic human-counting counter rule must resolve 一人 without a song-specific exception");
+const splitHitoriTokenizer={tokenize(){return [
+ {surface_form:"一",reading:"イチ",pos:"名詞"},
+ {surface_form:"人",reading:"ニン",pos:"名詞"},
+ {surface_form:"で",reading:"デ",pos:"助詞"}
+];}};
+assert.equal(context.convertJapaneseLyricLine(splitHitoriTokenizer,"一人で"),"히토리데",
+ "human-counter readings must work when Kuromoji splits the number and 人 tokens");
+const firstPersonTokenizer={tokenize(){return [
+ {surface_form:"一人称",reading:"イチニンショウ",pos:"名詞"}
+];}};
+assert.equal(context.convertJapaneseLyricLine(firstPersonTokenizer,"一人称"),"이치닌쇼오",
+ "the generic 人 counter rule must not rewrite 一人称");
 assert.equal(context.convertJapaneseLyricLine(futariTokenizer, "二人だけの"), "후타리다케노",
   "the common people-counting phrase 二人 must use the natural reading futari, not nin-nin");
 const splitFutariTokenizer = {
