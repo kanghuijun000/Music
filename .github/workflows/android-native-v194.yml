@@ -3,6 +3,9 @@ name: Music v194 Android APK
 
 on:
   workflow_dispatch:
+  pull_request:
+    branches:
+      - fix/native-contextual-pronunciation-v194
   push:
     branches:
       - native-v194
