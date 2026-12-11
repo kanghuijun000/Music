@@ -46,20 +46,30 @@ self.onmessage=async event=>{
   const input=before+separator+target+separator+after;
   const targetStart=before.length+separator.length+1;
   const targetEnd=targetStart+target.length;
-  const tokens=tokenizer.tokenize(input).filter(token=>{
+  const tokens=tokenizer.tokenize(input).flatMap(token=>{
    const start=Number(token.word_position);
-   if(!Number.isFinite(start)||start<1)return false;
-   const end=start+String(token.surface_form||"").length;
-   return end>targetStart&&start<targetEnd;
-  }).map(token=>({
-   surface_form:String(token.surface_form||""),
-   reading:String(token.reading||""),
-   pos:String(token.pos||""),
-   pos_detail_1:String(token.pos_detail_1||""),
-   basic_form:String(token.basic_form||""),
-   conjugated_form:String(token.conjugated_form||""),
-   conjugated_type:String(token.conjugated_type||"")
-  }));
+   if(!Number.isFinite(start)||start<1)return [];
+   const tokenStart=start-1,tokenEnd=tokenStart+String(token.surface_form||"").length;
+   if(tokenEnd<=targetStart-1||tokenStart>=targetEnd-1)return [];
+   const overlapsBoundary=tokenStart<targetStart-1||tokenEnd>targetEnd-1;
+   const surface=overlapsBoundary
+    ?input.slice(Math.max(tokenStart,targetStart-1),Math.min(tokenEnd,targetEnd-1))
+    :String(token.surface_form||"");
+   // A dictionary reading for a token that crosses a lyric-row boundary
+   // cannot safely be assigned to only part of that word. Mark only the
+   // overlapping fragment unresolved so the UI keeps the Japanese source
+   // instead of displaying a fabricated partial pronunciation.
+   return [{
+    surface_form:surface,
+    reading:overlapsBoundary?"*":String(token.reading||""),
+    pos:String(token.pos||""),
+    pos_detail_1:String(token.pos_detail_1||""),
+    basic_form:overlapsBoundary?"":String(token.basic_form||""),
+    conjugated_form:overlapsBoundary?"":String(token.conjugated_form||""),
+    conjugated_type:overlapsBoundary?"":String(token.conjugated_type||""),
+    crossesLyricBoundary:overlapsBoundary
+   }];
+  });
   self.postMessage({id,tokens,contextual:true});
  }catch(error){self.postMessage({id,error:String(error?.message||error)});}
 };
