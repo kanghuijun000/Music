@@ -30,7 +30,6 @@ permissions:
 jobs:
   build-android:
     runs-on: ubuntu-latest
-    env:
     steps:
       - name: Check out the triggering native test branch
         uses: actions/checkout@v4
