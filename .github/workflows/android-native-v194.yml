@@ -30,11 +30,24 @@ permissions:
 jobs:
   build-android:
     runs-on: ubuntu-latest
+    env:
+      MUSIC_V194_KEYSTORE_BASE64: ${{ secrets.MUSIC_V194_KEYSTORE_BASE64 }}
+      MUSIC_V194_KEYSTORE_PASSWORD: ${{ secrets.MUSIC_V194_KEYSTORE_PASSWORD }}
+      MUSIC_V194_KEY_ALIAS: ${{ secrets.MUSIC_V194_KEY_ALIAS }}
+      MUSIC_V194_KEY_PASSWORD: ${{ secrets.MUSIC_V194_KEY_PASSWORD }}
     steps:
-      - name: Check out the triggering native test branch
+      - name: Check out v194 branch only
         uses: actions/checkout@v4
         with:
           ref: ${{ github.ref }}
+
+      - name: Validate signing secrets
+        shell: bash
+        run: |
+          test -n "$MUSIC_V194_KEYSTORE_BASE64" || { echo "Missing MUSIC_V194_KEYSTORE_BASE64"; exit 1; }
+          test -n "$MUSIC_V194_KEYSTORE_PASSWORD" || { echo "Missing MUSIC_V194_KEYSTORE_PASSWORD"; exit 1; }
+          test -n "$MUSIC_V194_KEY_ALIAS" || { echo "Missing MUSIC_V194_KEY_ALIAS"; exit 1; }
+          test -n "$MUSIC_V194_KEY_PASSWORD" || { echo "Missing MUSIC_V194_KEY_PASSWORD"; exit 1; }
 
       - name: Set up Node.js
         uses: actions/setup-node@v4
@@ -113,19 +126,6 @@ jobs:
           done
           ! find www/vendor/kuromoji-dict -name '*.gz' | grep .
 
-      - name: Set isolated pronunciation-test package identity
-        run: |
-          python3 - <<'PY'
-          import json
-          from pathlib import Path
-          path = Path('capacitor.config.json')
-          config = json.loads(path.read_text())
-          config['appId'] = 'com.kanghuijun.music.v194.jptest'
-          config['appName'] = 'Music'
-          path.write_text(json.dumps(config, ensure_ascii=False, indent=2) + '\n')
-          print('Configured isolated package: com.kanghuijun.music.v194.jptest')
-          PY
-
       - name: Generate Android project
         run: npx cap add android
 
@@ -190,8 +190,10 @@ jobs:
           print("Verified all default Android launcher foreground vectors were removed")
           PY
 
-      - name: Configure isolated pronunciation-test version
+      - name: Configure stable v194 signing and version
         run: |
+          echo "$MUSIC_V194_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/music-v194-release.keystore"
+          test -s "$RUNNER_TEMP/music-v194-release.keystore"
           python3 - <<'PY'
           from pathlib import Path
           import os, re
@@ -199,30 +201,46 @@ jobs:
           s = p.read_text()
           version_code = 194000 + int(os.environ["GITHUB_RUN_NUMBER"])
           s, code_count = re.subn(r'versionCode\s+\d+', 'versionCode ' + str(version_code), s, count=1)
-          s, name_count = re.subn(r'versionName\s+"[^"]+"', 'versionName "194-JP-test"', s, count=1)
-          if code_count != 1 or name_count != 1:
-              raise SystemExit("Gradle test version configuration verification failed")
+          s, name_count = re.subn(r'versionName\s+"[^"]+"', 'versionName "194"', s, count=1)
+          signing = """
+              signingConfigs {
+                  release {
+                      storeFile file(System.getenv("RUNNER_TEMP") + "/music-v194-release.keystore")
+                      storePassword System.getenv("MUSIC_V194_KEYSTORE_PASSWORD")
+                      keyAlias System.getenv("MUSIC_V194_KEY_ALIAS")
+                      keyPassword System.getenv("MUSIC_V194_KEY_PASSWORD")
+                  }
+              }
+          """
+          if "signingConfigs {" not in s:
+              s = s.replace("    buildTypes {", signing + "\n    buildTypes {", 1)
+          if "signingConfig signingConfigs.release" not in s:
+              s, release_count = re.subn(r'(buildTypes\s*\{\s*release\s*\{)', r'\1\n            signingConfig signingConfigs.release', s, count=1)
+          else:
+              release_count = 1
+          if code_count != 1 or name_count != 1 or release_count != 1 or "signingConfig signingConfigs.release" not in s:
+              raise SystemExit("Gradle signing/version configuration verification failed")
           p.write_text(s)
-          print("Configured isolated test versionCode", version_code)
+          print("Configured versionCode", version_code, "and stable release signing")
           PY
-          grep -nE 'applicationId|versionCode|versionName' android/app/build.gradle*
+          grep -nE 'applicationId|versionCode|versionName|signingConfig' android/app/build.gradle
 
-      - name: Verify isolated package identity
+      - name: Verify v194 package identity
         run: |
-          grep -R 'applicationId.*com.kanghuijun.music.v194.jptest' android/app/build.gradle*
+          grep -R 'applicationId.*com.kanghuijun.music.v194' android/app/build.gradle*
           ! grep -R 'applicationId.*com.kanghuijun.music.v193' android/app/build.gradle*
 
-      - name: Build installable debug APK
+      - name: Build signed release APK
         working-directory: android
-        run: ./gradlew --no-daemon assembleDebug
+        run: ./gradlew --no-daemon assembleRelease
 
       - name: Verify APK signature and Kuromoji dictionary paths
         run: |
-          apk="android/app/build/outputs/apk/debug/app-debug.apk"
+          apk="android/app/build/outputs/apk/release/app-release.apk"
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose "$apk"
           python3 - <<'PY'
           from zipfile import ZipFile
-          apk = "android/app/build/outputs/apk/debug/app-debug.apk"
+          apk = "android/app/build/outputs/apk/release/app-release.apk"
           prefix = "assets/public/vendor/kuromoji-dict/"
           files = [
               "base.dat", "cc.dat", "check.dat", "tid.dat",
@@ -242,9 +260,9 @@ jobs:
       - name: Publish v194 APK
         uses: actions/upload-artifact@v4
         with:
-          name: Music-v194-Japanese-Pronunciation-Test
-          path: android/app/build/outputs/apk/debug/app-debug.apk
+          name: Music-v194-signed-release
+          path: android/app/build/outputs/apk/release/app-release.apk
           if-no-files-found: error
           retention-days: 30
 
-# Isolated debug APK for Japanese pronunciation testing; does not replace the v194 release package.
+# Rebuild trigger: include native-v194 playlist shuffle and its regression checks in the signed APK.
