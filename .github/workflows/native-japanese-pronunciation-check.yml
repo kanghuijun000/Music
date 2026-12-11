@@ -1,0 +1,33 @@
+name: Native Japanese Pronunciation Context Check
+
+on:
+  pull_request:
+    branches: [native-v194]
+    paths:
+      - "app.js"
+      - "japanese-pronunciation-worker.js"
+      - "tools/japanese_lyrics_pronunciation_test.js"
+      - "package.json"
+      - ".github/workflows/native-japanese-pronunciation-check.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  native-japanese-pronunciation:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: package.json
+      - name: Install bundled Kuromoji test dependency
+        run: npm install --no-audit --no-fund
+      - name: Validate native pronunciation and regression behavior
+        run: |
+          node --check app.js
+          node tools/japanese_lyrics_pronunciation_test.js
