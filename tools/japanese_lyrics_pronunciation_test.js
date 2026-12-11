@@ -392,6 +392,8 @@ assert.ok(contextWorker.includes("contextBefore") && contextWorker.includes("con
 assert.ok(contextWorker.includes("tokenizer.tokenize(input)"),
   "worker must tokenize the contextual window rather than an isolated lyric row");
 assert.ok(contextWorker.includes("token.word_position") && contextWorker.includes("targetStart") && contextWorker.includes("targetEnd"),
+ assert.ok(contextWorker.includes("overlapsBoundary") && contextWorker.includes('reading:overlapsBoundary?"*":'),
+  "PWA worker must not assign a whole-word reading to a fragment crossing lyric-row boundaries");
   "worker must return only tokens overlapping the requested lyric row");
 assert.ok(contextWorker.includes("basic_form") && contextWorker.includes("conjugated_form"),
   "worker must preserve lexical and inflection metadata for context-aware reading resolution");
