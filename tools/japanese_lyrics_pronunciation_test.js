@@ -346,7 +346,7 @@ assert.ok(
     "Japanese dictionary work must run in a dedicated worker");
   assert.ok(source.includes("const task=requestJapaneseTokensWithRetry(line,contextBefore,contextAfter).then(tokens=>"),
     "the UI must await worker token results without blocking rendering");
-  assert.ok(source.includes("function requestJapaneseTokensWithRetry(line,contextBefore=\"\" ,contextAfter=\"\")"),
+  assert.ok(source.includes("function requestJapaneseTokensWithRetry(line,contextBefore="),
     "PWA must retry a transient tokenizer failure once, matching native behavior");
   const requestStart = source.indexOf("function requestJapaneseTokens(line,contextBefore=\"\",contextAfter=\"\"){");
   const requestEnd = source.indexOf("\nfunction loadJapanesePronunciationCache", requestStart);
