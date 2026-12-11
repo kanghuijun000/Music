@@ -190,7 +190,7 @@ assert.equal(context.convertJapaneseLyricLine(splitHitoriTokenizer,"一人で"),
 const firstPersonTokenizer={tokenize(){return [
  {surface_form:"一人称",reading:"イチニンショウ",pos:"名詞"}
 ];}};
-assert.equal(context.convertJapaneseLyricLine(firstPersonTokenizer,"一人称"),"이치닌쇼오",
+assert.equal(context.convertJapaneseLyricLine(firstPersonTokenizer,"一人称"),"이치닌쇼우",
  "the generic 人 counter rule must not rewrite 一人称");
 assert.equal(context.convertJapaneseLyricLine(futariTokenizer, "二人だけの"), "후타리다케노",
   "the common people-counting phrase 二人 must use the natural reading futari, not nin-nin");
