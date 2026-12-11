@@ -3,9 +3,21 @@ name: Music v194 Android APK
 
 on:
   workflow_dispatch:
+    inputs:
+      release_version:
+        description: "앱 버전 (예: 194, 195)"
+        required: true
+        default: "194"
+        type: string
+      publish_release:
+        description: "빌드 성공 후 GitHub Release에 APK 공개"
+        required: true
+        default: false
+        type: boolean
   push:
     branches:
       - native-v194
+      - feature/native-apk-updater
     paths:
       - 'app.js'
       - 'japanese-pronunciation-worker.js'
@@ -24,21 +36,22 @@ on:
       - '.github/workflows/android-native-v194.yml'
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   build-android:
     runs-on: ubuntu-latest
     env:
+      RELEASE_VERSION: ${{ inputs.release_version || '194' }}
       MUSIC_V194_KEYSTORE_BASE64: ${{ secrets.MUSIC_V194_KEYSTORE_BASE64 }}
       MUSIC_V194_KEYSTORE_PASSWORD: ${{ secrets.MUSIC_V194_KEYSTORE_PASSWORD }}
       MUSIC_V194_KEY_ALIAS: ${{ secrets.MUSIC_V194_KEY_ALIAS }}
       MUSIC_V194_KEY_PASSWORD: ${{ secrets.MUSIC_V194_KEY_PASSWORD }}
     steps:
-      - name: Check out v194 branch only
+      - name: Check out the selected native branch
         uses: actions/checkout@v4
         with:
-          ref: native-v194
+          ref: ${{ github.ref_name }}
 
       - name: Validate signing secrets
         shell: bash
@@ -198,9 +211,10 @@ jobs:
           import os, re
           p = Path("android/app/build.gradle")
           s = p.read_text()
-          version_code = 194000 + int(os.environ["GITHUB_RUN_NUMBER"])
+          version_code = int(os.environ["RELEASE_VERSION"]) * 1000 + int(os.environ["GITHUB_RUN_NUMBER"])
+          version_name = os.environ["RELEASE_VERSION"]
           s, code_count = re.subn(r'versionCode\s+\d+', 'versionCode ' + str(version_code), s, count=1)
-          s, name_count = re.subn(r'versionName\s+"[^"]+"', 'versionName "194"', s, count=1)
+          s, name_count = re.subn(r'versionName\s+"[^"]+"', 'versionName "' + version_name + '"', s, count=1)
           signing = """
               signingConfigs {
                   release {
@@ -256,12 +270,29 @@ jobs:
           print("Verified all 12 raw Kuromoji dictionary files retain their .dat paths in the APK")
           PY
 
-      - name: Publish v194 APK
+      - name: Publish signed APK build artifact
         uses: actions/upload-artifact@v4
         with:
-          name: Music-v194-signed-release
+          name: Music-v${{ env.RELEASE_VERSION }}-signed-release
           path: android/app/build/outputs/apk/release/app-release.apk
           if-no-files-found: error
           retention-days: 30
+
+      - name: Prepare versioned Release APK
+        if: github.event_name == 'workflow_dispatch' && inputs.publish_release == true
+        run: cp android/app/build/outputs/apk/release/app-release.apk "Music-v${RELEASE_VERSION}.apk"
+
+      - name: Publish GitHub Release
+        if: github.event_name == 'workflow_dispatch' && inputs.publish_release == true
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v${{ env.RELEASE_VERSION }}
+          name: Music v${{ env.RELEASE_VERSION }}
+          generate_release_notes: true
+          draft: false
+          prerelease: false
+          make_latest: true
+          fail_on_unmatched_files: true
+          files: Music-v${{ env.RELEASE_VERSION }}.apk
 
 # Rebuild trigger: include native-v194 playlist shuffle and its regression checks in the signed APK.
