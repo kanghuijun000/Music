@@ -66,6 +66,7 @@ jobs:
       - name: Validate playlist lyric metadata preservation
         run: |
           node --check app.js
+          node --check native-updater.js
           node tools/playlist_lyrics_metadata_test.js
           node tools/playlist_shuffle_test.js
           node tools/repeat_one_test.js
@@ -300,6 +301,8 @@ jobs:
         run: |
           apk="android/app/build/outputs/apk/release/app-release.apk"
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose "$apk"
+          CERT_SHA="$("$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --print-certs "$apk" | sed -n 's/.*certificate SHA-256 digest: //p' | head -1 | tr -d ':[:space:]' | tr '[:upper:]' '[:lower:]')"
+          test "$CERT_SHA" = "be8d42923e341111e3db6322eb620ec8e2063586f321f7b4b6fcf0bda986c1c5" || { echo "APK signer certificate does not match the installed v194 app"; exit 1; }
           python3 - <<'PY'
           from zipfile import ZipFile
           apk = "android/app/build/outputs/apk/release/app-release.apk"
