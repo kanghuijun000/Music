@@ -202,7 +202,7 @@ async function verifyRealKuromoji(){
  const real={tokenize(line){return tokenizer.tokenize(line);}};
  // Verify that actual Kuromoji positions can isolate a lyric row from its
  // neighboring rows without assigning a cross-boundary token's full reading.
- const before="君が",target="一人で歩く",after="夜の道",separator="\\n";
+ const before="君が",target="一人で歩く",after="夜の道",separator="\n";
  const contextualInput=before+separator+target+separator+after;
  const targetStart=before.length+separator.length+1,targetEnd=targetStart+target.length;
  const contextualTokens=tokenizer.tokenize(contextualInput).flatMap(token=>{
