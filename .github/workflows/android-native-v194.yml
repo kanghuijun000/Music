@@ -309,7 +309,7 @@ jobs:
           AAPT="$ANDROID_HOME/build-tools/35.0.0/aapt"
           "$AAPT" dump permissions "$apk" | grep -F 'android.permission.REQUEST_INSTALL_PACKAGES'
           "$AAPT" dump xmltree "$apk" AndroidManifest.xml | grep -F 'com.kanghuijun.music.v194.fileprovider'
-          "$AAPT" dump xmltree "$apk" AndroidManifest.xml | grep -F 'music_update_file_paths'
+          "$AAPT" dump resources "$apk" | grep -F 'music_update_file_paths'
           unzip -p "$apk" classes.dex | strings | grep -F 'MusicUpdaterPlugin'
           CERT_SHA="$("$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --print-certs "$apk" | sed -n 's/.*certificate SHA-256 digest: //p' | head -1 | tr -d ':[:space:]' | tr '[:upper:]' '[:lower:]')"
           test "$CERT_SHA" = "be8d42923e341111e3db6322eb620ec8e2063586f321f7b4b6fcf0bda986c1c5" || { echo "APK signer certificate does not match the installed v194 app"; exit 1; }
