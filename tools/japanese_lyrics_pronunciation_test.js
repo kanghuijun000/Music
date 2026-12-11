@@ -173,6 +173,25 @@ const futariTokenizer = {
     ];
   }
 };
+const hitoriTokenizer={tokenize(){return [
+ {surface_form:"一人",reading:"イチニン",pos:"名詞"},
+ {surface_form:"で",reading:"デ",pos:"助詞"},
+ {surface_form:"歩く",reading:"アルク",pos:"動詞"}
+];}};
+assert.equal(context.convertJapaneseLyricLine(hitoriTokenizer,"一人で歩く"),"히토리데아루쿠",
+ "the generic human-counting counter rule must resolve 一人 without a song-specific exception");
+const splitHitoriTokenizer={tokenize(){return [
+ {surface_form:"一",reading:"イチ",pos:"名詞"},
+ {surface_form:"人",reading:"ニン",pos:"名詞"},
+ {surface_form:"で",reading:"デ",pos:"助詞"}
+];}};
+assert.equal(context.convertJapaneseLyricLine(splitHitoriTokenizer,"一人で"),"히토리데",
+ "human-counter readings must work when Kuromoji splits the number and 人 tokens");
+const firstPersonTokenizer={tokenize(){return [
+ {surface_form:"一人称",reading:"イチニンショウ",pos:"名詞"}
+];}};
+assert.equal(context.convertJapaneseLyricLine(firstPersonTokenizer,"一人称"),"이치닌쇼우",
+ "the generic 人 counter rule must not rewrite 一人称");
 assert.equal(context.convertJapaneseLyricLine(futariTokenizer, "二人だけの"), "후타리다케노",
   "the common people-counting phrase 二人 must use the natural reading futari, not nin-nin");
 const splitFutariTokenizer = {
@@ -344,11 +363,11 @@ assert.ok(
   const workerSource = fs.readFileSync("japanese-pronunciation-worker.js", "utf8");
   assert.ok(source.includes('new Worker(new URL("japanese-pronunciation-worker.js",location.href))'),
     "Japanese dictionary work must run in a dedicated worker");
-  assert.ok(source.includes("const task=requestJapaneseTokensWithRetry(line).then(tokens=>"),
+  assert.ok(source.includes("const task=requestJapaneseTokensWithRetry(line,contextBefore,contextAfter).then(tokens=>"),
     "the UI must await worker token results without blocking rendering");
-  assert.ok(source.includes("function requestJapaneseTokensWithRetry(line)"),
+  assert.ok(source.includes("function requestJapaneseTokensWithRetry(line,contextBefore="),
     "PWA must retry a transient tokenizer failure once, matching native behavior");
-  const requestStart = source.indexOf("function requestJapaneseTokens(line){");
+  const requestStart = source.indexOf("function requestJapaneseTokens(line,contextBefore=\"\",contextAfter=\"\"){");
   const requestEnd = source.indexOf("\nfunction loadJapanesePronunciationCache", requestStart);
   const requestSource = source.slice(requestStart, requestEnd);
   const workerTimeoutMatch = requestSource.match(/},(\d+)\);/);
@@ -374,15 +393,35 @@ assert.ok(
   assert.equal(normalizeContext.normalizeJapaneseTokenizerInput("⼆⼈だけの空と⽇"),
     "二人だけの空と日",
     "Kangxi radical forms in Japanese lyric sources must become standard kanji before tokenization");
-  assert.ok(workerSource.includes("tokenizer.tokenize(normalizeJapaneseTokenizerInput(line)).map"),
+  assert.ok(workerSource.includes("tokenizer.tokenize(input).flatMap") && workerSource.includes("normalizeJapaneseTokenizerInput(line)"),
     "the worker must tokenize normalized Japanese text and return serializable readings");
-  assert.ok(source.includes('const JAPANESE_PRONUNCIATION_VERSION="kuromoji-0.1.2-ko-v9-cross-video-repeat-shuffle"'),
+  assert.ok(source.includes('const JAPANESE_PRONUNCIATION_VERSION="kuromoji-0.1.2-ko-v11-track-context"'),
     "old partial readings must be invalidated after normalization changes");
-  assert.ok(workerSource.includes("self.postMessage({id,tokens})"),
+  assert.ok(workerSource.includes("self.postMessage({id,tokens,contextual:true})"),
     "the worker must return token results to the matching request");
   assert.ok(!source.includes("function loadJapaneseTokenizer()"),
     "the main thread must not initialize or parse the Kuromoji dictionary");
   console.log("PASS: Japanese pronunciation conversion and off-main-thread tokenizer isolation.");
+
+// Context-window regression: the worker must tokenize adjacent lyric lines as
+// one bounded context while returning only target-line tokens.
+const contextWorker = fs.readFileSync("japanese-pronunciation-worker.js", "utf8");
+assert.ok(contextWorker.includes("contextBefore") && contextWorker.includes("contextAfter"),
+  "worker must accept neighboring lyric-line context");
+assert.ok(contextWorker.includes("tokenizer.tokenize(input).flatMap"),
+  "worker must tokenize the contextual window and safely isolate the target lyric row");
+assert.ok(contextWorker.includes("token.word_position") && contextWorker.includes("targetStart") && contextWorker.includes("targetEnd"),
+  "worker must use source positions to isolate target-line tokens");
+assert.ok(contextWorker.includes("overlapsBoundary") && contextWorker.includes('reading:overlapsBoundary?"*":'),
+  "worker must not assign a whole-word reading to a fragment crossing lyric-row boundaries");
+assert.ok(contextWorker.includes("basic_form") && contextWorker.includes("conjugated_form"),
+  "worker must preserve lexical and inflection metadata for context-aware reading resolution");
+assert.ok(source.includes("lyricState.lines[i-1]?.text||\"\"") &&
+  source.includes("lyricState.lines[i+1]?.text||\"\""),
+  "synced lyric pronunciation requests must include previous and next lyric lines");
+assert.ok(source.includes("kuromoji-0.1.2-ko-v11-track-context"),
+  "contextual pronunciation cache must invalidate prior isolated-line readings");
+
 })().catch(error => {
   console.error(error);
   process.exitCode = 1;
