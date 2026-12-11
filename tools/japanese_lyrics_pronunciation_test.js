@@ -383,6 +383,24 @@ assert.ok(
   assert.ok(!source.includes("function loadJapaneseTokenizer()"),
     "the main thread must not initialize or parse the Kuromoji dictionary");
   console.log("PASS: Japanese pronunciation conversion and off-main-thread tokenizer isolation.");
+
+// Context-window regression: the worker must tokenize adjacent lyric lines as
+// one bounded context while returning only target-line tokens.
+const contextWorker = fs.readFileSync("japanese-pronunciation-worker.js", "utf8");
+assert.ok(contextWorker.includes("contextBefore") && contextWorker.includes("contextAfter"),
+  "worker must accept neighboring lyric-line context");
+assert.ok(contextWorker.includes("tokenizer.tokenize(input)"),
+  "worker must tokenize the contextual window rather than an isolated lyric row");
+assert.ok(contextWorker.includes("token.word_position") && contextWorker.includes("targetStart") && contextWorker.includes("targetEnd"),
+  "worker must return only tokens overlapping the requested lyric row");
+assert.ok(contextWorker.includes("basic_form") && contextWorker.includes("conjugated_form"),
+  "worker must preserve lexical and inflection metadata for context-aware reading resolution");
+assert.ok(source.includes("lyricState.lines[i-1]?.text||\"\"") &&
+  source.includes("lyricState.lines[i+1]?.text||\"\""),
+  "synced lyric pronunciation requests must include previous and next lyric lines");
+assert.ok(source.includes("kuromoji-0.1.2-ko-v11-track-context"),
+  "contextual pronunciation cache must be versioned independently from prior isolated-line readings");
+
 })().catch(error => {
   console.error(error);
   process.exitCode = 1;
