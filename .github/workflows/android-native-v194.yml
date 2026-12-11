@@ -153,7 +153,7 @@ jobs:
           activity_files = list(Path("android/app/src/main").rglob("MainActivity.java"))
           if len(activity_files) != 1:
               raise SystemExit(f"Expected one generated MainActivity.java, found {len(activity_files)}")
-          activity_files[0].write_text(f'''package {package};
+          activity_template = '''package __PACKAGE__;
           import android.os.Bundle;
           import com.getcapacitor.BridgeActivity;
           public class MainActivity extends BridgeActivity {
@@ -163,7 +163,8 @@ jobs:
                   super.onCreate(savedInstanceState);
               }
           }
-          ''')
+          '''
+          activity_files[0].write_text(activity_template.replace("__PACKAGE__", package))
           manifest = Path("android/app/src/main/AndroidManifest.xml")
           xml = manifest.read_text()
           permission = '<uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />'
