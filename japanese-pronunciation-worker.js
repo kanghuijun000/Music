@@ -42,7 +42,7 @@ self.onmessage=async event=>{
   // Tokenize a bounded three-line lyric window so Kuromoji can use neighboring
   // words when selecting lexical boundaries and inflection analyses. Return
   // only tokens whose source positions overlap the requested lyric line.
-  const separator="\\n";
+  const separator="\n";
   const input=before+separator+target+separator+after;
   const targetStart=before.length+separator.length+1;
   const targetEnd=targetStart+target.length;
