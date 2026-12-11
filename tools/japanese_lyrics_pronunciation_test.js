@@ -200,6 +200,25 @@ async function verifyRealKuromoji(){
   kuromoji.builder({dicPath:dictionaryPath}).build((error,value)=>error?reject(error):resolve(value));
  });
  const real={tokenize(line){return tokenizer.tokenize(line);}};
+ // Verify that actual Kuromoji positions can isolate a lyric row from its
+ // neighboring rows without assigning a cross-boundary token's full reading.
+ const before="君が",target="一人で歩く",after="夜の道",separator="\\n";
+ const contextualInput=before+separator+target+separator+after;
+ const targetStart=before.length+separator.length+1,targetEnd=targetStart+target.length;
+ const contextualTokens=tokenizer.tokenize(contextualInput).flatMap(token=>{
+  const start=Number(token.word_position);if(!Number.isFinite(start)||start<1)return [];
+  const tokenStart=start-1,tokenEnd=tokenStart+String(token.surface_form||"").length;
+  if(tokenEnd<=targetStart-1||tokenStart>=targetEnd-1)return [];
+  const crosses=tokenStart<targetStart-1||tokenEnd>targetEnd-1;
+  const surface=crosses?contextualInput.slice(Math.max(tokenStart,targetStart-1),Math.min(tokenEnd,targetEnd-1)):String(token.surface_form||"");
+  return [{surface_form:surface,reading:crosses?"*":String(token.reading||""),pos:String(token.pos||"")}];
+ });
+ assert.equal(contextualTokens.map(token=>token.surface_form).join(""),target,
+  "contextual tokenizer must return only the exact requested lyric row");
+ assert.ok(contextualTokens.some(token=>token.surface_form==="一人"&&token.reading==="ヒトリ"),
+  "actual Kuromoji context must resolve 一人 to its natural hitōri reading");
+ assert.equal(context.convertJapaneseLyricLine({tokenize:()=>contextualTokens},target),"히토리데아루쿠",
+  "the generic contextual reading path must render 一人 without a song-specific exception");
  console.log("YOASOBI_REAL_KUROMOJI_TOKENS",JSON.stringify(tokenizer.tokenize("二人今夜に駆け出していく").map(token=>({surface:token.surface_form,reading:token.reading,pos:token.pos}))));
  const cases=[
   ["雪が降る","유키가후루"],
