@@ -222,17 +222,17 @@ Promise.all([verifyRealKuromoji(),verifyCrossVideoRecovery()]).catch(error=>{con
 
 
 // The native worker must use the same adjacent-line context contract as PWA,
- // while retaining the locally bundled dictionary as its first-choice source.
- const nativeWorkerSource=fs.readFileSync("japanese-pronunciation-worker.js","utf8");
- assert.ok(nativeWorkerSource.includes("contextBefore")&&nativeWorkerSource.includes("contextAfter"),
-  "native worker must receive previous and next lyric lines");
- assert.ok(nativeWorkerSource.includes("tokenizer.tokenize(input).flatMap")&&nativeWorkerSource.includes("token.word_position"),
- assert.ok(nativeWorkerSource.includes("overlapsBoundary")&&nativeWorkerSource.includes('reading:overlapsBoundary?"*":'),
-  "native worker must not assign a whole-word reading to a fragment crossing lyric-row boundaries");
-  "native worker must tokenize contextual text and isolate the requested lyric row");
- assert.ok(nativeWorkerSource.includes("./vendor/kuromoji.js")&&nativeWorkerSource.includes("./vendor/kuromoji-dict/"),
-  "native worker must keep its bundled Kuromoji assets ahead of CDN fallback");
- assert.ok(source.includes("lyricState.lines[i-1]?.text")&&source.includes("lyricState.lines[i+1]?.text"),
-  "native timed lyrics must pass adjacent lyric context");
- assert.ok(source.includes("kuromoji-0.1.2-ko-v13-track-context"),
-  "native pronunciation cache must invalidate isolated-line readings");
+// while retaining the locally bundled dictionary as its first-choice source.
+const nativeWorkerSource=fs.readFileSync("japanese-pronunciation-worker.js","utf8");
+assert.ok(nativeWorkerSource.includes("contextBefore")&&nativeWorkerSource.includes("contextAfter"),
+ "native worker must receive previous and next lyric lines");
+assert.ok(nativeWorkerSource.includes("tokenizer.tokenize(input).flatMap")&&nativeWorkerSource.includes("token.word_position"),
+ "native worker must tokenize contextual text and isolate the requested lyric row");
+assert.ok(nativeWorkerSource.includes("overlapsBoundary")&&nativeWorkerSource.includes('reading:overlapsBoundary?"*":'),
+ "native worker must not assign a whole-word reading to a fragment crossing lyric-row boundaries");
+assert.ok(nativeWorkerSource.includes("./vendor/kuromoji.js")&&nativeWorkerSource.includes("./vendor/kuromoji-dict/"),
+ "native worker must keep its bundled Kuromoji assets ahead of CDN fallback");
+assert.ok(source.includes("lyricState.lines[i-1]?.text")&&source.includes("lyricState.lines[i+1]?.text"),
+ "native timed lyrics must pass adjacent lyric context");
+assert.ok(source.includes("kuromoji-0.1.2-ko-v13-track-context"),
+ "native pronunciation cache must invalidate isolated-line readings");
