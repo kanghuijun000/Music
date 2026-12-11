@@ -215,6 +215,7 @@ async function verifyRealKuromoji(){
  });
  assert.equal(contextualTokens.map(token=>token.surface_form).join(""),target,
   "contextual tokenizer must return only the exact requested lyric row");
+ console.log("CONTEXTUAL_HITORI_TOKENS",JSON.stringify(contextualTokens));
  assert.ok(contextualTokens.some(token=>token.surface_form==="一人"&&token.reading==="ヒトリ"),
   "actual Kuromoji context must resolve 一人 to its natural hitōri reading");
  assert.equal(context.convertJapaneseLyricLine({tokenize:()=>contextualTokens},target),"히토리데아루쿠",
