@@ -42,7 +42,7 @@ self.onmessage=async event=>{
   const target=normalizeJapaneseTokenizerInput(line);
   const before=normalizeJapaneseTokenizerInput(contextBefore);
   const after=normalizeJapaneseTokenizerInput(contextAfter);
-  const separator="\\n";
+  const separator="\n";
   const input=before+separator+target+separator+after;
   const targetStart=before.length+separator.length+1;
   const targetEnd=targetStart+target.length;
