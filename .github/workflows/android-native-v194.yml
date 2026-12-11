@@ -11,6 +11,7 @@ on:
       - native-v194
       - fix/native-contextual-pronunciation-v194
       - feature/native-auto-update-v194
+      - feature/native-auto-update-v194-retry
     tags:
       - 'v*'
     paths:
