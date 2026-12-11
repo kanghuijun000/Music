@@ -374,7 +374,7 @@ assert.ok(
   assert.equal(normalizeContext.normalizeJapaneseTokenizerInput("⼆⼈だけの空と⽇"),
     "二人だけの空と日",
     "Kangxi radical forms in Japanese lyric sources must become standard kanji before tokenization");
-  assert.ok(workerSource.includes("tokenizer.tokenize(input).filter") && workerSource.includes("normalizeJapaneseTokenizerInput(line)"),
+  assert.ok(workerSource.includes("tokenizer.tokenize(input).flatMap") && workerSource.includes("normalizeJapaneseTokenizerInput(line)"),
     "the worker must tokenize normalized Japanese text and return serializable readings");
   assert.ok(source.includes('const JAPANESE_PRONUNCIATION_VERSION="kuromoji-0.1.2-ko-v11-track-context"'),
     "old partial readings must be invalidated after normalization changes");
