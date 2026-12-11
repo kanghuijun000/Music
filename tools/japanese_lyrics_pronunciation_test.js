@@ -227,6 +227,8 @@ Promise.all([verifyRealKuromoji(),verifyCrossVideoRecovery()]).catch(error=>{con
  assert.ok(nativeWorkerSource.includes("contextBefore")&&nativeWorkerSource.includes("contextAfter"),
   "native worker must receive previous and next lyric lines");
  assert.ok(nativeWorkerSource.includes("tokenizer.tokenize(input).filter")&&nativeWorkerSource.includes("token.word_position"),
+ assert.ok(nativeWorkerSource.includes("overlapsBoundary")&&nativeWorkerSource.includes('reading:overlapsBoundary?"*":'),
+  "native worker must not assign a whole-word reading to a fragment crossing lyric-row boundaries");
   "native worker must tokenize contextual text and isolate the requested lyric row");
  assert.ok(nativeWorkerSource.includes("./vendor/kuromoji.js")&&nativeWorkerSource.includes("./vendor/kuromoji-dict/"),
   "native worker must keep its bundled Kuromoji assets ahead of CDN fallback");
