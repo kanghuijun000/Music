@@ -199,8 +199,8 @@ jobs:
           p = Path("android/app/build.gradle")
           s = p.read_text()
           version_code = 194000 + int(os.environ["GITHUB_RUN_NUMBER"])
-          s, code_count = re.subn(r'versionCode\\s+\\d+', 'versionCode ' + str(version_code), s, count=1)
-          s, name_count = re.subn(r'versionName\\s+"[^"]+"', 'versionName "194-JP-test"', s, count=1)
+          s, code_count = re.subn(r'versionCode\s+\d+', 'versionCode ' + str(version_code), s, count=1)
+          s, name_count = re.subn(r'versionName\s+"[^"]+"', 'versionName "194-JP-test"', s, count=1)
           if code_count != 1 or name_count != 1:
               raise SystemExit("Gradle test version configuration verification failed")
           p.write_text(s)
@@ -223,7 +223,7 @@ jobs:
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose "$apk"
           python3 - <<'PY'
           from zipfile import ZipFile
-          apk = "android/app/build/outputs/apk/release/app-release.apk"
+          apk = "android/app/build/outputs/apk/debug/app-debug.apk"
           prefix = "assets/public/vendor/kuromoji-dict/"
           files = [
               "base.dat", "cc.dat", "check.dat", "tid.dat",
