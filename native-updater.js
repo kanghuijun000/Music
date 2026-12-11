@@ -26,6 +26,7 @@
   dialog.querySelector("#musicUpdateNotes").textContent=String(release.body||"이번 버전의 개선 사항이 포함되어 있습니다.").trim();
   statusNode.textContent="업데이트 파일을 내려받으면 설치 여부를 직접 선택할 수 있어요.";progressNode.style.width="0%";actionNode.textContent="지금 업데이트";actionNode.disabled=false;
   if(!dialog.open)dialog.showModal();
+  if(activeDownloadId!==null){actionNode.disabled=true;statusNode.textContent="이전에 시작한 다운로드를 확인하고 있어요…";pollDownload();}
  }
  async function checkForUpdate(){
   const native=plugin();if(!native||dismissedThisSession)return;
@@ -70,6 +71,6 @@
  }
  document.addEventListener("DOMContentLoaded",()=>{
   if(!plugin())return;checkForUpdate();
-  document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible"&&!dialog?.open){dismissedThisSession=false;checkForUpdate();}});
+  document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible"&&!dialog?.open&&!dismissedThisSession){checkForUpdate();}});
  });
 })();
