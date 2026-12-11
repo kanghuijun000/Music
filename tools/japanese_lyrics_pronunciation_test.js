@@ -242,6 +242,8 @@ Promise.all([verifyRealKuromoji(),verifyCrossVideoRecovery()]).catch(error=>{con
 // The native worker must use the same adjacent-line context contract as PWA,
 // while retaining the locally bundled dictionary as its first-choice source.
 const nativeWorkerSource=fs.readFileSync("japanese-pronunciation-worker.js","utf8");
+assert.ok(nativeWorkerSource.includes('const separator="\\n";'),
+ "native worker must use an actual newline separator between adjacent lyric rows");
 assert.ok(nativeWorkerSource.includes("contextBefore")&&nativeWorkerSource.includes("contextAfter"),
  "native worker must receive previous and next lyric lines");
 assert.ok(nativeWorkerSource.includes("tokenizer.tokenize(input).flatMap")&&nativeWorkerSource.includes("token.word_position"),
