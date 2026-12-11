@@ -122,7 +122,7 @@ jobs:
           config = json.loads(path.read_text())
           config['appId'] = 'com.kanghuijun.music.v194.jptest'
           config['appName'] = 'Music'
-          path.write_text(json.dumps(config, ensure_ascii=False, indent=2) + '\\n')
+          path.write_text(json.dumps(config, ensure_ascii=False, indent=2) + '\n')
           print('Configured isolated package: com.kanghuijun.music.v194.jptest')
           PY
 
