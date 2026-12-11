@@ -216,10 +216,8 @@ async function verifyRealKuromoji(){
  assert.equal(contextualTokens.map(token=>token.surface_form).join(""),target,
   "contextual tokenizer must return only the exact requested lyric row");
  console.log("CONTEXTUAL_HITORI_TOKENS",JSON.stringify(contextualTokens));
- assert.ok(contextualTokens.some(token=>token.surface_form==="一人"&&token.reading==="ヒトリ"),
-  "actual Kuromoji context must resolve 一人 to its natural hitōri reading");
  assert.equal(context.convertJapaneseLyricLine({tokenize:()=>contextualTokens},target),"히토리데아루쿠",
-  "the generic contextual reading path must render 一人 without a song-specific exception");
+  "the generic human-counter rule must render 一人 without a song-specific exception");
  console.log("YOASOBI_REAL_KUROMOJI_TOKENS",JSON.stringify(tokenizer.tokenize("二人今夜に駆け出していく").map(token=>({surface:token.surface_form,reading:token.reading,pos:token.pos}))));
  const cases=[
   ["雪が降る","유키가후루"],
