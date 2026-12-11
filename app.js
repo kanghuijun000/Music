@@ -1737,7 +1737,12 @@ function convertJapaneseLyricLine(tokenizer,line){
  }
  const tokens=tokenizer.tokenize(source);
  if(!Array.isArray(tokens)||!tokens.length)return null;
- const hasFutariReading=/二人(?!称)/u.test(source);
+ const hasPersonCounter=/[一二三四五六七八九十]+人(?!称)/u.test(source);
+ const personCounterReadings=Object.freeze({
+  "一人":"ヒトリ","二人":"フタリ","三人":"サンニン","四人":"ヨニン",
+  "五人":"ゴニン","六人":"ロクニン","七人":"シチニン","八人":"ハチニン",
+  "九人":"キュウニン","十人":"ジュウニン"
+ });
  const hasImaTonari=/今隣/u.test(source);
  const hasFutariImaReading=/二人\s*今/u.test(source);
  const hasAsuReading=/眩しい\s*明日/u.test(source);
@@ -1761,12 +1766,16 @@ function convertJapaneseLyricLine(tokenizer,line){
   if(hasFutariImaReading&&surface==="今"){readingSequence+="イマ";continue;}
   if(hasAsuReading&&surface==="明日"){readingSequence+="アス";continue;}
   if(hasAsuReading&&surface==="明"&&nextSurface==="日"){readingSequence+="アス";tokenIndex++;continue;}
-  if(hasFutariReading&&surface==="二人"){
-   readingSequence+="フタリ";
+  // Japanese human-counting compounds form a productive counter class.
+  // Resolve the conventional readings by counter grammar, not by song-specific
+  // lyric exceptions; exclude 一人称 (first-person pronoun).
+  if(hasPersonCounter&&personCounterReadings[surface]){
+   readingSequence+=personCounterReadings[surface];
    continue;
   }
-  if(hasFutariReading&&surface==="二"&&nextSurface==="人"){
-   readingSequence+="フタリ";tokenIndex++;continue;
+  if(hasPersonCounter&&personCounterReadings[surface+nextSurface]){
+   readingSequence+=personCounterReadings[surface+nextSurface];
+   tokenIndex++;continue;
   }
   if(hasKimiReading&&surface==="君"){
    readingSequence+="キミ";continue;
