@@ -226,7 +226,7 @@ Promise.all([verifyRealKuromoji(),verifyCrossVideoRecovery()]).catch(error=>{con
  const nativeWorkerSource=fs.readFileSync("japanese-pronunciation-worker.js","utf8");
  assert.ok(nativeWorkerSource.includes("contextBefore")&&nativeWorkerSource.includes("contextAfter"),
   "native worker must receive previous and next lyric lines");
- assert.ok(nativeWorkerSource.includes("tokenizer.tokenize(input).filter")&&nativeWorkerSource.includes("token.word_position"),
+ assert.ok(nativeWorkerSource.includes("tokenizer.tokenize(input).flatMap")&&nativeWorkerSource.includes("token.word_position"),
  assert.ok(nativeWorkerSource.includes("overlapsBoundary")&&nativeWorkerSource.includes('reading:overlapsBoundary?"*":'),
   "native worker must not assign a whole-word reading to a fragment crossing lyric-row boundaries");
   "native worker must tokenize contextual text and isolate the requested lyric row");
