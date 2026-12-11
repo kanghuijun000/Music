@@ -7,6 +7,7 @@ on:
     branches:
       - native-v194
       - fix/native-contextual-pronunciation-v194
+      - feature/native-auto-update-v194
     tags:
       - 'v*'
     paths:
@@ -164,7 +165,7 @@ jobs:
           xml = manifest.read_text()
           permission = '<uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />'
           if permission not in xml:
-              xml = xml.replace("<application", permission + "\\n    <application", 1)
+              xml = xml.replace("<application", permission + "\n    <application", 1)
           provider = f'''<provider
               android:name="androidx.core.content.FileProvider"
               android:authorities="{package}.fileprovider"
@@ -174,7 +175,7 @@ jobs:
                   android:resource="@xml/music_update_file_paths" />
           </provider>'''
           if "music_update_file_paths" not in xml:
-              xml = xml.replace("</application>", provider + "\\n    </application>", 1)
+              xml = xml.replace("</application>", provider + "\n    </application>", 1)
           manifest.write_text(xml)
           paths = Path("android/app/src/main/res/xml")
           paths.mkdir(parents=True, exist_ok=True)
