@@ -62,6 +62,9 @@ const installHandler = updaterSource.slice(updaterSource.indexOf("async function
 assert.ok(installHandler.includes("native.installUpdate("), "install action must call the native SHA-256 verifier");
 assert.ok(!installHandler.includes("native.getDownloadStatus("), "DownloadManager status must not gate native APK verification");
 assert.ok(updaterSource.includes('getUpdateDiagnostics'), "updater UI must expose native diagnostics");
+assert.ok(updaterSource.includes("restoreAfterExternalInstaller"), "updater must reconcile state after returning from Android installer");
+assert.ok(updaterSource.includes('document.visibilityState==="visible")handleAppResume()'), "visibility resume must restore the updater dialog state");
+assert.ok(updaterSource.includes('appPlugin.addListener("appStateChange"'), "native app resume must restore the updater dialog state");
 assert.ok(updaterSource.includes('native.getDownloadStatus({downloadId:Number(d.savedDownloadId)})'), "diagnostics must probe the exact status bridge used by updater polling");
 assert.ok(nativeSource.includes("private long getLongArgument(PluginCall call, String key, long fallback)"), "native updater must normalize numeric bridge arguments");
 assert.ok(nativeSource.includes('getLongArgument(call, "downloadId", -1L)'), "download ID bridge methods must use normalized argument parsing");
