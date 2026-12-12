@@ -432,7 +432,9 @@ public class MusicUpdaterPlugin extends Plugin {
             }
             Uri contentUri = FileProvider.getUriForFile(getContext(),
                     getContext().getPackageName() + ".updater.fileprovider", apk);
-            Intent install = new Intent(Intent.ACTION_VIEW);
+            // ACTION_INSTALL_PACKAGE targets Android's package installer instead of
+            // treating the APK as a generic file that may trigger an app chooser.
+            Intent install = new Intent(Intent.ACTION_INSTALL_PACKAGE);
             install.setDataAndType(contentUri, "application/vnd.android.package-archive");
             install.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_GRANT_READ_URI_PERMISSION);
             getActivity().startActivity(install);
