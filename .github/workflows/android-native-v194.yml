@@ -153,6 +153,8 @@ jobs:
           package_path.mkdir(parents=True, exist_ok=True)
           source = Path("native/android/MusicUpdaterPlugin.java").read_text()
           (package_path / "MusicUpdaterPlugin.java").write_text(source.replace("__PACKAGE__", package))
+          receiver_source = Path("native/android/MusicInstallStatusReceiver.java").read_text()
+          (package_path / "MusicInstallStatusReceiver.java").write_text(receiver_source.replace("__PACKAGE__", package))
           activity_files = list(Path("android/app/src/main").rglob("MainActivity.java"))
           if len(activity_files) != 1:
               raise SystemExit(f"Expected one generated MainActivity.java, found {len(activity_files)}")
@@ -183,6 +185,9 @@ jobs:
           </provider>'''
           if "music_update_file_paths" not in xml:
               xml = xml.replace("</application>", provider + "\n    </application>", 1)
+          receiver = '<receiver android:name="' + package + '.MusicInstallStatusReceiver" android:enabled="true" android:exported="false" />'
+          if "MusicInstallStatusReceiver" not in xml:
+              xml = xml.replace("</application>", receiver + "\\n    </application>", 1)
           manifest.write_text(xml)
           paths = Path("android/app/src/main/res/xml")
           paths.mkdir(parents=True, exist_ok=True)
