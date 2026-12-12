@@ -63,6 +63,9 @@ assert.ok(installHandler.includes("native.installUpdate("), "install action must
 assert.ok(!installHandler.includes("native.getDownloadStatus("), "DownloadManager status must not gate native APK verification");
 assert.ok(updaterSource.includes('getUpdateDiagnostics'), "updater UI must expose native diagnostics");
 assert.ok(updaterSource.includes('native.getDownloadStatus({downloadId:Number(d.savedDownloadId)})'), "diagnostics must probe the exact status bridge used by updater polling");
+assert.ok(nativeSource.includes("private long getLongArgument(PluginCall call, String key, long fallback)"), "native updater must normalize numeric bridge arguments");
+assert.ok(nativeSource.includes('getLongArgument(call, "downloadId", -1L)'), "download ID bridge methods must use normalized argument parsing");
+assert.ok(nativeSource.includes('다운로드 ID 불일치(requested='), "ID mismatch diagnostics must expose requested and saved values");
 for (const field of ["savedDownloadId", "downloadManager", "apkExists", "apkBytes", "apkSha256Matches", "installPermission"]) {
   assert.ok(nativeSource.includes('result.put("' + field + '"'), "native diagnostics must report " + field);
 }
