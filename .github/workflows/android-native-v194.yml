@@ -187,7 +187,7 @@ jobs:
               xml = xml.replace("</application>", provider + "\n    </application>", 1)
           receiver = '<receiver android:name="' + package + '.MusicInstallStatusReceiver" android:enabled="true" android:exported="false" />'
           if "MusicInstallStatusReceiver" not in xml:
-              xml = xml.replace("</application>", receiver + "\\n    </application>", 1)
+              xml = xml.replace("</application>", receiver + "\n    </application>", 1)
           manifest.write_text(xml)
           paths = Path("android/app/src/main/res/xml")
           paths.mkdir(parents=True, exist_ok=True)
