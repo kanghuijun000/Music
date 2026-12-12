@@ -10,7 +10,7 @@
  function plugin(){return window.Capacitor?.Plugins?.[PLUGIN_NAME]||null;}
  function compareVersions(a,b){
   const x=String(a).split(".").map(Number),y=String(b).split(".").map(Number);
-  for(let i=0;i<Math.max(x.length,y.length);i++){const p=x[i]||0,q=y[i]||0;if(p!==q)return p-q;}
+  for(let i=0;i<Math.max(x.length,y.length);i++){const p=x[i]||0,q=y[i]||0;if(p!==q)return p<q?-1:1;}
   return 0;
  }
  function versionFromTag(tag){const m=String(tag||"").match(/^v?(\\d+(?:\\.\\d+)*)$/i);return m?m[1]:null;}
