@@ -100,6 +100,71 @@ public class MusicUpdaterPlugin extends Plugin {
     }
 
     @PluginMethod
+    public void getUpdateDiagnostics(PluginCall call) {
+        JSObject result = new JSObject();
+        Cursor cursor = null;
+        try {
+            long id = prefs().getLong(KEY_ID, -1L);
+            String version = prefs().getString(KEY_VERSION, "");
+            String expected = prefs().getString(KEY_SHA256, "");
+            result.put("savedDownloadId", id);
+            result.put("savedVersion", version);
+            result.put("savedSha256Prefix", expected.length() >= 12 ? expected.substring(0, 12) : expected);
+
+            DownloadManager manager = (DownloadManager) getContext().getSystemService(Context.DOWNLOAD_SERVICE);
+            try {
+                if (id < 0) {
+                    result.put("downloadManager", "no_saved_id");
+                } else {
+                    cursor = manager.query(new DownloadManager.Query().setFilterById(id));
+                    if (cursor == null) {
+                        result.put("downloadManager", "null_cursor");
+                    } else if (!cursor.moveToFirst()) {
+                        result.put("downloadManager", "row_missing");
+                    } else {
+                        int status = cursor.getInt(cursor.getColumnIndexOrThrow(DownloadManager.COLUMN_STATUS));
+                        result.put("downloadManager", "row_found");
+                        result.put("downloadStatus", status);
+                        result.put("downloadReason", status == DownloadManager.STATUS_FAILED
+                                ? cursor.getInt(cursor.getColumnIndexOrThrow(DownloadManager.COLUMN_REASON)) : 0);
+                        result.put("bytesDownloaded", cursor.getLong(cursor.getColumnIndexOrThrow(DownloadManager.COLUMN_BYTES_DOWNLOADED_SO_FAR)));
+                        result.put("totalBytes", cursor.getLong(cursor.getColumnIndexOrThrow(DownloadManager.COLUMN_TOTAL_SIZE_BYTES)));
+                    }
+                }
+            } catch (Exception queryError) {
+                result.put("downloadManager", "query_error");
+                result.put("downloadManagerError", queryError.getClass().getSimpleName());
+            }
+
+            File apk = apkFile();
+            boolean exists = apk != null && apk.isFile();
+            result.put("apkExists", exists);
+            result.put("apkBytes", exists ? apk.length() : 0L);
+            String actual = "";
+            if (exists && apk.length() > 0) {
+                MessageDigest digest = MessageDigest.getInstance("SHA-256");
+                try (FileInputStream input = new FileInputStream(apk)) {
+                    byte[] buffer = new byte[8192];
+                    int count;
+                    while ((count = input.read(buffer)) > 0) digest.update(buffer, 0, count);
+                }
+                StringBuilder hex = new StringBuilder();
+                for (byte value : digest.digest()) hex.append(String.format(Locale.US, "%02x", value & 0xff));
+                actual = hex.toString();
+            }
+            result.put("apkSha256Prefix", actual.length() >= 12 ? actual.substring(0, 12) : actual);
+            result.put("apkSha256Matches", !actual.isEmpty() && actual.equals(expected));
+            result.put("installPermission", Build.VERSION.SDK_INT < 26
+                    || getContext().getPackageManager().canRequestPackageInstalls());
+        } catch (Exception error) {
+            result.put("diagnosticError", error.getClass().getSimpleName());
+        } finally {
+            if (cursor != null) cursor.close();
+        }
+        call.resolve(result);
+    }
+
+    @PluginMethod
     public void getSavedDownload(PluginCall call) {
         long id = prefs().getLong(KEY_ID, -1L);
         String version = prefs().getString(KEY_VERSION, "");
