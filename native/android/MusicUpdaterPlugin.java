@@ -368,7 +368,7 @@ public class MusicUpdaterPlugin extends Plugin {
 
     @PluginMethod
     public void clearDownload(PluginCall call) {
-        long id = call.getLong("downloadId", -1L);
+        long id = getLongArgument(call, "downloadId", -1L);
         if (id >= 0 && id != prefs().getLong(KEY_ID, -1L)) {
             call.reject("저장된 업데이트와 일치하지 않는 다운로드 ID입니다.");
             return;
@@ -379,7 +379,7 @@ public class MusicUpdaterPlugin extends Plugin {
 
     @PluginMethod
     public void installUpdate(PluginCall call) {
-        long id = call.getLong("downloadId", -1L);
+        long id = getLongArgument(call, "downloadId", -1L);
         String expected = call.getString("sha256", "").toLowerCase(Locale.US);
         if (id < 0 || id != prefs().getLong(KEY_ID, -1L)
                 || !Pattern.matches("[a-f0-9]{64}", expected)
