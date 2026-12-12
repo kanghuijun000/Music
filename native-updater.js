@@ -25,10 +25,10 @@
  function makeDialog(){
   if(dialog)return;
   const style=document.createElement("style");
-  style.textContent="#musicUpdateDialog{width:min(440px,calc(100% - 28px));max-height:min(82dvh,680px);padding:22px;border:1px solid #ffffff24;border-radius:20px;background:#17171d;color:#f7f7f9;box-shadow:0 24px 90px #000b}#musicUpdateDialog::backdrop{background:#030408c9;backdrop-filter:blur(5px)}#musicUpdateDialog .mu-kicker{font-size:10px;letter-spacing:1.5px;color:#ff7189;font-weight:800}#musicUpdateDialog h2{margin:9px 0 7px;font-size:21px}#musicUpdateDialog .mu-copy{margin:0;color:#aaaab5;font-size:12px;line-height:1.7}#musicUpdateDialog .mu-version{margin:17px 0 10px;padding:12px;border:1px solid #ffffff17;border-radius:12px;background:#ffffff06;font-size:12px}#musicUpdateDialog .mu-notes{max-height:150px;overflow:auto;margin-top:10px;color:#c6c6cf;font-size:11px;line-height:1.65;white-space:pre-wrap;overflow-wrap:anywhere}#musicUpdateDialog .mu-progress{height:7px;margin:16px 0 7px;overflow:hidden;border-radius:8px;background:#ffffff18}#musicUpdateDialog .mu-progress>span{display:block;width:0;height:100%;border-radius:8px;background:#fa2d55;transition:width .2s}#musicUpdateDialog .mu-status{min-height:18px;margin:8px 0;color:#c6c6cf;font-size:11px}#musicUpdateDialog .mu-actions{display:flex;gap:9px;margin-top:18px}#musicUpdateDialog button{min-height:43px;padding:0 14px;border:1px solid #ffffff22;border-radius:11px;background:#ffffff08;color:#eee;font-size:12px;font-weight:750}#musicUpdateDialog button.mu-primary{flex:1;border-color:#fa2d55;background:#fa2d55;color:#fff}#musicUpdateDialog button:disabled{opacity:.45}";
+  style.textContent="#musicUpdateDialog{width:min(440px,calc(100% - 28px));max-height:min(88dvh,760px);overflow-y:auto;padding:22px;border:1px solid #ffffff24;border-radius:20px;background:#17171d;color:#f7f7f9;box-shadow:0 24px 90px #000b}#musicUpdateDialog::backdrop{background:#030408c9;backdrop-filter:blur(5px)}#musicUpdateDialog .mu-kicker{font-size:10px;letter-spacing:1.5px;color:#ff7189;font-weight:800}#musicUpdateDialog h2{margin:9px 0 7px;font-size:21px}#musicUpdateDialog .mu-copy{margin:0;color:#aaaab5;font-size:12px;line-height:1.7}#musicUpdateDialog .mu-version{margin:17px 0 10px;padding:12px;border:1px solid #ffffff17;border-radius:12px;background:#ffffff06;font-size:12px}#musicUpdateDialog .mu-guide{margin:12px 0;padding:14px;border:1px solid #ffffff18;border-radius:13px;background:#ffffff07}#musicUpdateDialog .mu-guide h3{margin:0 0 9px;font-size:13px;color:#fff}#musicUpdateDialog .mu-guide ol{margin:0;padding-left:19px;color:#d2d2da;font-size:11px;line-height:1.75}#musicUpdateDialog .mu-guide li+li{margin-top:5px}#musicUpdateDialog .mu-guide strong{color:#fff}#musicUpdateDialog .mu-guide-note{margin:9px 0 0;color:#aaaab5;font-size:10px;line-height:1.65}#musicUpdateDialog .mu-notes{max-height:150px;overflow:auto;margin-top:10px;color:#c6c6cf;font-size:11px;line-height:1.65;white-space:pre-wrap;overflow-wrap:anywhere}#musicUpdateDialog .mu-progress{height:7px;margin:16px 0 7px;overflow:hidden;border-radius:8px;background:#ffffff18}#musicUpdateDialog .mu-progress>span{display:block;width:0;height:100%;border-radius:8px;background:#fa2d55;transition:width .2s}#musicUpdateDialog .mu-status{min-height:18px;margin:8px 0;color:#c6c6cf;font-size:11px}#musicUpdateDialog .mu-actions{display:flex;gap:9px;margin-top:18px}#musicUpdateDialog button{min-height:43px;padding:0 14px;border:1px solid #ffffff22;border-radius:11px;background:#ffffff08;color:#eee;font-size:12px;font-weight:750}#musicUpdateDialog button.mu-primary{flex:1;border-color:#fa2d55;background:#fa2d55;color:#fff}#musicUpdateDialog button:disabled{opacity:.45}";
   document.head.append(style);
   dialog=document.createElement("dialog");dialog.id="musicUpdateDialog";
-  dialog.innerHTML='<div class="mu-kicker">MUSIC UPDATE</div><h2>새로운 버전이 있어요</h2><p class="mu-copy">업데이트를 설치하면 새로운 기능과 개선 사항을 사용할 수 있어요. 지금 하지 않아도 기존 앱을 계속 사용할 수 있습니다.</p><div class="mu-version" id="musicUpdateVersion"></div><div class="mu-notes" id="musicUpdateNotes"></div><div class="mu-progress"><span id="musicUpdateProgress"></span></div><p class="mu-status" id="musicUpdateStatus" aria-live="polite"></p><div class="mu-actions"><button type="button" id="musicUpdateLater">나중에</button><button type="button" class="mu-primary" id="musicUpdateAction">지금 업데이트</button></div>';
+  dialog.innerHTML='<div class="mu-kicker">MUSIC UPDATE</div><h2>새로운 버전이 있어요</h2><p class="mu-copy">업데이트 파일을 내려받고 설치하면 새 버전을 사용할 수 있어요. 아래 안내대로 진행하면 됩니다.</p><div class="mu-version" id="musicUpdateVersion"></div><div class="mu-guide"><h3>업데이트 방법</h3><ol><li><strong>지금 업데이트</strong>를 누르면 APK 파일을 자동으로 다운로드하고 안전한 파일인지 자동 확인합니다.</li><li>다운로드가 끝나면 Android의 <strong>앱 설치 화면</strong>이 열립니다. 여기서 <strong>설치</strong>를 눌러 주세요. 이 화면은 Android가 설치를 위해 보여주는 정상적인 화면입니다.</li><li>설치가 끝나면 Music을 다시 열어 새 버전을 사용하면 됩니다.</li></ol><p class="mu-guide-note">처음 설치할 때 Android 설정 화면이 나타나면 ‘이 출처 허용’ 또는 ‘이 앱에서 허용’을 켜고 Music으로 돌아와 ‘설치 다시 시도’를 눌러 주세요. 이 권한은 Music에서 받은 업데이트 파일을 설치하기 위한 것입니다.</p><p class="mu-guide-note">설치를 취소하거나 ‘나중에’를 선택해도 현재 Music 앱과 저장된 모음곡·설정은 그대로 유지됩니다.</p></div><div class="mu-notes" id="musicUpdateNotes"></div><div class="mu-progress"><span id="musicUpdateProgress"></span></div><p class="mu-status" id="musicUpdateStatus" aria-live="polite"></p><div class="mu-actions"><button type="button" id="musicUpdateLater">나중에</button><button type="button" class="mu-primary" id="musicUpdateAction">지금 업데이트</button></div>';
   document.body.append(dialog);statusNode=dialog.querySelector("#musicUpdateStatus");progressNode=dialog.querySelector("#musicUpdateProgress");actionNode=dialog.querySelector("#musicUpdateAction");
   dialog.querySelector("#musicUpdateLater").addEventListener("click",()=>{dismissedThisSession=true;stopPolling();dialog.close();});
   dialog.addEventListener("cancel",()=>{dismissedThisSession=true;stopPolling();});
@@ -38,7 +38,7 @@
   makeDialog();activeRelease={release,version,asset};
   dialog.querySelector("#musicUpdateVersion").textContent="현재 버전보다 새로운 v"+version+"이(가) 출시됐어요.";
   dialog.querySelector("#musicUpdateNotes").textContent=String(release.body||"이번 버전의 개선 사항이 포함되어 있습니다.").trim();
-  statusNode.textContent="업데이트 파일을 내려받으면 설치 여부를 직접 선택할 수 있어요.";
+  statusNode.textContent="‘지금 업데이트’를 누르면 다운로드가 시작됩니다. 완료 후 Android 설치 화면에서 ‘설치’를 눌러 주세요.";
   progressNode.style.width="0%";actionNode.textContent="지금 업데이트";actionNode.disabled=false;
   if(!dialog.open)dialog.showModal();
  }
@@ -85,8 +85,8 @@
    if(state.status!=="successful"){statusNode.textContent=state.status==="failed"?"다운로드에 실패했어요. 다시 시도해 주세요.":"다운로드가 진행 중이에요. 완료될 때까지 기다려 주세요.";if(state.status==="failed"){await native.clearDownload({downloadId:activeDownloadId});activeDownloadId=null;actionNode.textContent="다시 다운로드";}actionNode.disabled=false;return;}
    statusNode.textContent="다운로드 파일의 무결성을 확인하고 설치 화면을 여는 중이에요…";
    const result=await native.installUpdate({downloadId:activeDownloadId,sha256:activeRelease.asset.sha256});
-   if(result.permissionRequired){statusNode.textContent="Android 설정에서 Music의 '알 수 없는 앱 설치'를 허용한 뒤 돌아와 설치를 다시 눌러 주세요.";actionNode.textContent="설치 다시 시도";actionNode.disabled=false;return;}
-   statusNode.textContent="Android 설치 화면에서 업데이트를 확인해 주세요. 설치를 취소해도 기존 앱은 유지됩니다.";
+   if(result.permissionRequired){statusNode.textContent="Android 설정 화면이 열렸습니다. ‘이 출처 허용’ 또는 ‘이 앱에서 허용’을 켠 뒤 Music으로 돌아와 ‘설치 다시 시도’를 눌러 주세요.";actionNode.textContent="설치 다시 시도";actionNode.disabled=false;return;}
+   statusNode.textContent="Android 설치 화면이 열렸습니다. 화면 아래쪽의 ‘설치’를 눌러 업데이트를 완료해 주세요. 취소하면 기존 앱이 유지됩니다.";
    actionNode.textContent="설치 화면 다시 열기";actionNode.disabled=false;
   }catch(error){statusNode.textContent="업데이트를 진행하지 못했어요. 기존 앱은 그대로 사용할 수 있습니다. 다시 시도해 주세요.";console.warn("Music update failed:",error);actionNode.disabled=false;}
  }
@@ -124,8 +124,8 @@
     if(total>0)progressNode.style.width=Math.min(100,done/total*100)+"%";
     if(current.status==="successful"){
      stopPolling();progressNode.style.width="100%";
-     statusNode.textContent="다운로드가 완료됐어요. 설치를 진행할 수 있습니다.";
-     actionNode.textContent="설치 진행";actionNode.disabled=false;return;
+     statusNode.textContent="다운로드와 파일 확인이 완료됐어요. 아래 버튼을 누른 뒤 Android 설치 화면에서 ‘설치’를 눌러 주세요.";
+     actionNode.textContent="설치 화면 열기";actionNode.disabled=false;return;
     }
     if(current.status==="failed"){
      stopPolling();
