@@ -62,6 +62,28 @@ public class MusicUpdaterPlugin extends Plugin {
         return cursor.getInt(cursor.getColumnIndexOrThrow(DownloadManager.COLUMN_STATUS));
     }
 
+    // DownloadManager's database row can be unavailable even while its completed
+    // APK remains in the app-private destination. The saved SHA-256 is the authority:
+    // only a complete byte-for-byte match may be treated as a completed download.
+    private boolean apkMatchesSha256(String expected) {
+        if (expected == null || !Pattern.matches("[a-f0-9]{64}", expected)) return false;
+        File apk = apkFile();
+        if (apk == null || !apk.isFile() || apk.length() == 0) return false;
+        try {
+            MessageDigest digest = MessageDigest.getInstance("SHA-256");
+            try (FileInputStream input = new FileInputStream(apk)) {
+                byte[] buffer = new byte[8192];
+                int count;
+                while ((count = input.read(buffer)) > 0) digest.update(buffer, 0, count);
+            }
+            StringBuilder actual = new StringBuilder();
+            for (byte value : digest.digest()) actual.append(String.format(Locale.US, "%02x", value & 0xff));
+            return actual.toString().equals(expected.toLowerCase(Locale.US));
+        } catch (Exception ignored) {
+            return false;
+        }
+    }
+
     @PluginMethod
     public void getAppInfo(PluginCall call) {
         try {
@@ -91,10 +113,23 @@ public class MusicUpdaterPlugin extends Plugin {
         DownloadManager manager = (DownloadManager) getContext().getSystemService(Context.DOWNLOAD_SERVICE);
         Cursor[] holder = new Cursor[1];
         try {
-            int status = downloadStatus(manager, id, holder);
-            if (status < 0) {
-                // DownloadManager can briefly lag behind enqueue(); keep the saved
-                // request so the JavaScript layer can retry instead of losing it.
+            int status;
+            try {
+                status = downloadStatus(manager, id, holder);
+            } catch (Exception queryError) {
+                status = -1;
+            }
+            if (status < 0 && apkMatchesSha256(sha)) {
+                File apk = apkFile();
+                result.put("hasDownload", true);
+                result.put("downloadId", id);
+                result.put("version", version);
+                result.put("sha256", sha);
+                result.put("status", "successful");
+                result.put("bytesDownloaded", apk.length());
+                result.put("totalBytes", apk.length());
+            } else if (status < 0) {
+                // Keep the saved request while the row is temporarily unavailable.
                 result.put("hasDownload", true);
                 result.put("downloadId", id);
                 result.put("version", version);
@@ -198,15 +233,26 @@ public class MusicUpdaterPlugin extends Plugin {
         DownloadManager manager = (DownloadManager) getContext().getSystemService(Context.DOWNLOAD_SERVICE);
         Cursor[] holder = new Cursor[1];
         try {
-            int status = downloadStatus(manager, id, holder);
+            int status;
+            try {
+                status = downloadStatus(manager, id, holder);
+            } catch (Exception queryError) {
+                status = -1;
+            }
             if (status < 0) {
-                // Treat a temporarily invisible DownloadManager row as pending.
-                // The updater retries and offers a clean retry if it never appears.
                 JSObject result = new JSObject();
-                result.put("status", "pending");
-                result.put("notFound", true);
-                result.put("bytesDownloaded", 0);
-                result.put("totalBytes", 0);
+                if (apkMatchesSha256(prefs().getString(KEY_SHA256, ""))) {
+                    File apk = apkFile();
+                    result.put("status", "successful");
+                    result.put("bytesDownloaded", apk.length());
+                    result.put("totalBytes", apk.length());
+                } else {
+                    // A partial or missing file is never accepted as complete.
+                    result.put("status", "pending");
+                    result.put("notFound", true);
+                    result.put("bytesDownloaded", 0);
+                    result.put("totalBytes", 0);
+                }
                 call.resolve(result);
                 return;
             }
@@ -256,9 +302,16 @@ public class MusicUpdaterPlugin extends Plugin {
         DownloadManager manager = (DownloadManager) getContext().getSystemService(Context.DOWNLOAD_SERVICE);
         Cursor[] holder = new Cursor[1];
         try {
-            int status = downloadStatus(manager, id, holder);
-            if (status != DownloadManager.STATUS_SUCCESSFUL) {
-                call.reject("다운로드가 아직 완료되지 않았습니다.");
+            int status;
+            try {
+                status = downloadStatus(manager, id, holder);
+            } catch (Exception queryError) {
+                status = -1;
+            }
+            // If DownloadManager no longer exposes the row, accept only the
+            // exact release APK whose SHA-256 matches the signed release metadata.
+            if (status != DownloadManager.STATUS_SUCCESSFUL && !apkMatchesSha256(expected)) {
+                call.reject("다운로드가 아직 완료되지 않았거나 파일 검증에 실패했습니다.");
                 return;
             }
             File apk = apkFile();
