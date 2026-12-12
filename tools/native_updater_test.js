@@ -1,6 +1,6 @@
 "use strict";
 const assert = require("node:assert/strict");
-const { compareVersions, versionFromTag, validDigest, releaseAsset, savedDownloadMatches } = require("../native-updater.js");
+const { compareVersions, versionFromTag, validDigest, releaseAsset, savedDownloadMatches, savedDownloadRecoveryAction } = require("../native-updater.js");
 
 assert.equal(compareVersions("194.1", "194"), 1);
 assert.equal(compareVersions("194.10", "194.2"), 1);
@@ -47,3 +47,9 @@ assert.equal(savedDownloadMatches({hasDownload:true,downloadId:123,version:"194.
 assert.equal(savedDownloadMatches({hasDownload:false,downloadId:123,version:"194.5",sha256:digest},"194.5",digest),false);
 assert.equal(savedDownloadMatches({hasDownload:true,downloadId:-1,version:"194.5",sha256:digest},"194.5",digest),false);
 console.log("Native updater saved-download recovery tests passed.");
+
+assert.equal(savedDownloadRecoveryAction({hasDownload:true,downloadId:123,version:"194.5",sha256:digest,status:"successful"},"194.5",digest),"install");
+assert.equal(savedDownloadRecoveryAction({hasDownload:true,downloadId:123,version:"194.5",sha256:digest,status:"failed"},"194.5",digest),"retry");
+assert.equal(savedDownloadRecoveryAction({hasDownload:true,downloadId:123,version:"194.5",sha256:digest,status:"running"},"194.5",digest),"resume");
+assert.equal(savedDownloadRecoveryAction({hasDownload:true,downloadId:123,version:"194.4",sha256:digest,status:"successful"},"194.5",digest),null);
+console.log("Native updater recovery action tests passed.");
