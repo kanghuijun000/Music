@@ -70,6 +70,16 @@ for (const field of ["savedDownloadId", "downloadManager", "apkExists", "apkByte
   assert.ok(nativeSource.includes('result.put("' + field + '"'), "native diagnostics must report " + field);
 }
 const nativeInstall = nativeSource.slice(nativeSource.indexOf("public void installUpdate("));
-assert.ok(nativeInstall.includes("new Intent(Intent.ACTION_INSTALL_PACKAGE)"), "APK updates must launch Android package installer directly, not generic ACTION_VIEW");
+assert.ok(nativeInstall.includes("PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL)"), "APK installation must use a PackageInstaller full-install session");
+assert.ok(nativeInstall.includes("session.commit(statusIntent.getIntentSender())"), "PackageInstaller session must be committed with a result callback");
+assert.ok(nativeInstall.includes("session.fsync(output)"), "APK bytes must be fsynced before session commit");
+assert.ok(nativeInstall.includes("getPackageArchiveInfo(apk.getAbsolutePath(), 0)"), "APK package identity must be checked before installation");
+assert.ok(!nativeInstall.includes("Intent.ACTION_VIEW") && !nativeInstall.includes("Intent.ACTION_INSTALL_PACKAGE"), "APK installation must not use generic or deprecated install intents");
+const receiverSource = fs.readFileSync(path.join(__dirname, "..", "native", "android", "MusicInstallStatusReceiver.java"), "utf8");
+assert.ok(receiverSource.includes("PackageInstaller.STATUS_PENDING_USER_ACTION"), "PackageInstaller user-confirmation callback must be handled");
+assert.ok(receiverSource.includes("context.startActivity(confirmation)"), "PackageInstaller confirmation UI must be launched from its callback");
+const workflowSource = fs.readFileSync(path.join(__dirname, "..", ".github", "workflows", "android-native-v194.yml"), "utf8");
+assert.ok(workflowSource.includes("MusicInstallStatusReceiver.java"), "Android build must compile the PackageInstaller callback receiver");
+assert.ok(workflowSource.includes("MusicInstallStatusReceiver</receiver>") || workflowSource.includes("MusicInstallStatusReceiver\\""), "Android manifest must register the PackageInstaller callback receiver");
 assert.ok(nativeInstall.indexOf('actual.toString().equals(expected)') < nativeInstall.indexOf('getActivity().startActivity(install)'), "APK SHA-256 must be checked before opening the package installer");
 console.log("Native updater verified-file install and diagnostic wiring tests passed.");
