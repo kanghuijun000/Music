@@ -123,9 +123,9 @@
     if(current.notFound){
      missingCount++;
      if(missingCount>=12){
-      stopPolling();activeDownloadId=null;
-      statusNode.textContent="Android 다운로드 관리자에서 다운로드를 확인하지 못했어요. 다시 다운로드를 눌러 새로 시작할 수 있습니다.";
-      actionNode.textContent="다시 다운로드";actionNode.disabled=false;return;
+      stopPolling();
+      statusNode.textContent="다운로드 관리자 기록을 찾지 못했어요. 저장된 APK가 올바른 파일인지 직접 검증한 뒤 설치를 시도할 수 있습니다.";
+      actionNode.textContent="파일 검증 후 설치";actionNode.disabled=false;return;
      }
      statusNode.textContent="Android 다운로드 관리자 등록을 확인하고 있어요… ("+missingCount+"/12)";
      delay=Math.min(3000,1000+missingCount*150);return schedule();
@@ -152,9 +152,9 @@
     missingCount++;
     console.warn("Music download polling retry:",error);
     if(missingCount>=12){
-     stopPolling();activeDownloadId=null;
-     statusNode.textContent="다운로드 상태 확인에 실패했어요. 다시 다운로드를 눌러 재시도해 주세요.";
-     actionNode.textContent="다시 다운로드";actionNode.disabled=false;return;
+     stopPolling();
+     statusNode.textContent="다운로드 상태 조회에 실패했어요. 저장된 APK 파일 자체를 검증해 설치할 수 있는지 확인해 주세요.";
+     actionNode.textContent="파일 검증 후 설치";actionNode.disabled=false;return;
     }
     statusNode.textContent="다운로드 상태를 다시 확인하고 있어요… ("+missingCount+"/12)";
     delay=Math.min(3000,1000+missingCount*150);schedule();
@@ -201,9 +201,10 @@
      }
     }catch(recoveryError){console.warn("Music saved download recovery failed:",recoveryError);}
    }
-   activeDownloadId=null;
-   statusNode.textContent="다운로드 상태를 확인하지 못했어요. 저장된 다운로드를 복구하지 못했습니다. 다시 다운로드를 눌러 새로 시작해 주세요.";
-   actionNode.textContent="다시 다운로드";actionNode.disabled=false;
+   // Preserve the verified release identity and download ID. A user retry
+   // will call installUpdate(), whose native SHA-256 check is authoritative.
+   statusNode.textContent="다운로드 상태를 확인하지 못했어요. 저장된 APK 파일을 직접 검증해 설치를 시도할 수 있습니다.";
+   actionNode.textContent="파일 검증 후 설치";actionNode.disabled=false;
   }
  }
  function init(){
