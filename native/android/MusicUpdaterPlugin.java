@@ -3,6 +3,7 @@ package __PACKAGE__;
 import android.app.DownloadManager;
 import android.content.Context;
 import android.content.Intent;
+import android.content.SharedPreferences;
 import android.content.pm.PackageInfo;
 import android.database.Cursor;
 import android.net.Uri;
@@ -24,6 +25,42 @@ import java.util.regex.Pattern;
 @CapacitorPlugin(name = "MusicUpdater")
 public class MusicUpdaterPlugin extends Plugin {
     private static final String APK_NAME = "Music-update.apk";
+    private static final String PREFS = "music_native_updater";
+    private static final String KEY_ID = "download_id";
+    private static final String KEY_VERSION = "download_version";
+    private static final String KEY_SHA256 = "download_sha256";
+    private static final Pattern VERSION = Pattern.compile("\\d+(?:\\.\\d+)*");
+    private static final Pattern RELEASE_PATH = Pattern.compile(
+            "^/kanghuijun000/Music/releases/download/v(\\d+(?:\\.\\d+)*)/Music-v\\1\\.apk$");
+
+    private SharedPreferences prefs() {
+        return getContext().getSharedPreferences(PREFS, Context.MODE_PRIVATE);
+    }
+
+    private File apkFile() {
+        File folder = getContext().getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS);
+        return folder == null ? null : new File(folder, APK_NAME);
+    }
+
+    private void clearSavedDownload(boolean cancel) {
+        long id = prefs().getLong(KEY_ID, -1L);
+        if (cancel && id >= 0) {
+            try {
+                DownloadManager manager = (DownloadManager) getContext().getSystemService(Context.DOWNLOAD_SERVICE);
+                manager.remove(id);
+            } catch (Exception ignored) { }
+        }
+        File apk = apkFile();
+        if (apk != null && apk.exists()) apk.delete();
+        prefs().edit().remove(KEY_ID).remove(KEY_VERSION).remove(KEY_SHA256).apply();
+    }
+
+    private int downloadStatus(DownloadManager manager, long id, Cursor[] holder) {
+        Cursor cursor = manager.query(new DownloadManager.Query().setFilterById(id));
+        holder[0] = cursor;
+        if (cursor == null || !cursor.moveToFirst()) return -1;
+        return cursor.getInt(cursor.getColumnIndexOrThrow(DownloadManager.COLUMN_STATUS));
+    }
 
     @PluginMethod
     public void getAppInfo(PluginCall call) {
@@ -41,24 +78,90 @@ public class MusicUpdaterPlugin extends Plugin {
     }
 
     @PluginMethod
+    public void getSavedDownload(PluginCall call) {
+        long id = prefs().getLong(KEY_ID, -1L);
+        String version = prefs().getString(KEY_VERSION, "");
+        String sha = prefs().getString(KEY_SHA256, "");
+        JSObject result = new JSObject();
+        if (id < 0 || version.isEmpty() || sha.isEmpty()) {
+            result.put("hasDownload", false);
+            call.resolve(result);
+            return;
+        }
+        DownloadManager manager = (DownloadManager) getContext().getSystemService(Context.DOWNLOAD_SERVICE);
+        Cursor[] holder = new Cursor[1];
+        try {
+            int status = downloadStatus(manager, id, holder);
+            if (status < 0) {
+                clearSavedDownload(false);
+                result.put("hasDownload", false);
+            } else {
+                long done = holder[0].getLong(holder[0].getColumnIndexOrThrow(DownloadManager.COLUMN_BYTES_DOWNLOADED_SO_FAR));
+                long total = holder[0].getLong(holder[0].getColumnIndexOrThrow(DownloadManager.COLUMN_TOTAL_SIZE_BYTES));
+                String label = status == DownloadManager.STATUS_SUCCESSFUL ? "successful"
+                        : status == DownloadManager.STATUS_FAILED ? "failed"
+                        : status == DownloadManager.STATUS_PAUSED ? "paused"
+                        : status == DownloadManager.STATUS_RUNNING ? "running" : "pending";
+                result.put("hasDownload", true);
+                result.put("downloadId", id);
+                result.put("version", version);
+                result.put("sha256", sha);
+                result.put("status", label);
+                result.put("bytesDownloaded", done);
+                result.put("totalBytes", total);
+            }
+            call.resolve(result);
+        } catch (Exception error) {
+            call.reject("저장된 다운로드 정보를 읽지 못했습니다.", error);
+        } finally {
+            if (holder[0] != null) holder[0].close();
+        }
+    }
+
+    @PluginMethod
     public void startDownload(PluginCall call) {
         try {
             String raw = call.getString("url");
+            String version = call.getString("version", "");
+            String sha = call.getString("sha256", "").toLowerCase(Locale.US);
             Uri uri = raw == null ? null : Uri.parse(raw);
             String path = uri == null ? "" : uri.getPath();
             if (uri == null || !"https".equalsIgnoreCase(uri.getScheme())
                     || !"github.com".equalsIgnoreCase(uri.getHost())
-                    || path == null
-                    || !path.startsWith("/kanghuijun000/Music/releases/download/")) {
-                call.reject("허용되지 않은 업데이트 주소입니다.");
+                    || path == null || !RELEASE_PATH.matcher(path).matches()
+                    || !VERSION.matcher(version).matches()
+                    || !path.endsWith("/Music-v" + version + ".apk")
+                    || !Pattern.matches("[a-f0-9]{64}", sha)) {
+                call.reject("허용되지 않은 업데이트 주소 또는 검증 정보입니다.");
+                return;
+            }
+
+            long savedId = prefs().getLong(KEY_ID, -1L);
+            String savedVersion = prefs().getString(KEY_VERSION, "");
+            String savedSha = prefs().getString(KEY_SHA256, "");
+            if (savedId >= 0 && version.equals(savedVersion) && sha.equals(savedSha)) {
+                DownloadManager existingManager = (DownloadManager) getContext().getSystemService(Context.DOWNLOAD_SERVICE);
+                Cursor[] holder = new Cursor[1];
+                try {
+                    int status = downloadStatus(existingManager, savedId, holder);
+                    if (status == DownloadManager.STATUS_RUNNING || status == DownloadManager.STATUS_PENDING
+                            || status == DownloadManager.STATUS_PAUSED || status == DownloadManager.STATUS_SUCCESSFUL) {
+                        JSObject result = new JSObject();
+                        result.put("downloadId", savedId);
+                        call.resolve(result);
+                        return;
+                    }
+                } finally {
+                    if (holder[0] != null) holder[0].close();
+                }
+            }
+            clearSavedDownload(true);
+            File destination = apkFile();
+            if (destination == null) {
+                call.reject("다운로드 저장 공간을 사용할 수 없습니다.");
                 return;
             }
             DownloadManager manager = (DownloadManager) getContext().getSystemService(Context.DOWNLOAD_SERVICE);
-            File folder = getContext().getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS);
-            if (folder != null) {
-                File old = new File(folder, APK_NAME);
-                if (old.exists()) old.delete();
-            }
             DownloadManager.Request request = new DownloadManager.Request(uri)
                     .setTitle("Music 업데이트")
                     .setDescription("최신 Music 앱을 다운로드하고 있습니다.")
@@ -68,6 +171,7 @@ public class MusicUpdaterPlugin extends Plugin {
                     .setAllowedOverMetered(true)
                     .setAllowedOverRoaming(false);
             long id = manager.enqueue(request);
+            prefs().edit().putLong(KEY_ID, id).putString(KEY_VERSION, version).putString(KEY_SHA256, sha).apply();
             JSObject result = new JSObject();
             result.put("downloadId", id);
             call.resolve(result);
@@ -79,19 +183,19 @@ public class MusicUpdaterPlugin extends Plugin {
     @PluginMethod
     public void getDownloadStatus(PluginCall call) {
         long id = call.getLong("downloadId", -1L);
-        if (id < 0) {
-            call.reject("잘못된 다운로드 ID입니다.");
+        if (id < 0 || id != prefs().getLong(KEY_ID, -1L)) {
+            call.reject("저장된 업데이트와 일치하지 않는 다운로드 ID입니다.");
             return;
         }
         DownloadManager manager = (DownloadManager) getContext().getSystemService(Context.DOWNLOAD_SERVICE);
-        Cursor cursor = null;
+        Cursor[] holder = new Cursor[1];
         try {
-            cursor = manager.query(new DownloadManager.Query().setFilterById(id));
-            if (cursor == null || !cursor.moveToFirst()) {
+            int status = downloadStatus(manager, id, holder);
+            if (status < 0) {
                 call.reject("다운로드 정보를 찾을 수 없습니다.");
                 return;
             }
-            int status = cursor.getInt(cursor.getColumnIndexOrThrow(DownloadManager.COLUMN_STATUS));
+            Cursor cursor = holder[0];
             long done = cursor.getLong(cursor.getColumnIndexOrThrow(DownloadManager.COLUMN_BYTES_DOWNLOADED_SO_FAR));
             long total = cursor.getLong(cursor.getColumnIndexOrThrow(DownloadManager.COLUMN_TOTAL_SIZE_BYTES));
             String label = status == DownloadManager.STATUS_SUCCESSFUL ? "successful"
@@ -109,30 +213,40 @@ public class MusicUpdaterPlugin extends Plugin {
         } catch (Exception error) {
             call.reject("다운로드 상태를 읽지 못했습니다.", error);
         } finally {
-            if (cursor != null) cursor.close();
+            if (holder[0] != null) holder[0].close();
         }
+    }
+
+    @PluginMethod
+    public void clearDownload(PluginCall call) {
+        long id = call.getLong("downloadId", -1L);
+        if (id >= 0 && id != prefs().getLong(KEY_ID, -1L)) {
+            call.reject("저장된 업데이트와 일치하지 않는 다운로드 ID입니다.");
+            return;
+        }
+        clearSavedDownload(true);
+        call.resolve();
     }
 
     @PluginMethod
     public void installUpdate(PluginCall call) {
         long id = call.getLong("downloadId", -1L);
-        String expected = call.getString("sha256", "");
-        if (id < 0 || !Pattern.matches("(?i)[a-f0-9]{64}", expected)) {
-            call.reject("업데이트 검증 정보가 올바르지 않습니다.");
+        String expected = call.getString("sha256", "").toLowerCase(Locale.US);
+        if (id < 0 || id != prefs().getLong(KEY_ID, -1L)
+                || !Pattern.matches("[a-f0-9]{64}", expected)
+                || !expected.equals(prefs().getString(KEY_SHA256, ""))) {
+            call.reject("업데이트 검증 정보가 저장된 다운로드와 일치하지 않습니다.");
             return;
         }
         DownloadManager manager = (DownloadManager) getContext().getSystemService(Context.DOWNLOAD_SERVICE);
-        Cursor cursor = null;
+        Cursor[] holder = new Cursor[1];
         try {
-            cursor = manager.query(new DownloadManager.Query().setFilterById(id));
-            if (cursor == null || !cursor.moveToFirst()
-                    || cursor.getInt(cursor.getColumnIndexOrThrow(DownloadManager.COLUMN_STATUS))
-                    != DownloadManager.STATUS_SUCCESSFUL) {
+            int status = downloadStatus(manager, id, holder);
+            if (status != DownloadManager.STATUS_SUCCESSFUL) {
                 call.reject("다운로드가 아직 완료되지 않았습니다.");
                 return;
             }
-            File folder = getContext().getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS);
-            File apk = folder == null ? null : new File(folder, APK_NAME);
+            File apk = apkFile();
             if (apk == null || !apk.isFile() || apk.length() == 0) {
                 call.reject("다운로드된 APK 파일을 찾을 수 없습니다.");
                 return;
@@ -144,11 +258,9 @@ public class MusicUpdaterPlugin extends Plugin {
                 while ((count = input.read(buffer)) > 0) digest.update(buffer, 0, count);
             }
             StringBuilder actual = new StringBuilder();
-            for (byte value : digest.digest()) {
-                actual.append(String.format(Locale.US, "%02x", value & 0xff));
-            }
-            if (!actual.toString().equalsIgnoreCase(expected)) {
-                apk.delete();
+            for (byte value : digest.digest()) actual.append(String.format(Locale.US, "%02x", value & 0xff));
+            if (!actual.toString().equals(expected)) {
+                clearSavedDownload(true);
                 call.reject("업데이트 파일 검증에 실패했습니다. 다시 다운로드해 주세요.");
                 return;
             }
@@ -174,7 +286,7 @@ public class MusicUpdaterPlugin extends Plugin {
         } catch (Exception error) {
             call.reject("Android 설치 화면을 열지 못했습니다.", error);
         } finally {
-            if (cursor != null) cursor.close();
+            if (holder[0] != null) holder[0].close();
         }
     }
 }
