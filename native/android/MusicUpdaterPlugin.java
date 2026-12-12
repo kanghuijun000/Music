@@ -93,8 +93,16 @@ public class MusicUpdaterPlugin extends Plugin {
         try {
             int status = downloadStatus(manager, id, holder);
             if (status < 0) {
-                clearSavedDownload(false);
-                result.put("hasDownload", false);
+                // DownloadManager can briefly lag behind enqueue(); keep the saved
+                // request so the JavaScript layer can retry instead of losing it.
+                result.put("hasDownload", true);
+                result.put("downloadId", id);
+                result.put("version", version);
+                result.put("sha256", sha);
+                result.put("status", "pending");
+                result.put("notFound", true);
+                result.put("bytesDownloaded", 0);
+                result.put("totalBytes", 0);
             } else {
                 long done = holder[0].getLong(holder[0].getColumnIndexOrThrow(DownloadManager.COLUMN_BYTES_DOWNLOADED_SO_FAR));
                 long total = holder[0].getLong(holder[0].getColumnIndexOrThrow(DownloadManager.COLUMN_TOTAL_SIZE_BYTES));
@@ -192,7 +200,14 @@ public class MusicUpdaterPlugin extends Plugin {
         try {
             int status = downloadStatus(manager, id, holder);
             if (status < 0) {
-                call.reject("다운로드 정보를 찾을 수 없습니다.");
+                // Treat a temporarily invisible DownloadManager row as pending.
+                // The updater retries and offers a clean retry if it never appears.
+                JSObject result = new JSObject();
+                result.put("status", "pending");
+                result.put("notFound", true);
+                result.put("bytesDownloaded", 0);
+                result.put("totalBytes", 0);
+                call.resolve(result);
                 return;
             }
             Cursor cursor = holder[0];
