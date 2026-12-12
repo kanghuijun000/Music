@@ -62,6 +62,7 @@ const installHandler = updaterSource.slice(updaterSource.indexOf("async function
 assert.ok(installHandler.includes("native.installUpdate("), "install action must call the native SHA-256 verifier");
 assert.ok(!installHandler.includes("native.getDownloadStatus("), "DownloadManager status must not gate native APK verification");
 assert.ok(updaterSource.includes('getUpdateDiagnostics'), "updater UI must expose native diagnostics");
+assert.ok(updaterSource.includes('native.getDownloadStatus({downloadId:Number(d.savedDownloadId)})'), "diagnostics must probe the exact status bridge used by updater polling");
 for (const field of ["savedDownloadId", "downloadManager", "apkExists", "apkBytes", "apkSha256Matches", "installPermission"]) {
   assert.ok(nativeSource.includes('result.put("' + field + '"'), "native diagnostics must report " + field);
 }
