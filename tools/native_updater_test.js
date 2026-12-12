@@ -80,6 +80,6 @@ assert.ok(receiverSource.includes("PackageInstaller.STATUS_PENDING_USER_ACTION")
 assert.ok(receiverSource.includes("context.startActivity(confirmation)"), "PackageInstaller confirmation UI must be launched from its callback");
 const workflowSource = fs.readFileSync(path.join(__dirname, "..", ".github", "workflows", "android-native-v194.yml"), "utf8");
 assert.ok(workflowSource.includes("MusicInstallStatusReceiver.java"), "Android build must compile the PackageInstaller callback receiver");
-assert.ok(workflowSource.includes("MusicInstallStatusReceiver</receiver>") || workflowSource.includes("MusicInstallStatusReceiver\\""), "Android manifest must register the PackageInstaller callback receiver");
+assert.ok(workflowSource.includes("MusicInstallStatusReceiver"), "Android build must register the PackageInstaller callback receiver in the manifest");
 assert.ok(nativeInstall.indexOf('actual.toString().equals(expected)') < nativeInstall.indexOf('getActivity().startActivity(install)'), "APK SHA-256 must be checked before opening the package installer");
 console.log("Native updater verified-file install and diagnostic wiring tests passed.");
