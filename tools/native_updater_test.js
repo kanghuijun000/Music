@@ -70,5 +70,6 @@ for (const field of ["savedDownloadId", "downloadManager", "apkExists", "apkByte
   assert.ok(nativeSource.includes('result.put("' + field + '"'), "native diagnostics must report " + field);
 }
 const nativeInstall = nativeSource.slice(nativeSource.indexOf("public void installUpdate("));
+assert.ok(nativeInstall.includes("new Intent(Intent.ACTION_INSTALL_PACKAGE)"), "APK updates must launch Android package installer directly, not generic ACTION_VIEW");
 assert.ok(nativeInstall.indexOf('actual.toString().equals(expected)') < nativeInstall.indexOf('getActivity().startActivity(install)'), "APK SHA-256 must be checked before opening the package installer");
 console.log("Native updater verified-file install and diagnostic wiring tests passed.");
