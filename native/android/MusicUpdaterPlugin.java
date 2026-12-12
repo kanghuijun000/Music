@@ -1,10 +1,12 @@
 package __PACKAGE__;
 
 import android.app.DownloadManager;
+import android.app.PendingIntent;
 import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.pm.PackageInfo;
+import android.content.pm.PackageInstaller;
 import android.database.Cursor;
 import android.net.Uri;
 import android.os.Build;
@@ -18,6 +20,8 @@ import com.getcapacitor.PluginMethod;
 import com.getcapacitor.annotation.CapacitorPlugin;
 import java.io.File;
 import java.io.FileInputStream;
+import java.io.FileOutputStream;
+import java.io.OutputStream;
 import java.security.MessageDigest;
 import java.util.Locale;
 import java.util.regex.Pattern;
@@ -387,6 +391,7 @@ public class MusicUpdaterPlugin extends Plugin {
             call.reject("업데이트 검증 정보가 저장된 다운로드와 일치하지 않습니다.");
             return;
         }
+
         DownloadManager manager = (DownloadManager) getContext().getSystemService(Context.DOWNLOAD_SERVICE);
         Cursor[] holder = new Cursor[1];
         try {
@@ -396,17 +401,17 @@ public class MusicUpdaterPlugin extends Plugin {
             } catch (Exception queryError) {
                 status = -1;
             }
-            // If DownloadManager no longer exposes the row, accept only the
-            // exact release APK whose SHA-256 matches the signed release metadata.
             if (status != DownloadManager.STATUS_SUCCESSFUL && !apkMatchesSha256(expected)) {
                 call.reject("다운로드가 아직 완료되지 않았거나 파일 검증에 실패했습니다.");
                 return;
             }
+
             File apk = apkFile();
             if (apk == null || !apk.isFile() || apk.length() == 0) {
                 call.reject("다운로드된 APK 파일을 찾을 수 없습니다.");
                 return;
             }
+
             MessageDigest digest = MessageDigest.getInstance("SHA-256");
             try (FileInputStream input = new FileInputStream(apk)) {
                 byte[] buffer = new byte[8192];
@@ -420,6 +425,13 @@ public class MusicUpdaterPlugin extends Plugin {
                 call.reject("업데이트 파일 검증에 실패했습니다. 다시 다운로드해 주세요.");
                 return;
             }
+
+            PackageInfo archive = getContext().getPackageManager().getPackageArchiveInfo(apk.getAbsolutePath(), 0);
+            if (archive == null || !getContext().getPackageName().equals(archive.packageName)) {
+                call.reject("업데이트 APK의 앱 식별 정보가 현재 Music 앱과 일치하지 않습니다.");
+                return;
+            }
+
             if (Build.VERSION.SDK_INT >= 26
                     && !getContext().getPackageManager().canRequestPackageInstalls()) {
                 Intent settings = new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
@@ -430,19 +442,45 @@ public class MusicUpdaterPlugin extends Plugin {
                 call.resolve(result);
                 return;
             }
-            Uri contentUri = FileProvider.getUriForFile(getContext(),
-                    getContext().getPackageName() + ".updater.fileprovider", apk);
-            // ACTION_INSTALL_PACKAGE targets Android's package installer instead of
-            // treating the APK as a generic file that may trigger an app chooser.
-            Intent install = new Intent(Intent.ACTION_INSTALL_PACKAGE);
-            install.setDataAndType(contentUri, "application/vnd.android.package-archive");
-            install.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_GRANT_READ_URI_PERMISSION);
-            getActivity().startActivity(install);
-            JSObject result = new JSObject();
-            result.put("permissionRequired", false);
-            call.resolve(result);
+
+            // Use PackageInstaller sessions. ACTION_VIEW/ACTION_INSTALL_PACKAGE are
+            // deprecated or generic intent routes and can show an unrelated app chooser.
+            // A fresh session is created for every retry, including after the user cancels.
+            PackageInstaller installer = getContext().getPackageManager().getPackageInstaller();
+            PackageInstaller.SessionParams params =
+                    new PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL);
+            params.setSize(apk.length());
+            int sessionId = installer.createSession(params);
+            PackageInstaller.Session session = installer.openSession(sessionId);
+            try {
+                try (FileInputStream input = new FileInputStream(apk);
+                     OutputStream output = session.openWrite("base.apk", 0, apk.length())) {
+                    byte[] buffer = new byte[64 * 1024];
+                    int count;
+                    while ((count = input.read(buffer)) != -1) output.write(buffer, 0, count);
+                    session.fsync(output);
+                }
+
+                Intent callback = new Intent(getContext(), MusicInstallStatusReceiver.class);
+                callback.setAction(getContext().getPackageName() + ".MUSIC_INSTALL_STATUS");
+                int pendingFlags = PendingIntent.FLAG_UPDATE_CURRENT;
+                if (Build.VERSION.SDK_INT >= 31) pendingFlags |= PendingIntent.FLAG_MUTABLE;
+                PendingIntent statusIntent = PendingIntent.getBroadcast(
+                        getContext(), sessionId, callback, pendingFlags);
+                session.commit(statusIntent.getIntentSender());
+
+                JSObject result = new JSObject();
+                result.put("permissionRequired", false);
+                result.put("installerSessionId", sessionId);
+                call.resolve(result);
+            } catch (Exception installError) {
+                try { session.abandon(); } catch (Exception ignored) { }
+                throw installError;
+            } finally {
+                session.close();
+            }
         } catch (Exception error) {
-            call.reject("Android 설치 화면을 열지 못했습니다.", error);
+            call.reject("Android 패키지 설치를 시작하지 못했습니다.", error);
         } finally {
             if (holder[0] != null) holder[0].close();
         }
