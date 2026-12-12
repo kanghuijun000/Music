@@ -38,11 +38,38 @@
   style.textContent="#musicUpdateDialog{width:min(440px,calc(100% - 28px));max-height:min(88dvh,760px);overflow-y:auto;padding:22px;border:1px solid #ffffff24;border-radius:20px;background:#17171d;color:#f7f7f9;box-shadow:0 24px 90px #000b}#musicUpdateDialog::backdrop{background:#030408c9;backdrop-filter:blur(5px)}#musicUpdateDialog .mu-kicker{font-size:10px;letter-spacing:1.5px;color:#ff7189;font-weight:800}#musicUpdateDialog h2{margin:9px 0 7px;font-size:21px}#musicUpdateDialog .mu-copy{margin:0;color:#aaaab5;font-size:12px;line-height:1.7}#musicUpdateDialog .mu-version{margin:17px 0 10px;padding:12px;border:1px solid #ffffff17;border-radius:12px;background:#ffffff06;font-size:12px}#musicUpdateDialog .mu-guide{margin:12px 0;padding:14px;border:1px solid #ffffff18;border-radius:13px;background:#ffffff07}#musicUpdateDialog .mu-guide h3{margin:0 0 9px;font-size:13px;color:#fff}#musicUpdateDialog .mu-guide ol{margin:0;padding-left:19px;color:#d2d2da;font-size:11px;line-height:1.75}#musicUpdateDialog .mu-guide li+li{margin-top:5px}#musicUpdateDialog .mu-guide strong{color:#fff}#musicUpdateDialog .mu-guide-note{margin:9px 0 0;color:#aaaab5;font-size:10px;line-height:1.65}#musicUpdateDialog .mu-notes{max-height:150px;overflow:auto;margin-top:10px;color:#c6c6cf;font-size:11px;line-height:1.65;white-space:pre-wrap;overflow-wrap:anywhere}#musicUpdateDialog .mu-progress{height:7px;margin:16px 0 7px;overflow:hidden;border-radius:8px;background:#ffffff18}#musicUpdateDialog .mu-progress>span{display:block;width:0;height:100%;border-radius:8px;background:#fa2d55;transition:width .2s}#musicUpdateDialog .mu-status{min-height:18px;margin:8px 0;color:#c6c6cf;font-size:11px}#musicUpdateDialog .mu-actions{display:flex;gap:9px;margin-top:18px}#musicUpdateDialog button{min-height:43px;padding:0 14px;border:1px solid #ffffff22;border-radius:11px;background:#ffffff08;color:#eee;font-size:12px;font-weight:750}#musicUpdateDialog button.mu-primary{flex:1;border-color:#fa2d55;background:#fa2d55;color:#fff}#musicUpdateDialog button:disabled{opacity:.45}";
   document.head.append(style);
   dialog=document.createElement("dialog");dialog.id="musicUpdateDialog";
-  dialog.innerHTML='<div class="mu-kicker">MUSIC UPDATE</div><h2>새로운 버전이 있어요</h2><p class="mu-copy">업데이트 파일을 내려받고 설치하면 새 버전을 사용할 수 있어요. 아래 안내대로 진행하면 됩니다.</p><div class="mu-version" id="musicUpdateVersion"></div><div class="mu-guide"><h3>업데이트 방법</h3><ol><li><strong>지금 업데이트</strong>를 누르면 APK 파일을 자동으로 다운로드하고 안전한 파일인지 자동 확인합니다.</li><li>다운로드가 끝나면 Android의 <strong>앱 설치 화면</strong>이 열립니다. 여기서 <strong>설치</strong>를 눌러 주세요. 이 화면은 Android가 설치를 위해 보여주는 정상적인 화면입니다.</li><li>설치가 끝나면 Music을 다시 열어 새 버전을 사용하면 됩니다.</li></ol><p class="mu-guide-note">처음 설치할 때 Android 설정 화면이 나타나면 ‘이 출처 허용’ 또는 ‘이 앱에서 허용’을 켜고 Music으로 돌아와 ‘설치 다시 시도’를 눌러 주세요. 이 권한은 Music에서 받은 업데이트 파일을 설치하기 위한 것입니다.</p><p class="mu-guide-note">설치를 취소하거나 ‘나중에’를 선택해도 현재 Music 앱과 저장된 모음곡·설정은 그대로 유지됩니다.</p></div><div class="mu-notes" id="musicUpdateNotes"></div><div class="mu-progress"><span id="musicUpdateProgress"></span></div><p class="mu-status" id="musicUpdateStatus" aria-live="polite"></p><div class="mu-actions"><button type="button" id="musicUpdateLater">나중에</button><button type="button" class="mu-primary" id="musicUpdateAction">지금 업데이트</button></div>';
+  dialog.innerHTML='<div class="mu-kicker">MUSIC UPDATE</div><h2>새로운 버전이 있어요</h2><p class="mu-copy">업데이트 파일을 내려받고 설치하면 새 버전을 사용할 수 있어요. 아래 안내대로 진행하면 됩니다.</p><div class="mu-version" id="musicUpdateVersion"></div><div class="mu-guide"><h3>업데이트 방법</h3><ol><li><strong>지금 업데이트</strong>를 누르면 APK 파일을 자동으로 다운로드하고 안전한 파일인지 자동 확인합니다.</li><li>다운로드가 끝나면 Android의 <strong>앱 설치 화면</strong>이 열립니다. 여기서 <strong>설치</strong>를 눌러 주세요. 이 화면은 Android가 설치를 위해 보여주는 정상적인 화면입니다.</li><li>설치가 끝나면 Music을 다시 열어 새 버전을 사용하면 됩니다.</li></ol><p class="mu-guide-note">처음 설치할 때 Android 설정 화면이 나타나면 ‘이 출처 허용’ 또는 ‘이 앱에서 허용’을 켜고 Music으로 돌아와 ‘설치 다시 시도’를 눌러 주세요. 이 권한은 Music에서 받은 업데이트 파일을 설치하기 위한 것입니다.</p><p class="mu-guide-note">설치를 취소하거나 ‘나중에’를 선택해도 현재 Music 앱과 저장된 모음곡·설정은 그대로 유지됩니다.</p></div><div class="mu-notes" id="musicUpdateNotes"></div><div class="mu-progress"><span id="musicUpdateProgress"></span></div><p class="mu-status" id="musicUpdateStatus" aria-live="polite"></p><div class="mu-actions"><button type="button" id="musicUpdateLater">나중에</button><button type="button" class="mu-primary" id="musicUpdateAction">지금 업데이트</button></div><button type="button" id="musicUpdateDiagnostics" style="width:100%;margin-top:9px">업데이트 진단 정보 확인</button>';
   document.body.append(dialog);statusNode=dialog.querySelector("#musicUpdateStatus");progressNode=dialog.querySelector("#musicUpdateProgress");actionNode=dialog.querySelector("#musicUpdateAction");
   dialog.querySelector("#musicUpdateLater").addEventListener("click",()=>{dismissedThisSession=true;stopPolling();dialog.close();});
   dialog.addEventListener("cancel",()=>{dismissedThisSession=true;stopPolling();});
   actionNode.addEventListener("click",startOrInstall);
+  dialog.querySelector("#musicUpdateDiagnostics").addEventListener("click",async()=>{
+   const button=dialog.querySelector("#musicUpdateDiagnostics");button.disabled=true;
+   try{
+    const native=plugin(),info=await native.getAppInfo(),d=await native.getUpdateDiagnostics();
+    const report=[
+     "Music updater diagnostics",
+     "app="+info.versionName+" ("+info.packageName+")",
+     "savedDownloadId="+d.savedDownloadId,
+     "savedVersion="+d.savedVersion,
+     "savedSha256Prefix="+d.savedSha256Prefix,
+     "downloadManager="+d.downloadManager,
+     "downloadStatus="+d.downloadStatus,
+     "downloadReason="+d.downloadReason,
+     "downloadBytes="+d.bytesDownloaded+"/"+d.totalBytes,
+     "apkExists="+d.apkExists,
+     "apkBytes="+d.apkBytes,
+     "apkSha256Prefix="+d.apkSha256Prefix,
+     "apkSha256Matches="+d.apkSha256Matches,
+     "installPermission="+d.installPermission,
+     "diagnosticError="+(d.diagnosticError||"none")
+    ].join("\n");
+    const notes=dialog.querySelector("#musicUpdateNotes");notes.textContent=report;
+    try{await navigator.clipboard.writeText(report);statusNode.textContent="진단 정보가 클립보드에 복사됐어요. 이 내용을 보내 주세요.";}
+    catch(copyError){statusNode.textContent="진단 정보가 표시됐어요. 내용을 길게 눌러 복사해 보내 주세요.";}
+   }catch(error){statusNode.textContent="진단 정보를 가져오지 못했어요: "+String(error?.message||error);}
+   finally{button.disabled=false;}
+  });
  }
  function showDialog(release,version,asset){
   makeDialog();activeRelease={release,version,asset};
@@ -91,8 +118,8 @@
     if(!Number.isSafeInteger(activeDownloadId)||activeDownloadId<0)throw new Error("다운로드 ID가 올바르지 않습니다.");
     await resumeDownload();return;
    }
-   const state=await native.getDownloadStatus({downloadId:activeDownloadId});
-   if(state.status!=="successful"){statusNode.textContent=state.status==="failed"?"다운로드에 실패했어요. 다시 시도해 주세요.":"다운로드가 진행 중이에요. 완료될 때까지 기다려 주세요.";if(state.status==="failed"){await native.clearDownload({downloadId:activeDownloadId});activeDownloadId=null;actionNode.textContent="다시 다운로드";}actionNode.disabled=false;return;}
+   // The native installer checks the saved ID and exact release SHA-256 itself.
+   // Do not block that authoritative file check on DownloadManager's status row.
    statusNode.textContent="다운로드 파일의 무결성을 확인하고 설치 화면을 여는 중이에요…";
    const result=await native.installUpdate({downloadId:activeDownloadId,sha256:activeRelease.asset.sha256});
    if(result.permissionRequired){statusNode.textContent="Android 설정 화면이 열렸습니다. ‘이 출처 허용’ 또는 ‘이 앱에서 허용’을 켠 뒤 Music으로 돌아와 ‘설치 다시 시도’를 눌러 주세요.";actionNode.textContent="설치 다시 시도";actionNode.disabled=false;return;}
@@ -122,9 +149,9 @@
     if(current.notFound){
      missingCount++;
      if(missingCount>=12){
-      stopPolling();activeDownloadId=null;
-      statusNode.textContent="Android 다운로드 관리자에서 다운로드를 확인하지 못했어요. 다시 다운로드를 눌러 새로 시작할 수 있습니다.";
-      actionNode.textContent="다시 다운로드";actionNode.disabled=false;return;
+      stopPolling();
+      statusNode.textContent="다운로드 관리자 기록을 찾지 못했어요. 저장된 APK 파일을 직접 검증해 설치를 시도할 수 있습니다.";
+      actionNode.textContent="파일 검증 후 설치";actionNode.disabled=false;return;
      }
      statusNode.textContent="Android 다운로드 관리자 등록을 확인하고 있어요… ("+missingCount+"/12)";
      delay=Math.min(3000,1000+missingCount*150);return schedule();
@@ -151,9 +178,9 @@
     missingCount++;
     console.warn("Music download polling retry:",error);
     if(missingCount>=12){
-     stopPolling();activeDownloadId=null;
-     statusNode.textContent="다운로드 상태 확인에 실패했어요. 다시 다운로드를 눌러 재시도해 주세요.";
-     actionNode.textContent="다시 다운로드";actionNode.disabled=false;return;
+     stopPolling();
+     statusNode.textContent="다운로드 상태 조회에 실패했어요. 저장된 APK 파일을 직접 검증해 설치를 시도할 수 있습니다.";
+     actionNode.textContent="파일 검증 후 설치";actionNode.disabled=false;return;
     }
     statusNode.textContent="다운로드 상태를 다시 확인하고 있어요… ("+missingCount+"/12)";
     delay=Math.min(3000,1000+missingCount*150);schedule();
@@ -200,9 +227,8 @@
      }
     }catch(recoveryError){console.warn("Music saved download recovery failed:",recoveryError);}
    }
-   activeDownloadId=null;
-   statusNode.textContent="다운로드 상태를 확인하지 못했어요. 저장된 다운로드를 복구하지 못했습니다. 다시 다운로드를 눌러 새로 시작해 주세요.";
-   actionNode.textContent="다시 다운로드";actionNode.disabled=false;
+   statusNode.textContent="다운로드 상태를 확인하지 못했어요. 저장된 APK 파일을 직접 검증해 설치를 시도할 수 있습니다.";
+   actionNode.textContent="파일 검증 후 설치";actionNode.disabled=false;
   }
  }
  function init(){
