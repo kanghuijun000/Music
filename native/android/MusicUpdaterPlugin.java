@@ -163,7 +163,7 @@ public class MusicUpdaterPlugin extends Plugin {
                 return;
             }
             Uri contentUri = FileProvider.getUriForFile(getContext(),
-                    getContext().getPackageName() + ".fileprovider", apk);
+                    getContext().getPackageName() + ".updater.fileprovider", apk);
             Intent install = new Intent(Intent.ACTION_VIEW);
             install.setDataAndType(contentUri, "application/vnd.android.package-archive");
             install.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_GRANT_READ_URI_PERMISSION);
