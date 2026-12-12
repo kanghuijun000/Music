@@ -173,7 +173,7 @@ jobs:
               xml = xml.replace("<application", permission + "\n    <application", 1)
           provider = f'''<provider
               android:name="androidx.core.content.FileProvider"
-              android:authorities="{package}.fileprovider"
+              android:authorities="{package}.updater.fileprovider"
               android:exported="false"
               android:grantUriPermissions="true">
               <meta-data android:name="android.support.FILE_PROVIDER_PATHS"
@@ -309,7 +309,7 @@ jobs:
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose "$apk"
           AAPT="$ANDROID_HOME/build-tools/35.0.0/aapt"
           "$AAPT" dump permissions "$apk" | grep -F 'android.permission.REQUEST_INSTALL_PACKAGES'
-          "$AAPT" dump xmltree "$apk" AndroidManifest.xml | grep -F 'com.kanghuijun.music.v194.fileprovider'
+          "$AAPT" dump xmltree "$apk" AndroidManifest.xml | grep -F 'com.kanghuijun.music.v194.updater.fileprovider'
           "$AAPT" dump resources "$apk" | grep -F 'music_update_file_paths'
           unzip -p "$apk" classes.dex | strings | grep -F 'MusicUpdaterPlugin'
           CERT_SHA="$("$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --print-certs "$apk" | sed -n 's/.*certificate SHA-256 digest: //p' | head -1 | tr -d ':[:space:]' | tr '[:upper:]' '[:lower:]')"
