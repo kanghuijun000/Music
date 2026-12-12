@@ -194,6 +194,17 @@ public class MusicUpdaterPlugin extends Plugin {
                         call.resolve(result);
                         return;
                     }
+                    // If Android has dropped the DownloadManager row but the exact
+                    // verified APK is still present, keep using that completed file.
+                    if (status < 0 && apkMatchesSha256(sha)) {
+                        JSObject result = new JSObject();
+                        result.put("downloadId", savedId);
+                        call.resolve(result);
+                        return;
+                    }
+                } catch (Exception staleDownloadError) {
+                    // A stale/unqueryable DownloadManager record must not block a
+                    // fresh retry. The saved request is cleared below before enqueue.
                 } finally {
                     if (holder[0] != null) holder[0].close();
                 }

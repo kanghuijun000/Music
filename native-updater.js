@@ -15,6 +15,16 @@
  }
  function versionFromTag(tag){const m=String(tag||"").match(/^v?(\d+(?:\.\d+)*)$/i);return m?m[1]:null;}
  function validDigest(value){return /^[a-f0-9]{64}$/i.test(String(value||"").replace(/^sha256:/i,""));}
+ function savedDownloadMatches(saved,version,sha){
+  const id=Number(saved?.downloadId);
+  return !!saved?.hasDownload&&Number.isSafeInteger(id)&&id>=0&&String(saved.version||"")===String(version||"")&&String(saved.sha256||"").toLowerCase()===String(sha||"").toLowerCase();
+ }
+ function savedDownloadRecoveryAction(saved,version,sha){
+  if(!savedDownloadMatches(saved,version,sha))return null;
+  if(saved.status==="successful")return "install";
+  if(saved.status==="failed")return "retry";
+  return "resume";
+ }
  function releaseAsset(release,version){
   if(!release||release.draft||release.prerelease||versionFromTag(release.tag_name)!==version)return null;
   const asset=(release.assets||[]).find(item=>item.name==="Music-v"+version+".apk");
@@ -90,7 +100,7 @@
    actionNode.textContent="설치 화면 다시 열기";actionNode.disabled=false;
   }catch(error){statusNode.textContent="업데이트를 진행하지 못했어요. 기존 앱은 그대로 사용할 수 있습니다. 다시 시도해 주세요.";console.warn("Music update failed:",error);actionNode.disabled=false;}
  }
- async function resumeDownload(){
+ async function resumeDownload(recoveryAttempt=false){
   stopPolling();
   const generation=pollGeneration;
   const native=plugin();
@@ -165,8 +175,33 @@
    schedule();
   }catch(error){
    console.warn("Music download resume failed:",error);
+   if(!recoveryAttempt&&activeRelease){
+    try{
+     const saved=await native.getSavedDownload();
+     const recoveryAction=savedDownloadRecoveryAction(saved,activeRelease.version,activeRelease.asset.sha256);
+     if(recoveryAction){
+      activeDownloadId=Number(saved.downloadId);
+      if(recoveryAction==="install"){
+       stopPolling();
+       progressNode.style.width="100%";
+       statusNode.textContent="저장된 업데이트 파일의 SHA-256 검증이 확인됐어요. 설치를 진행할 수 있습니다.";
+       actionNode.textContent="설치 진행";actionNode.disabled=false;
+       return;
+      }
+      if(recoveryAction==="retry"){
+       await native.clearDownload({downloadId:activeDownloadId});
+       activeDownloadId=null;
+       statusNode.textContent="저장된 다운로드가 실패한 상태예요. 다시 다운로드할 수 있습니다.";
+       actionNode.textContent="다시 다운로드";actionNode.disabled=false;
+       return;
+      }
+      statusNode.textContent="저장된 다운로드 정보를 복구하고 있어요…";
+      return resumeDownload(true);
+     }
+    }catch(recoveryError){console.warn("Music saved download recovery failed:",recoveryError);}
+   }
    activeDownloadId=null;
-   statusNode.textContent="다운로드 상태를 확인하지 못했어요. 다시 다운로드해 주세요.";
+   statusNode.textContent="다운로드 상태를 확인하지 못했어요. 저장된 다운로드를 복구하지 못했습니다. 다시 다운로드를 눌러 새로 시작해 주세요.";
    actionNode.textContent="다시 다운로드";actionNode.disabled=false;
   }
  }
@@ -176,5 +211,5 @@
   document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible"&&!dialog?.open&&!dismissedThisSession)checkForUpdate(false);});
  }
  if(typeof document!=="undefined")document.addEventListener("DOMContentLoaded",init);
- if(typeof module!=="undefined"&&module.exports)module.exports={compareVersions,versionFromTag,validDigest,releaseAsset};
+ if(typeof module!=="undefined"&&module.exports)module.exports={compareVersions,versionFromTag,validDigest,releaseAsset,savedDownloadMatches,savedDownloadRecoveryAction};
 })();
