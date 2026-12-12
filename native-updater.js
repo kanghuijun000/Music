@@ -47,9 +47,15 @@
    const button=dialog.querySelector("#musicUpdateDiagnostics");button.disabled=true;
    try{
     const native=plugin(),info=await native.getAppInfo(),d=await native.getUpdateDiagnostics();
+    let statusProbe="not_run";
+    try{
+     const probe=await native.getDownloadStatus({downloadId:Number(d.savedDownloadId)});
+     statusProbe=JSON.stringify(probe);
+    }catch(probeError){statusProbe="ERROR: "+String(probeError?.message||probeError);}
     const report=[
      "Music updater diagnostics",
-     "app="+info.versionName+" ("+info.packageName+")",
+     "app="+info.versionName+" (versionCode="+info.versionCode+", "+info.packageName+")",
+     "getDownloadStatusCall="+statusProbe,
      "savedDownloadId="+d.savedDownloadId,
      "savedVersion="+d.savedVersion,
      "savedSha256Prefix="+d.savedSha256Prefix,
