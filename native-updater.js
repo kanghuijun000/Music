@@ -91,9 +91,10 @@
     if(!Number.isSafeInteger(activeDownloadId)||activeDownloadId<0)throw new Error("다운로드 ID가 올바르지 않습니다.");
     await resumeDownload();return;
    }
-   const state=await native.getDownloadStatus({downloadId:activeDownloadId});
-   if(state.status!=="successful"){statusNode.textContent=state.status==="failed"?"다운로드에 실패했어요. 다시 시도해 주세요.":"다운로드가 진행 중이에요. 완료될 때까지 기다려 주세요.";if(state.status==="failed"){await native.clearDownload({downloadId:activeDownloadId});activeDownloadId=null;actionNode.textContent="다시 다운로드";}actionNode.disabled=false;return;}
-   statusNode.textContent="다운로드 파일의 무결성을 확인하고 설치 화면을 여는 중이에요…";
+   // Do not make DownloadManager status lookup a prerequisite for installation.
+   // The native installer independently verifies the saved download identity and
+   // the APK SHA-256, and can recover when Android has lost/unavailable its row.
+   statusNode.textContent="다운로드 파일 자체의 무결성을 확인하고 설치 화면을 여는 중이에요…";
    const result=await native.installUpdate({downloadId:activeDownloadId,sha256:activeRelease.asset.sha256});
    if(result.permissionRequired){statusNode.textContent="Android 설정 화면이 열렸습니다. ‘이 출처 허용’ 또는 ‘이 앱에서 허용’을 켠 뒤 Music으로 돌아와 ‘설치 다시 시도’를 눌러 주세요.";actionNode.textContent="설치 다시 시도";actionNode.disabled=false;return;}
    statusNode.textContent="Android 설치 화면이 열렸습니다. 화면 아래쪽의 ‘설치’를 눌러 업데이트를 완료해 주세요. 취소하면 기존 앱이 유지됩니다.";
