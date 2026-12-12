@@ -3,11 +3,25 @@
  const OWNER="kanghuijun000", REPO="Music";
  const API="https://api.github.com/repos/"+OWNER+"/"+REPO+"/releases/latest";
  const PLUGIN_NAME="MusicUpdater";
- let dismissedThisSession=false, activeDownloadId=null, activeRelease=null, pollHandle=null, dialog=null;
+ const EXPECTED_PACKAGE="com.kanghuijun.music.v194";
+ const CHECK_INTERVAL=30*60*1000;
+ let dismissedThisSession=false, activeDownloadId=null, activeRelease=null, pollHandle=null, dialog=null, lastCheckAt=0, checking=false;
  let statusNode=null, progressNode=null, actionNode=null;
  function plugin(){return window.Capacitor?.Plugins?.[PLUGIN_NAME]||null;}
- function compareVersions(a,b){const x=String(a).split(".").map(Number),y=String(b).split(".").map(Number);for(let i=0;i<Math.max(x.length,y.length);i++){const p=x[i]||0,q=y[i]||0;if(p!==q)return p-q;}return 0;}
- function versionFromTag(tag){const m=String(tag||"").match(/^v?(\d+(?:\.\d+)*)$/i);return m?m[1]:null;}
+ function compareVersions(a,b){
+  const x=String(a).split(".").map(Number),y=String(b).split(".").map(Number);
+  for(let i=0;i<Math.max(x.length,y.length);i++){const p=x[i]||0,q=y[i]||0;if(p!==q)return p-q;}
+  return 0;
+ }
+ function versionFromTag(tag){const m=String(tag||"").match(/^v?(\\d+(?:\\.\\d+)*)$/i);return m?m[1]:null;}
+ function validDigest(value){return /^[a-f0-9]{64}$/i.test(String(value||"").replace(/^sha256:/i,""));}
+ function releaseAsset(release,version){
+  if(!release||release.draft||release.prerelease||versionFromTag(release.tag_name)!==version)return null;
+  const asset=(release.assets||[]).find(item=>item.name==="Music-v"+version+".apk");
+  if(!asset||!asset.browser_download_url||!validDigest(asset.digest)||!(Number(asset.size)>0))return null;
+  return {...asset,sha256:String(asset.digest).replace(/^sha256:/i,"").toLowerCase()};
+ }
+ function stopPolling(){if(pollHandle){clearInterval(pollHandle);pollHandle=null;}}
  function makeDialog(){
   if(dialog)return;
   const style=document.createElement("style");
@@ -16,61 +30,90 @@
   dialog=document.createElement("dialog");dialog.id="musicUpdateDialog";
   dialog.innerHTML='<div class="mu-kicker">MUSIC UPDATE</div><h2>새로운 버전이 있어요</h2><p class="mu-copy">업데이트를 설치하면 새로운 기능과 개선 사항을 사용할 수 있어요. 지금 하지 않아도 기존 앱을 계속 사용할 수 있습니다.</p><div class="mu-version" id="musicUpdateVersion"></div><div class="mu-notes" id="musicUpdateNotes"></div><div class="mu-progress"><span id="musicUpdateProgress"></span></div><p class="mu-status" id="musicUpdateStatus" aria-live="polite"></p><div class="mu-actions"><button type="button" id="musicUpdateLater">나중에</button><button type="button" class="mu-primary" id="musicUpdateAction">지금 업데이트</button></div>';
   document.body.append(dialog);statusNode=dialog.querySelector("#musicUpdateStatus");progressNode=dialog.querySelector("#musicUpdateProgress");actionNode=dialog.querySelector("#musicUpdateAction");
-  dialog.querySelector("#musicUpdateLater").addEventListener("click",()=>{dismissedThisSession=true;dialog.close();});
-  dialog.addEventListener("cancel",()=>{dismissedThisSession=true;});
+  dialog.querySelector("#musicUpdateLater").addEventListener("click",()=>{dismissedThisSession=true;stopPolling();dialog.close();});
+  dialog.addEventListener("cancel",()=>{dismissedThisSession=true;stopPolling();});
   actionNode.addEventListener("click",startOrInstall);
  }
- function showDialog(release,version){
-  makeDialog();activeRelease={...release,version};
+ function showDialog(release,version,asset){
+  makeDialog();activeRelease={release,version,asset};
   dialog.querySelector("#musicUpdateVersion").textContent="현재 버전보다 새로운 v"+version+"이(가) 출시됐어요.";
   dialog.querySelector("#musicUpdateNotes").textContent=String(release.body||"이번 버전의 개선 사항이 포함되어 있습니다.").trim();
-  statusNode.textContent="업데이트 파일을 내려받으면 설치 여부를 직접 선택할 수 있어요.";progressNode.style.width="0%";actionNode.textContent="지금 업데이트";actionNode.disabled=false;
+  statusNode.textContent="업데이트 파일을 내려받으면 설치 여부를 직접 선택할 수 있어요.";
+  progressNode.style.width="0%";actionNode.textContent="지금 업데이트";actionNode.disabled=false;
   if(!dialog.open)dialog.showModal();
-  if(activeDownloadId!==null){actionNode.disabled=true;statusNode.textContent="이전에 시작한 다운로드를 확인하고 있어요…";pollDownload();}
  }
- async function checkForUpdate(){
-  const native=plugin();if(!native||dismissedThisSession)return;
+ async function checkForUpdate(force){
+  const native=plugin(),now=Date.now();
+  if(!native||dismissedThisSession||checking||(!force&&now-lastCheckAt<CHECK_INTERVAL))return;
+  checking=true;lastCheckAt=now;
   try{
-   const app=await native.getAppInfo(),current=String(app.versionName||"194").replace(/^v/i,"");
+   const app=await native.getAppInfo();
+   if(app.packageName!==EXPECTED_PACKAGE)throw new Error("앱 패키지가 예상과 다릅니다.");
+   const current=String(app.versionName||"194").replace(/^v/i,"");
+   const saved=await native.getSavedDownload();
+   if(saved?.hasDownload&&saved.version&&compareVersions(current,saved.version)>=0){
+    await native.clearDownload({downloadId:saved.downloadId});activeDownloadId=null;
+   }
    const response=await fetch(API,{cache:"no-store",headers:{Accept:"application/vnd.github+json"}});
    if(!response.ok)throw new Error("release lookup failed: "+response.status);
-   const release=await response.json();if(release.draft||release.prerelease)return;
-   const version=versionFromTag(release.tag_name);if(!version||compareVersions(version,current)<=0)return;
-   const asset=(release.assets||[]).find(item=>item.name==="Music-v"+version+".apk");
-   if(!asset||!asset.browser_download_url)return;showDialog(release,version);
+   const release=await response.json();
+   const version=versionFromTag(release.tag_name);
+   if(!version||compareVersions(version,current)<=0)return;
+   const asset=releaseAsset(release,version);if(!asset)return;
+   if(saved?.hasDownload&&saved.version===version&&String(saved.sha256||"").toLowerCase()===asset.sha256){
+    activeDownloadId=Number(saved.downloadId);
+   }else if(saved?.hasDownload){
+    await native.clearDownload({downloadId:saved.downloadId});activeDownloadId=null;
+   }
+   showDialog(release,version,asset);
+   if(activeDownloadId!==null)await resumeDownload();
   }catch(error){console.warn("Music update check unavailable:",error);}
+  finally{checking=false;}
  }
  async function startOrInstall(){
-  const native=plugin();if(!native||!activeRelease)return;
-  const asset=(activeRelease.assets||[]).find(item=>item.name==="Music-v"+activeRelease.version+".apk");if(!asset)return;
-  const digest=String(asset.digest||"").replace(/^sha256:/i,"").toLowerCase();
-  if(!/^[a-f0-9]{64}$/.test(digest)){statusNode.textContent="업데이트 파일의 무결성 정보를 확인할 수 없어 설치를 중단했어요.";return;}
+  const native=plugin();if(!native||!activeRelease||actionNode.disabled)return;
   actionNode.disabled=true;
   try{
    if(activeDownloadId===null){
     statusNode.textContent="업데이트 파일을 다운로드하고 있어요…";
-    const result=await native.startDownload({url:asset.browser_download_url});activeDownloadId=Number(result.downloadId);
-    if(!Number.isFinite(activeDownloadId))throw new Error("다운로드 ID missing");pollDownload();return;
+    const result=await native.startDownload({url:activeRelease.asset.browser_download_url,version:activeRelease.version,sha256:activeRelease.asset.sha256});
+    activeDownloadId=Number(result.downloadId);
+    if(!Number.isSafeInteger(activeDownloadId)||activeDownloadId<0)throw new Error("다운로드 ID가 올바르지 않습니다.");
+    await resumeDownload();return;
    }
-   const result=await native.installUpdate({downloadId:activeDownloadId,sha256:digest});
-   if(result.permissionRequired){statusNode.textContent="처음 한 번은 Android 설정에서 이 앱의 업데이트 설치를 허용해야 해요. 허용한 뒤 돌아와 설치를 다시 눌러 주세요.";actionNode.textContent="설치 다시 시도";actionNode.disabled=false;return;}
-   statusNode.textContent="Android 설치 화면에서 업데이트를 확인해 주세요.";
-  }catch(error){statusNode.textContent="업데이트를 진행하지 못했어요. 기존 앱은 그대로 사용할 수 있습니다.";console.warn("Music update failed:",error);actionNode.disabled=false;}
+   const state=await native.getDownloadStatus({downloadId:activeDownloadId});
+   if(state.status!=="successful"){statusNode.textContent=state.status==="failed"?"다운로드에 실패했어요. 다시 시도해 주세요.":"다운로드가 진행 중이에요. 완료될 때까지 기다려 주세요.";if(state.status==="failed"){await native.clearDownload({downloadId:activeDownloadId});activeDownloadId=null;actionNode.textContent="다시 다운로드";}actionNode.disabled=false;return;}
+   statusNode.textContent="다운로드 파일의 무결성을 확인하고 설치 화면을 여는 중이에요…";
+   const result=await native.installUpdate({downloadId:activeDownloadId,sha256:activeRelease.asset.sha256});
+   if(result.permissionRequired){statusNode.textContent="Android 설정에서 Music의 '알 수 없는 앱 설치'를 허용한 뒤 돌아와 설치를 다시 눌러 주세요.";actionNode.textContent="설치 다시 시도";actionNode.disabled=false;return;}
+   statusNode.textContent="Android 설치 화면에서 업데이트를 확인해 주세요. 설치를 취소해도 기존 앱은 유지됩니다.";
+   actionNode.textContent="설치 화면 다시 열기";actionNode.disabled=false;
+  }catch(error){statusNode.textContent="업데이트를 진행하지 못했어요. 기존 앱은 그대로 사용할 수 있습니다. 다시 시도해 주세요.";console.warn("Music update failed:",error);actionNode.disabled=false;}
  }
- function pollDownload(){
-  if(pollHandle)clearInterval(pollHandle);
-  pollHandle=setInterval(async()=>{
-   try{
-    const state=await plugin().getDownloadStatus({downloadId:activeDownloadId}),total=Number(state.totalBytes)||0,done=Number(state.bytesDownloaded)||0;
-    if(total>0)progressNode.style.width=Math.min(100,done/total*100)+"%";
-    if(state.status==="successful"){clearInterval(pollHandle);pollHandle=null;progressNode.style.width="100%";statusNode.textContent="다운로드가 완료됐어요. 설치를 진행할 수 있습니다.";actionNode.textContent="설치 진행";actionNode.disabled=false;}
-    else if(state.status==="failed"){clearInterval(pollHandle);pollHandle=null;statusNode.textContent="다운로드에 실패했어요. 네트워크를 확인한 뒤 다시 시도해 주세요.";activeDownloadId=null;actionNode.textContent="다시 다운로드";actionNode.disabled=false;}
-    else{statusNode.textContent=total>0?"다운로드 중… "+Math.floor(done/total*100)+"%":"업데이트 파일을 다운로드하고 있어요…";}
-   }catch(error){clearInterval(pollHandle);pollHandle=null;statusNode.textContent="다운로드 상태를 확인하지 못했어요.";actionNode.disabled=false;}
-  },900);
+ async function resumeDownload(){
+  stopPolling();
+  try{
+   const state=await plugin().getDownloadStatus({downloadId:activeDownloadId});
+   if(state.status==="successful"){progressNode.style.width="100%";statusNode.textContent="다운로드가 완료됐어요. 설치를 진행할 수 있습니다.";actionNode.textContent="설치 진행";actionNode.disabled=false;return;}
+   if(state.status==="failed"){await plugin().clearDownload({downloadId:activeDownloadId});activeDownloadId=null;statusNode.textContent="다운로드에 실패했어요. 다시 다운로드할 수 있습니다.";actionNode.textContent="다시 다운로드";actionNode.disabled=false;return;}
+   actionNode.disabled=true;statusNode.textContent="다운로드 중…";
+   pollHandle=setInterval(async()=>{
+    try{
+     const current=await plugin().getDownloadStatus({downloadId:activeDownloadId});
+     const total=Number(current.totalBytes)||0,done=Number(current.bytesDownloaded)||0;
+     if(total>0)progressNode.style.width=Math.min(100,done/total*100)+"%";
+     if(current.status==="successful"){stopPolling();progressNode.style.width="100%";statusNode.textContent="다운로드가 완료됐어요. 설치를 진행할 수 있습니다.";actionNode.textContent="설치 진행";actionNode.disabled=false;}
+     else if(current.status==="failed"){stopPolling();await plugin().clearDownload({downloadId:activeDownloadId});activeDownloadId=null;statusNode.textContent="다운로드에 실패했어요. 다시 다운로드할 수 있습니다.";actionNode.textContent="다시 다운로드";actionNode.disabled=false;}
+     else{statusNode.textContent=total>0?"다운로드 중… "+Math.floor(done/total*100)+"%":"업데이트 파일을 다운로드하고 있어요…";}
+    }catch(error){stopPolling();statusNode.textContent="다운로드 상태를 확인하지 못했어요. 앱을 다시 열어 복구할 수 있습니다.";actionNode.disabled=false;console.warn("Music download polling failed:",error);}
+   },1000);
+  }catch(error){activeDownloadId=null;statusNode.textContent="이전 다운로드를 찾지 못했어요. 다시 다운로드해 주세요.";actionNode.textContent="다시 다운로드";actionNode.disabled=false;console.warn("Music download resume failed:",error);}
  }
- document.addEventListener("DOMContentLoaded",()=>{
-  if(!plugin())return;checkForUpdate();
-  document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible"&&!dialog?.open&&!dismissedThisSession){checkForUpdate();}});
- });
+ function init(){
+  if(!plugin())return;
+  checkForUpdate(true);
+  document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible"&&!dialog?.open&&!dismissedThisSession)checkForUpdate(false);});
+ }
+ if(typeof document!=="undefined")document.addEventListener("DOMContentLoaded",init);
+ if(typeof module!=="undefined"&&module.exports)module.exports={compareVersions,versionFromTag,validDigest,releaseAsset};
 })();
