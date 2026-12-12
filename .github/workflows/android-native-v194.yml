@@ -23,6 +23,7 @@ on:
       - 'tools/playlist_lyrics_metadata_test.js'
       - 'tools/playlist_shuffle_test.js'
       - 'tools/repeat_one_test.js'
+      - 'tools/native_updater_test.js'
       - 'index.html'
       - 'style.css'
       - 'manifest.json'
@@ -72,6 +73,7 @@ jobs:
         run: |
           node --check app.js
           node --check native-updater.js
+          node tools/native_updater_test.js
           node tools/playlist_lyrics_metadata_test.js
           node tools/playlist_shuffle_test.js
           node tools/repeat_one_test.js
