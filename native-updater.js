@@ -174,6 +174,20 @@
      const saved=await native.getSavedDownload();
      if(savedDownloadMatches(saved,activeRelease.version,activeRelease.asset.sha256)){
       activeDownloadId=Number(saved.downloadId);
+      if(saved.status==="successful"){
+       stopPolling();
+       progressNode.style.width="100%";
+       statusNode.textContent="저장된 업데이트 파일의 SHA-256 검증이 확인됐어요. 설치를 진행할 수 있습니다.";
+       actionNode.textContent="설치 진행";actionNode.disabled=false;
+       return;
+      }
+      if(saved.status==="failed"){
+       await native.clearDownload({downloadId:activeDownloadId});
+       activeDownloadId=null;
+       statusNode.textContent="저장된 다운로드가 실패한 상태예요. 다시 다운로드할 수 있습니다.";
+       actionNode.textContent="다시 다운로드";actionNode.disabled=false;
+       return;
+      }
       statusNode.textContent="저장된 다운로드 정보를 복구하고 있어요…";
       return resumeDownload(true);
      }
