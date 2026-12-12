@@ -53,3 +53,18 @@ assert.equal(savedDownloadRecoveryAction({hasDownload:true,downloadId:123,versio
 assert.equal(savedDownloadRecoveryAction({hasDownload:true,downloadId:123,version:"194.5",sha256:digest,status:"running"},"194.5",digest),"resume");
 assert.equal(savedDownloadRecoveryAction({hasDownload:true,downloadId:123,version:"194.4",sha256:digest,status:"successful"},"194.5",digest),null);
 console.log("Native updater recovery action tests passed.");
+
+const fs = require("node:fs");
+const path = require("node:path");
+const updaterSource = fs.readFileSync(path.join(__dirname, "..", "native-updater.js"), "utf8");
+const nativeSource = fs.readFileSync(path.join(__dirname, "..", "native", "android", "MusicUpdaterPlugin.java"), "utf8");
+const installHandler = updaterSource.slice(updaterSource.indexOf("async function startOrInstall()"), updaterSource.indexOf("async function resumeDownload("));
+assert.ok(installHandler.includes("native.installUpdate("), "install action must call the native SHA-256 verifier");
+assert.ok(!installHandler.includes("native.getDownloadStatus("), "DownloadManager status must not gate native APK verification");
+assert.ok(updaterSource.includes('getUpdateDiagnostics'), "updater UI must expose native diagnostics");
+for (const field of ["savedDownloadId", "downloadManager", "apkExists", "apkBytes", "apkSha256Matches", "installPermission"]) {
+  assert.ok(nativeSource.includes('result.put("' + field + '"'), "native diagnostics must report " + field);
+}
+const nativeInstall = nativeSource.slice(nativeSource.indexOf("public void installUpdate("));
+assert.ok(nativeInstall.indexOf('actual.toString().equals(expected)') < nativeInstall.indexOf('getActivity().startActivity(install)'), "APK SHA-256 must be checked before opening the package installer");
+console.log("Native updater verified-file install and diagnostic wiring tests passed.");
