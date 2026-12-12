@@ -5,7 +5,7 @@
  const PLUGIN_NAME="MusicUpdater";
  const EXPECTED_PACKAGE="com.kanghuijun.music.v194";
  const CHECK_INTERVAL=30*60*1000;
- let dismissedThisSession=false, activeDownloadId=null, activeRelease=null, pollHandle=null, dialog=null, lastCheckAt=0, checking=false;
+ let dismissedThisSession=false, activeDownloadId=null, activeRelease=null, pollHandle=null, dialog=null, lastCheckAt=0, checking=false, pollInFlight=false, pollGeneration=0;
  let statusNode=null, progressNode=null, actionNode=null;
  function plugin(){return window.Capacitor?.Plugins?.[PLUGIN_NAME]||null;}
  function compareVersions(a,b){
@@ -21,7 +21,7 @@
   if(!asset||!asset.browser_download_url||!validDigest(asset.digest)||!(Number(asset.size)>0))return null;
   return {...asset,sha256:String(asset.digest).replace(/^sha256:/i,"").toLowerCase()};
  }
- function stopPolling(){if(pollHandle){clearInterval(pollHandle);pollHandle=null;}}
+ function stopPolling(){pollGeneration++;if(pollHandle){clearTimeout(pollHandle);pollHandle=null;}pollInFlight=false;}
  function makeDialog(){
   if(dialog)return;
   const style=document.createElement("style");
@@ -92,34 +92,83 @@
  }
  async function resumeDownload(){
   stopPolling();
-  try{
-   const state=await plugin().getDownloadStatus({downloadId:activeDownloadId});
-   if(state.status==="successful"){progressNode.style.width="100%";statusNode.textContent="다운로드가 완료됐어요. 설치를 진행할 수 있습니다.";actionNode.textContent="설치 진행";actionNode.disabled=false;return;}
-   if(state.status==="failed"){await plugin().clearDownload({downloadId:activeDownloadId});activeDownloadId=null;statusNode.textContent="다운로드에 실패했어요. 다시 다운로드할 수 있습니다.";actionNode.textContent="다시 다운로드";actionNode.disabled=false;return;}
-   actionNode.disabled=true;
-   let missingCount=state.notFound?1:0;
-   statusNode.textContent=state.notFound?"다운로드 등록을 확인하고 있어요…":"다운로드 중…";
-   pollHandle=setInterval(async()=>{
-    try{
-     const current=await plugin().getDownloadStatus({downloadId:activeDownloadId});
-     if(current.notFound){
-      missingCount++;
-      if(missingCount>=10){
-       stopPolling();activeDownloadId=null;
-       statusNode.textContent="다운로드 등록을 확인하지 못했어요. 다시 다운로드를 눌러 재시도해 주세요.";
-       actionNode.textContent="다시 다운로드";actionNode.disabled=false;
-      }else statusNode.textContent="Android 다운로드 관리자에 등록되는 것을 확인하고 있어요…";
-      return;
+  const generation=pollGeneration;
+  const native=plugin();
+  if(!native||activeDownloadId===null||!Number.isSafeInteger(activeDownloadId)){
+   statusNode.textContent="다운로드 정보를 확인할 수 없어요. 다시 다운로드해 주세요.";
+   actionNode.textContent="다시 다운로드";actionNode.disabled=false;activeDownloadId=null;return;
+  }
+  let missingCount=0,delay=1000;
+  const schedule=()=>{
+   if(generation!==pollGeneration||!dialog?.open)return;
+   pollHandle=setTimeout(poll,delay);
+  };
+  const poll=async()=>{
+   if(generation!==pollGeneration||pollInFlight)return;
+   pollInFlight=true;
+   try{
+    const current=await native.getDownloadStatus({downloadId:activeDownloadId});
+    if(generation!==pollGeneration)return;
+    if(current.notFound){
+     missingCount++;
+     if(missingCount>=12){
+      stopPolling();activeDownloadId=null;
+      statusNode.textContent="Android 다운로드 관리자에서 다운로드를 확인하지 못했어요. 다시 다운로드를 눌러 새로 시작할 수 있습니다.";
+      actionNode.textContent="다시 다운로드";actionNode.disabled=false;return;
      }
-     missingCount=0;
-     const total=Number(current.totalBytes)||0,done=Number(current.bytesDownloaded)||0;
-     if(total>0)progressNode.style.width=Math.min(100,done/total*100)+"%";
-     if(current.status==="successful"){stopPolling();progressNode.style.width="100%";statusNode.textContent="다운로드가 완료됐어요. 설치를 진행할 수 있습니다.";actionNode.textContent="설치 진행";actionNode.disabled=false;}
-     else if(current.status==="failed"){stopPolling();await plugin().clearDownload({downloadId:activeDownloadId});activeDownloadId=null;statusNode.textContent="다운로드에 실패했어요. 다시 다운로드할 수 있습니다.";actionNode.textContent="다시 다운로드";actionNode.disabled=false;}
-     else{statusNode.textContent=total>0?"다운로드 중… "+Math.floor(done/total*100)+"%":"업데이트 파일을 다운로드하고 있어요…";}
-    }catch(error){missingCount++;if(missingCount>=10){stopPolling();activeDownloadId=null;statusNode.textContent="다운로드 상태를 확인하지 못했어요. 다시 다운로드를 눌러 재시도해 주세요.";actionNode.textContent="다시 다운로드";actionNode.disabled=false;}console.warn("Music download polling retry:",error);}
-   },1000);
-  }catch(error){activeDownloadId=null;statusNode.textContent="다운로드 등록 상태를 확인하지 못했어요. 다시 다운로드해 주세요.";actionNode.textContent="다시 다운로드";actionNode.disabled=false;console.warn("Music download resume failed:",error);}
+     statusNode.textContent="Android 다운로드 관리자 등록을 확인하고 있어요… ("+missingCount+"/12)";
+     delay=Math.min(3000,1000+missingCount*150);return schedule();
+    }
+    missingCount=0;delay=1000;
+    const total=Number(current.totalBytes)||0,done=Number(current.bytesDownloaded)||0;
+    if(total>0)progressNode.style.width=Math.min(100,done/total*100)+"%";
+    if(current.status==="successful"){
+     stopPolling();progressNode.style.width="100%";
+     statusNode.textContent="다운로드가 완료됐어요. 설치를 진행할 수 있습니다.";
+     actionNode.textContent="설치 진행";actionNode.disabled=false;return;
+    }
+    if(current.status==="failed"){
+     stopPolling();
+     await native.clearDownload({downloadId:activeDownloadId});
+     activeDownloadId=null;
+     statusNode.textContent="다운로드에 실패했어요. 다시 다운로드할 수 있습니다.";
+     actionNode.textContent="다시 다운로드";actionNode.disabled=false;return;
+    }
+    statusNode.textContent=total>0?"다운로드 중… "+Math.floor(done/total*100)+"%":"업데이트 파일을 다운로드하고 있어요…";
+    schedule();
+   }catch(error){
+    if(generation!==pollGeneration)return;
+    missingCount++;
+    console.warn("Music download polling retry:",error);
+    if(missingCount>=12){
+     stopPolling();activeDownloadId=null;
+     statusNode.textContent="다운로드 상태 확인에 실패했어요. 다시 다운로드를 눌러 재시도해 주세요.";
+     actionNode.textContent="다시 다운로드";actionNode.disabled=false;return;
+    }
+    statusNode.textContent="다운로드 상태를 다시 확인하고 있어요… ("+missingCount+"/12)";
+    delay=Math.min(3000,1000+missingCount*150);schedule();
+   }finally{pollInFlight=false;}
+  };
+  try{
+   const state=await native.getDownloadStatus({downloadId:activeDownloadId});
+   if(state.status==="successful"){
+    progressNode.style.width="100%";statusNode.textContent="다운로드가 완료됐어요. 설치를 진행할 수 있습니다.";
+    actionNode.textContent="설치 진행";actionNode.disabled=false;return;
+   }
+   if(state.status==="failed"){
+    await native.clearDownload({downloadId:activeDownloadId});activeDownloadId=null;
+    statusNode.textContent="다운로드에 실패했어요. 다시 다운로드할 수 있습니다.";
+    actionNode.textContent="다시 다운로드";actionNode.disabled=false;return;
+   }
+   actionNode.disabled=true;
+   statusNode.textContent=state.notFound?"Android 다운로드 관리자 등록을 확인하고 있어요…":"다운로드 중…";
+   schedule();
+  }catch(error){
+   console.warn("Music download resume failed:",error);
+   activeDownloadId=null;
+   statusNode.textContent="다운로드 상태를 확인하지 못했어요. 다시 다운로드해 주세요.";
+   actionNode.textContent="다시 다운로드";actionNode.disabled=false;
+  }
  }
  function init(){
   if(!plugin())return;
