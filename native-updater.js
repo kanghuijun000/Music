@@ -5,7 +5,7 @@
  const PLUGIN_NAME="MusicUpdater";
  const EXPECTED_PACKAGE="com.kanghuijun.music.v194";
  const CHECK_INTERVAL=30*60*1000;
- let dismissedThisSession=false, activeDownloadId=null, activeRelease=null, pollHandle=null, dialog=null, lastCheckAt=0, checking=false, pollInFlight=false, pollGeneration=0;
+ let dismissedThisSession=false, activeDownloadId=null, activeRelease=null, pollHandle=null, dialog=null, lastCheckAt=0, checking=false, pollInFlight=false, pollGeneration=0, restoringAfterResume=false;
  let statusNode=null, progressNode=null, actionNode=null;
  function plugin(){return window.Capacitor?.Plugins?.[PLUGIN_NAME]||null;}
  function compareVersions(a,b){
@@ -238,10 +238,51 @@
    actionNode.textContent="파일 검증 후 설치";actionNode.disabled=false;
   }
  }
+ async function restoreAfterExternalInstaller(){
+  if(restoringAfterResume||!dialog?.open||!activeRelease||activeDownloadId===null)return;
+  restoringAfterResume=true;
+  try{
+   const native=plugin();
+   if(!native)return;
+   const saved=await native.getSavedDownload();
+   const recovery=savedDownloadRecoveryAction(saved,activeRelease.version,activeRelease.asset.sha256);
+   if(recovery==="install"){
+    activeDownloadId=Number(saved.downloadId);
+    stopPolling();progressNode.style.width="100%";
+    statusNode.textContent="Android 설치 화면에서 돌아왔어요. 설치를 취소했다면 아래 버튼을 눌러 설치 화면을 다시 열 수 있습니다.";
+    actionNode.textContent="설치 화면 다시 열기";actionNode.disabled=false;return;
+   }
+   if(recovery==="resume"){
+    activeDownloadId=Number(saved.downloadId);
+    await resumeDownload();return;
+   }
+   if(recovery==="retry"){
+    await native.clearDownload({downloadId:Number(saved.downloadId)});
+    activeDownloadId=null;progressNode.style.width="0%";
+    statusNode.textContent="저장된 다운로드가 실패했어요. 다시 다운로드할 수 있습니다.";
+    actionNode.textContent="다시 다운로드";actionNode.disabled=false;return;
+   }
+   if(!saved?.hasDownload){
+    activeDownloadId=null;progressNode.style.width="0%";
+    statusNode.textContent="저장된 업데이트 파일을 찾지 못했어요. 다시 다운로드할 수 있습니다.";
+    actionNode.textContent="다시 다운로드";actionNode.disabled=false;
+   }
+  }catch(error){
+   console.warn("Music updater resume reconciliation failed:",error);
+   statusNode.textContent="앱으로 돌아온 뒤 업데이트 상태를 다시 확인하지 못했어요. 버튼을 눌러 재시도할 수 있습니다.";
+   actionNode.disabled=false;
+  }finally{restoringAfterResume=false;}
+ }
+ function handleAppResume(){
+  if(dialog?.open)restoreAfterExternalInstaller();
+  else if(!dismissedThisSession)checkForUpdate(false);
+ }
  function init(){
   if(!plugin())return;
   checkForUpdate(true);
-  document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible"&&!dialog?.open&&!dismissedThisSession)checkForUpdate(false);});
+  document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")handleAppResume();});
+  const appPlugin=window.Capacitor?.Plugins?.App;
+  if(appPlugin?.addListener)appPlugin.addListener("appStateChange",state=>{if(state?.isActive)handleAppResume();});
  }
  if(typeof document!=="undefined")document.addEventListener("DOMContentLoaded",init);
  if(typeof module!=="undefined"&&module.exports)module.exports={compareVersions,versionFromTag,validDigest,releaseAsset,savedDownloadMatches,savedDownloadRecoveryAction};
