@@ -54,6 +54,7 @@
      "savedVersion="+d.savedVersion,
      "savedSha256Prefix="+d.savedSha256Prefix,
      "downloadManager="+d.downloadManager,
+     "downloadManagerError="+(d.downloadManagerError||"none"),
      "downloadStatus="+d.downloadStatus,
      "downloadReason="+d.downloadReason,
      "downloadBytes="+d.bytesDownloaded+"/"+d.totalBytes,
