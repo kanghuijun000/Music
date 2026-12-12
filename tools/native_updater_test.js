@@ -1,0 +1,41 @@
+"use strict";
+const assert = require("node:assert/strict");
+const { compareVersions, versionFromTag, validDigest, releaseAsset } = require("../native-updater.js");
+
+assert.equal(compareVersions("194.1", "194"), 1);
+assert.equal(compareVersions("194.10", "194.2"), 1);
+assert.equal(compareVersions("195", "194.99"), 1);
+assert.equal(compareVersions("194.1", "194.1.0"), 0);
+assert.equal(compareVersions("194", "194.1"), -1);
+
+assert.equal(versionFromTag("v194.1"), "194.1");
+assert.equal(versionFromTag("195"), "195");
+assert.equal(versionFromTag("v194.1-beta"), null);
+assert.equal(versionFromTag("latest"), null);
+
+const digest = "a".repeat(64);
+assert.equal(validDigest(digest), true);
+assert.equal(validDigest("sha256:" + digest), true);
+assert.equal(validDigest("a".repeat(63)), false);
+assert.equal(validDigest("z".repeat(64)), false);
+
+const validRelease = {
+  tag_name: "v194.1",
+  draft: false,
+  prerelease: false,
+  assets: [{
+    name: "Music-v194.1.apk",
+    browser_download_url: "https://github.com/kanghuijun000/Music/releases/download/v194.1/Music-v194.1.apk",
+    digest: "sha256:" + digest,
+    size: 123456
+  }]
+};
+assert.equal(releaseAsset(validRelease, "194.1").sha256, digest);
+assert.equal(releaseAsset({ ...validRelease, prerelease: true }, "194.1"), null);
+assert.equal(releaseAsset({ ...validRelease, draft: true }, "194.1"), null);
+assert.equal(releaseAsset({ ...validRelease, tag_name: "v194.2" }, "194.1"), null);
+assert.equal(releaseAsset({ ...validRelease, assets: [{ ...validRelease.assets[0], digest: null }] }, "194.1"), null);
+assert.equal(releaseAsset({ ...validRelease, assets: [{ ...validRelease.assets[0], size: 0 }] }, "194.1"), null);
+assert.equal(releaseAsset({ ...validRelease, assets: [{ ...validRelease.assets[0], name: "other.apk" }] }, "194.1"), null);
+
+console.log("Native updater version, release asset, and digest validation tests passed.");

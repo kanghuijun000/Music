@@ -1,5 +1,5 @@
 const CACHE_PREFIX="music-pwa-";
-const CACHE_VERSION="native-japanese-readings-20261209-1";
+const CACHE_VERSION="native-update-check-20261212-1";
 const CACHE_NAME=CACHE_PREFIX+CACHE_VERSION;
 const APP_SHELL=[
  "./",
@@ -7,6 +7,7 @@ const APP_SHELL=[
  "./install.html",
  "./style.css",
  "./app.js?v=japanese-pronunciation-v194-20261209-1",
+ "./native-updater.js",
  "./japanese-pronunciation-worker.js",
  "./vendor/kuromoji.js",
  "./vendor/kuromoji-dict/base.dat",

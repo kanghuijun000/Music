@@ -1597,7 +1597,7 @@ function setLyricsDiagnostics(entries,summary){
 // Japanese lyric pronunciation is an optional display layer.
 // It never edits lyricState, provider data, or the existing synced-lyric cache.
 const JAPANESE_PRONUNCIATION_CACHE_KEY="music_jp_pronunciation_cache_v1";
-const JAPANESE_PRONUNCIATION_VERSION="kuromoji-0.1.2-ko-v12-yoru-line-context";
+const JAPANESE_PRONUNCIATION_VERSION="kuromoji-0.1.2-ko-v13-track-context";
 const japanesePronunciationCache=new Map();
 let japanesePronunciationCacheLoaded=false;
 function hasJapaneseKana(value){return /[ぁ-ゖァ-ヺーｦ-ﾟ]/u.test(String(value||"").normalize("NFKC"));}
@@ -1623,7 +1623,7 @@ let japaneseTokenizerWorker=null;
 let japaneseTokenizerRequestId=0;
 const japanesePronunciationTasks=new Set();
 const japaneseTokenizerRequests=new Map();
-function requestJapaneseTokens(line){
+function requestJapaneseTokens(line,contextBefore="",contextAfter=""){
  return new Promise((resolve,reject)=>{
   try{
    if(typeof Worker!=="function")throw new Error("Web Worker is unavailable");
@@ -1653,16 +1653,16 @@ function requestJapaneseTokens(line){
    // Keep the request alive long enough for both attempts to finish.
    },100000);
    japaneseTokenizerRequests.set(id,{resolve,reject,timer});
-   japaneseTokenizerWorker.postMessage({id,line:String(line||"")});
+   japaneseTokenizerWorker.postMessage({id,line:String(line||""),contextBefore:String(contextBefore||""),contextAfter:String(contextAfter||"")});
   }catch(error){reject(error);}
  });
 }
-function requestJapaneseTokensWithRetry(line){
- return requestJapaneseTokens(line).catch(firstError=>{
+function requestJapaneseTokensWithRetry(line,contextBefore="",contextAfter=""){
+ return requestJapaneseTokens(line,contextBefore,contextAfter).catch(firstError=>{
   // A transient worker crash or dictionary initialization failure gets one
   // fresh request; never leave a lyric permanently without a second attempt.
   console.warn("Retrying Japanese pronunciation tokenization:",firstError?.message||firstError);
-  return requestJapaneseTokens(line);
+  return requestJapaneseTokens(line,contextBefore,contextAfter);
  });
 }
 function loadJapanesePronunciationCache(){
@@ -1751,7 +1751,12 @@ function convertJapaneseLyricLine(tokenizer,line){
  }
  const tokens=tokenizer.tokenize(source);
  if(!Array.isArray(tokens)||!tokens.length)return null;
- const hasFutariReading=/二人(?!称)/u.test(source);
+ const hasPersonCounter=/[一二三四五六七八九十]+人(?!称)/u.test(source);
+ const personCounterReadings=Object.freeze({
+  "一人":"ヒトリ","二人":"フタリ","三人":"サンニン","四人":"ヨニン",
+  "五人":"ゴニン","六人":"ロクニン","七人":"シチニン","八人":"ハチニン",
+  "九人":"キュウニン","十人":"ジュウニン"
+ });
  const hasImaTonari=/今隣/u.test(source);
  const hasFutariImaReading=/二人\s*今/u.test(source);
  const hasYoruNiKakedashiteReading=/今[、，,]?\s*夜に駆け出していく/u.test(source);
@@ -1776,12 +1781,16 @@ function convertJapaneseLyricLine(tokenizer,line){
   if((hasFutariImaReading||hasYoruNiKakedashiteReading)&&surface==="今"){readingSequence+="イマ";continue;}
   if(hasAsuReading&&surface==="明日"){readingSequence+="アス";continue;}
   if(hasAsuReading&&surface==="明"&&nextSurface==="日"){readingSequence+="アス";tokenIndex++;continue;}
-  if(hasFutariReading&&surface==="二人"){
-   readingSequence+="フタリ";
+  // Japanese human-counting compounds form a productive counter class.
+  // Resolve the conventional readings by counter grammar, not by song-specific
+  // lyric exceptions; exclude 一人称 (first-person pronoun).
+  if(hasPersonCounter&&personCounterReadings[surface]){
+   readingSequence+=personCounterReadings[surface];
    continue;
   }
-  if(hasFutariReading&&surface==="二"&&nextSurface==="人"){
-   readingSequence+="フタリ";tokenIndex++;continue;
+  if(hasPersonCounter&&personCounterReadings[surface+nextSurface]){
+   readingSequence+=personCounterReadings[surface+nextSurface];
+   tokenIndex++;continue;
   }
   if(hasKimiReading&&surface==="君"){
    readingSequence+="キミ";continue;
@@ -1806,7 +1815,7 @@ function convertJapaneseLyricLine(tokenizer,line){
  if(!pronunciation||/[ぁ-ゖァ-ヺー一-龯々〆ヵヶ]/u.test(pronunciation))return null;
  return /[가-힣]/u.test(pronunciation)?pronunciation:null;
 }
-function attachJapanesePronunciation(row,line,videoId,requestToken){
+function attachJapanesePronunciation(row,line,videoId,requestToken,contextBefore="",contextAfter=""){
  const cached=getCachedJapanesePronunciation(line,videoId);
  const append=pronunciation=>{
   // Lyric rows are recreated whenever the three-line window advances.
@@ -1826,7 +1835,7 @@ function attachJapanesePronunciation(row,line,videoId,requestToken){
   const direct=convertJapaneseLyricLine(null,line);
   if(direct){saveJapanesePronunciation(line,direct,videoId);append(direct);return;}
  }
- const task=requestJapaneseTokensWithRetry(line).then(tokens=>{
+ const task=requestJapaneseTokensWithRetry(line,contextBefore,contextAfter).then(tokens=>{
   // Cache valid work even if the lyric row was replaced while the worker ran.
   if(currentVideoId!==videoId||lyricLoadToken!==requestToken)return;
   const pronunciation=convertJapaneseLyricLine({tokenize:()=>tokens},line);if(!pronunciation)return;
@@ -1903,7 +1912,7 @@ function renderLyrics(){
   row.dataset.lyricSource=item.text;
   row.textContent=item.text;
   el.lyricsView.append(row);
-  if(hasJapaneseText(item.text,currentLyricsTrack?.title||""))attachJapanesePronunciation(row,item.text,currentVideoId,lyricLoadToken);
+  if(hasJapaneseText(item.text,currentLyricsTrack?.title||""))attachJapanesePronunciation(row,item.text,currentVideoId,lyricLoadToken,lyricState.lines[i-1]?.text||"",lyricState.lines[i+1]?.text||"");
  }
  lyricRenderedLinesRef=lyricState.lines;
  recordPlaybackAuditRender(index,current);

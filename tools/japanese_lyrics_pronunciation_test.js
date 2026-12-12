@@ -200,6 +200,24 @@ async function verifyRealKuromoji(){
   kuromoji.builder({dicPath:dictionaryPath}).build((error,value)=>error?reject(error):resolve(value));
  });
  const real={tokenize(line){return tokenizer.tokenize(line);}};
+ // Verify that actual Kuromoji positions can isolate a lyric row from its
+ // neighboring rows without assigning a cross-boundary token's full reading.
+ const before="君が",target="一人で歩く",after="夜の道",separator="\n";
+ const contextualInput=before+separator+target+separator+after;
+ const targetStart=before.length+separator.length+1,targetEnd=targetStart+target.length;
+ const contextualTokens=tokenizer.tokenize(contextualInput).flatMap(token=>{
+  const start=Number(token.word_position);if(!Number.isFinite(start)||start<1)return [];
+  const tokenStart=start-1,tokenEnd=tokenStart+String(token.surface_form||"").length;
+  if(tokenEnd<=targetStart-1||tokenStart>=targetEnd-1)return [];
+  const crosses=tokenStart<targetStart-1||tokenEnd>targetEnd-1;
+  const surface=crosses?contextualInput.slice(Math.max(tokenStart,targetStart-1),Math.min(tokenEnd,targetEnd-1)):String(token.surface_form||"");
+  return [{surface_form:surface,reading:crosses?"*":String(token.reading||""),pos:String(token.pos||"")}];
+ });
+ assert.equal(contextualTokens.map(token=>token.surface_form).join(""),target,
+  "contextual tokenizer must return only the exact requested lyric row");
+ console.log("CONTEXTUAL_HITORI_TOKENS",JSON.stringify(contextualTokens));
+ assert.equal(context.convertJapaneseLyricLine({tokenize:()=>contextualTokens},target),"히토리데아루쿠",
+  "the generic human-counter rule must render 一人 without a song-specific exception");
  console.log("YOASOBI_REAL_KUROMOJI_TOKENS",JSON.stringify(tokenizer.tokenize("二人今夜に駆け出していく").map(token=>({surface:token.surface_form,reading:token.reading,pos:token.pos}))));
  const cases=[
   ["雪が降る","유키가후루"],
@@ -219,3 +237,22 @@ async function verifyRealKuromoji(){
  console.log("PASS: real Kuromoji dictionary, whole-track Japanese detection, localized back-number title parsing, kana and kanji readings.");
 }
 Promise.all([verifyRealKuromoji(),verifyCrossVideoRecovery()]).catch(error=>{console.error(error);process.exitCode=1;});
+
+
+// The native worker must use the same adjacent-line context contract as PWA,
+// while retaining the locally bundled dictionary as its first-choice source.
+const nativeWorkerSource=fs.readFileSync("japanese-pronunciation-worker.js","utf8");
+assert.ok(nativeWorkerSource.includes('const separator="\\n";'),
+ "native worker must use an actual newline separator between adjacent lyric rows");
+assert.ok(nativeWorkerSource.includes("contextBefore")&&nativeWorkerSource.includes("contextAfter"),
+ "native worker must receive previous and next lyric lines");
+assert.ok(nativeWorkerSource.includes("tokenizer.tokenize(input).flatMap")&&nativeWorkerSource.includes("token.word_position"),
+ "native worker must tokenize contextual text and isolate the requested lyric row");
+assert.ok(nativeWorkerSource.includes("overlapsBoundary")&&nativeWorkerSource.includes('reading:overlapsBoundary?"*":'),
+ "native worker must not assign a whole-word reading to a fragment crossing lyric-row boundaries");
+assert.ok(nativeWorkerSource.includes("./vendor/kuromoji.js")&&nativeWorkerSource.includes("./vendor/kuromoji-dict/"),
+ "native worker must keep its bundled Kuromoji assets ahead of CDN fallback");
+assert.ok(source.includes("lyricState.lines[i-1]?.text")&&source.includes("lyricState.lines[i+1]?.text"),
+ "native timed lyrics must pass adjacent lyric context");
+assert.ok(source.includes("kuromoji-0.1.2-ko-v13-track-context"),
+ "native pronunciation cache must invalidate isolated-line readings");
