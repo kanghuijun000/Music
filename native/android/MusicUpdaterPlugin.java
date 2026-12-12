@@ -37,6 +37,17 @@ public class MusicUpdaterPlugin extends Plugin {
         return getContext().getSharedPreferences(PREFS, Context.MODE_PRIVATE);
     }
 
+    // Normalize bridge values because Capacitor may expose numeric arguments as Integer, Long, or String.
+    private long getLongArgument(PluginCall call, String key, long fallback) {
+        Object value = call.getData().opt(key);
+        if (value instanceof Number) return ((Number) value).longValue();
+        if (value instanceof String) {
+            try { return Long.parseLong(((String) value).trim()); }
+            catch (NumberFormatException ignored) { return fallback; }
+        }
+        return fallback;
+    }
+
     private File apkFile() {
         File folder = getContext().getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS);
         return folder == null ? null : new File(folder, APK_NAME);
@@ -301,9 +312,10 @@ public class MusicUpdaterPlugin extends Plugin {
 
     @PluginMethod
     public void getDownloadStatus(PluginCall call) {
-        long id = call.getLong("downloadId", -1L);
-        if (id < 0 || id != prefs().getLong(KEY_ID, -1L)) {
-            call.reject("저장된 업데이트와 일치하지 않는 다운로드 ID입니다.");
+        long id = getLongArgument(call, "downloadId", -1L);
+        long savedId = prefs().getLong(KEY_ID, -1L);
+        if (id < 0 || id != savedId) {
+            call.reject("다운로드 ID 불일치(requested=" + id + ", saved=" + savedId + ").");
             return;
         }
         DownloadManager manager = (DownloadManager) getContext().getSystemService(Context.DOWNLOAD_SERVICE);
