@@ -309,7 +309,10 @@ jobs:
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose "$apk"
           AAPT="$ANDROID_HOME/build-tools/35.0.0/aapt"
           "$AAPT" dump permissions "$apk" | grep -F 'android.permission.REQUEST_INSTALL_PACKAGES'
-          "$AAPT" dump xmltree "$apk" AndroidManifest.xml | grep -F 'com.kanghuijun.music.v194.updater.fileprovider'
+          MANIFEST_TREE="$("$AAPT" dump xmltree "$apk" AndroidManifest.xml)"
+          printf '%s\n' "$MANIFEST_TREE" | grep -F 'com.kanghuijun.music.v194.fileprovider"'
+          printf '%s\n' "$MANIFEST_TREE" | grep -F 'com.kanghuijun.music.v194.updater.fileprovider"'
+          test "$(printf '%s\n' "$MANIFEST_TREE" | grep -cF 'com.kanghuijun.music.v194.updater.fileprovider"')" -eq 1
           "$AAPT" dump resources "$apk" | grep -F 'music_update_file_paths'
           unzip -p "$apk" classes.dex | strings | grep -F 'MusicUpdaterPlugin'
           CERT_SHA="$("$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --print-certs "$apk" | sed -n 's/.*certificate SHA-256 digest: //p' | head -1 | tr -d ':[:space:]' | tr '[:upper:]' '[:lower:]')"
