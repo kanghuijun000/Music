@@ -33,6 +33,11 @@ public class MusicUpdaterPlugin extends Plugin {
     private static final String KEY_ID = "download_id";
     private static final String KEY_VERSION = "download_version";
     private static final String KEY_SHA256 = "download_sha256";
+    private static final String KEY_INSTALL_STATUS = "install_status";
+    private static final String KEY_INSTALL_SESSION = "install_session";
+    private static final String KEY_INSTALL_MESSAGE = "install_message";
+    private static final String KEY_CONFIRMATION_URI = "install_confirmation_uri";
+    private static final String KEY_CONFIRMATION_LAUNCHED = "install_confirmation_launched";
     private static final Pattern VERSION = Pattern.compile("\\d+(?:\\.\\d+)*");
     private static final Pattern RELEASE_PATH = Pattern.compile(
             "^/kanghuijun000/Music/releases/download/v(\\d+(?:\\.\\d+)*)/Music-v\\1\\.apk$");
@@ -171,12 +176,53 @@ public class MusicUpdaterPlugin extends Plugin {
             result.put("apkSha256Matches", !actual.isEmpty() && actual.equals(expected));
             result.put("installPermission", Build.VERSION.SDK_INT < 26
                     || getContext().getPackageManager().canRequestPackageInstalls());
+            result.put("installStatus", prefs().getString(KEY_INSTALL_STATUS, "none"));
+            result.put("installSessionId", prefs().getInt(KEY_INSTALL_SESSION, -1));
+            result.put("installMessage", prefs().getString(KEY_INSTALL_MESSAGE, ""));
         } catch (Exception error) {
             result.put("diagnosticError", error.getClass().getSimpleName());
         } finally {
             if (cursor != null) cursor.close();
         }
         call.resolve(result);
+    }
+
+    @PluginMethod
+    public void getInstallStatus(PluginCall call) {
+        JSObject result = new JSObject();
+        String status = prefs().getString(KEY_INSTALL_STATUS, "none");
+        result.put("status", status);
+        result.put("sessionId", prefs().getInt(KEY_INSTALL_SESSION, -1));
+        result.put("message", prefs().getString(KEY_INSTALL_MESSAGE, ""));
+        result.put("hasConfirmationIntent", !prefs().getString(KEY_CONFIRMATION_URI, "").isEmpty());
+        result.put("confirmationLaunched", prefs().getBoolean(KEY_CONFIRMATION_LAUNCHED, false));
+        call.resolve(result);
+    }
+
+    @PluginMethod
+    public void launchPendingInstallConfirmation(PluginCall call) {
+        String status = prefs().getString(KEY_INSTALL_STATUS, "none");
+        String raw = prefs().getString(KEY_CONFIRMATION_URI, "");
+        if (!"pending_user_action".equals(status) || raw.isEmpty()) {
+            call.reject("열 수 있는 Android 설치 확인 화면이 없습니다.");
+            return;
+        }
+        try {
+            Intent confirmation = Intent.parseUri(raw, Intent.URI_INTENT_SCHEME);
+            if (getActivity() == null || getActivity().isFinishing()) {
+                call.reject("Music이 화면에 표시된 상태에서 다시 시도해 주세요.");
+                return;
+            }
+            getActivity().startActivity(confirmation);
+            prefs().edit().putBoolean(KEY_CONFIRMATION_LAUNCHED, true).apply();
+            androidx.core.app.NotificationManagerCompat.from(getContext())
+                    .cancel(prefs().getInt(KEY_INSTALL_SESSION, -1));
+            JSObject result = new JSObject();
+            result.put("launched", true);
+            call.resolve(result);
+        } catch (Exception error) {
+            call.reject("Android 설치 확인 화면을 열지 못했습니다.", error);
+        }
     }
 
     @PluginMethod
@@ -467,6 +513,13 @@ public class MusicUpdaterPlugin extends Plugin {
                 if (Build.VERSION.SDK_INT >= 31) pendingFlags |= PendingIntent.FLAG_MUTABLE;
                 PendingIntent statusIntent = PendingIntent.getBroadcast(
                         getContext(), sessionId, callback, pendingFlags);
+                prefs().edit()
+                        .putString(KEY_INSTALL_STATUS, "committing")
+                        .putInt(KEY_INSTALL_SESSION, sessionId)
+                        .putString(KEY_INSTALL_MESSAGE, "")
+                        .remove(KEY_CONFIRMATION_URI)
+                        .putBoolean(KEY_CONFIRMATION_LAUNCHED, false)
+                        .apply();
                 session.commit(statusIntent.getIntentSender());
 
                 JSObject result = new JSObject();
