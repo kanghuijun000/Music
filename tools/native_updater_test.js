@@ -90,7 +90,7 @@ assert.ok(updaterSource.includes('if(result==="unavailable")lastCheckAt=0'), "al
 assert.ok(updaterSource.includes("withTimeout(native.getAppInfo(),10000"), "native app-info bridge calls must have a bounded timeout");
 assert.ok(updaterSource.includes("withTimeout(native.getInstallStatus(),10000"), "native install-status bridge calls must have a bounded timeout");
 assert.ok(updaterSource.includes("withTimeout(fetch(API"), "GitHub release lookup must have a bounded timeout");
-assert.ok(updaterSource.includes('if(!version)return "unavailable";'), "malformed GitHub release tags must not be reported as an up-to-date app");
+assert.ok(updaterSource.includes('if(!version){flushPendingCompletionNotice();return "unavailable";}'), "malformed GitHub release tags must not be reported as an up-to-date app");
 assert.ok(updaterSource.includes('console.warn("Music manual update check failed:"'), "unexpected manual-check exceptions must produce visible recovery feedback");
 assert.ok(updaterSource.includes("lastCheckAt=0;console.warn(\"Music update check unavailable:\""), "failed checks must release the retry throttle");
 assert.ok(!updaterSource.includes("manualCheckRequested"), "manual checks must not be deferred into an unobserved fire-and-forget retry");
