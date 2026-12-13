@@ -262,8 +262,8 @@ jobs:
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
-          MERGE_COMMIT_MESSAGE: ${{ github.event.head_commit.message || '' }}
         run: |
+          MERGE_COMMIT_MESSAGE="$(jq -r '.head_commit.message // ""' "$GITHUB_EVENT_PATH")"
           if [[ "$GITHUB_EVENT_NAME" == "push" && "$MERGE_COMMIT_MESSAGE" == "Merge pull request #"* ]]; then
             latest_patch="$(gh release list --json tagName --limit 100 | jq -r '.[].tagName | select(test("^v194\\.[0-9]+$")) | sub("^v194\\."; "")' | sort -n | tail -1)"
             latest_patch="${latest_patch:-8}"
