@@ -10,6 +10,7 @@ on:
     branches:
       - native-v194
       - fix/native-contextual-pronunciation-v194
+      - fix/updater-device-diagnostics
       - feature/native-auto-update-v194
       - feature/native-auto-update-v194-retry
     tags:
@@ -264,8 +265,9 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           MERGE_COMMIT_MESSAGE="$(jq -r '.head_commit.message // ""' "$GITHUB_EVENT_PATH")"
-          if [[ "$GITHUB_EVENT_NAME" == "push" && "$MERGE_COMMIT_MESSAGE" == "Merge pull request #"* ]]; then
-            latest_patch="$(gh release list --json tagName --limit 100 | jq -r '.[].tagName | select(test("^v194\\.[0-9]+$")) | sub("^v194\\."; "")' | sort -n | tail -1)"
+          if [[ "$GITHUB_EVENT_NAME" == "push" && "$GITHUB_REF" == "refs/heads/fix/native-contextual-pronunciation-v194" && "$MERGE_COMMIT_MESSAGE" == "Merge pull request #"* ]]; then
+            existing_patches="$(gh api --paginate "repos/${GITHUB_REPOSITORY}/git/matching-refs/tags/v194." --jq '.[].ref | select(test("^refs/tags/v194\\.[0-9]+$")) | sub("^refs/tags/v194\\."; "")')"
+            latest_patch="$(printf '%s\\n' "$existing_patches" | sort -n | tail -1)"
             latest_patch="${latest_patch:-8}"
             next_patch="$((latest_patch + 1))"
             echo "MUSIC_VERSION=194.$next_patch" >> "$GITHUB_ENV"
@@ -377,7 +379,7 @@ jobs:
           retention-days: 30
 
       - name: Publish versioned GitHub Release
-        if: startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'push' && startsWith(github.event.head_commit.message, 'Merge pull request #'))
+        if: startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'push' && github.ref == 'refs/heads/fix/native-contextual-pronunciation-v194' && startsWith(github.event.head_commit.message, 'Merge pull request #'))
         uses: softprops/action-gh-release@v2
         with:
           tag_name: v${{ env.MUSIC_VERSION }}
