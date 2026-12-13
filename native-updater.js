@@ -6,7 +6,7 @@
  const EXPECTED_PACKAGE="com.kanghuijun.music.v194";
  const CHECK_INTERVAL=30*60*1000;
  const DEFERRED_UPDATE_KEY="music_update_deferred_version_v1";
- let dismissedThisSession=false, activeDownloadId=null, activeRelease=null, pollHandle=null, dialog=null, lastCheckAt=0, checking=false, pollInFlight=false, pollGeneration=0, restoringAfterResume=false;
+ let dismissedThisSession=false, activeDownloadId=null, activeRelease=null, pollHandle=null, dialog=null, lastCheckAt=0, checking=false, manualCheckRequested=false, pollInFlight=false, pollGeneration=0, restoringAfterResume=false;
  let statusNode=null, progressNode=null, actionNode=null, installActionInProgress=false, completionDialog=null, completionNoticeShownVersion="";
  function plugin(){return window.Capacitor?.Plugins?.[PLUGIN_NAME]||null;}
  function compareVersions(a,b){
@@ -224,10 +224,11 @@
    if(activeDownloadId!==null)await resumeDownload();
    return "update_available";
   }catch(error){console.warn("Music update check unavailable:",error);return "unavailable";}
-  finally{checking=false;}
+  finally{checking=false;if(manualCheckRequested){manualCheckRequested=false;manualCheckForUpdates();}}
  }
  async function manualCheckForUpdates(){
   dismissedThisSession=false;lastCheckAt=0;
+  if(checking){manualCheckRequested=true;return "checking";}
   const result=await checkForUpdate(true);
   if(result==="latest")window.alert("현재 Music은 최신 버전입니다.");
   else if(result==="unavailable")window.alert("업데이트 정보를 확인하지 못했어요. 잠시 후 다시 시도해 주세요.");
@@ -543,9 +544,10 @@
   if(!dismissedThisSession)checkForUpdate(false);
  }
  function init(){
-  if(!plugin())return;
-  window.MusicUpdater={checkForUpdates:manualCheckForUpdates};
   const manualButton=document.getElementById("manualUpdateCheckButton");
+  if(!plugin())return;
+  if(manualButton)manualButton.style.display="";
+  window.MusicUpdater={checkForUpdates:manualCheckForUpdates};
   manualButton?.addEventListener("click",()=>{if(dialog?.open)dialog.close();const settings=document.getElementById("settingsDialog");if(settings?.open)settings.close();manualCheckForUpdates();});
   checkForUpdate(false);
   document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")handleAppResume();});
