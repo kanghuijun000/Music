@@ -47,7 +47,8 @@ public class MusicInstallStatusReceiver extends BroadcastReceiver {
             Intent confirmation = getConfirmationIntent(intent);
             if (confirmation == null) {
                 edit.putString(KEY_STATUS, "pending_user_action_missing_intent")
-                        .remove(KEY_CONFIRMATION_URI);
+                        .remove(KEY_CONFIRMATION_URI)
+                        .putBoolean(KEY_CONFIRMATION_LAUNCHED, false);
             } else {
                 String confirmationUri = confirmation.toUri(Intent.URI_INTENT_SCHEME);
                 edit.putString(KEY_STATUS, "pending_user_action")
@@ -58,9 +59,11 @@ public class MusicInstallStatusReceiver extends BroadcastReceiver {
                 return;
             }
         } else if (status == PackageInstaller.STATUS_SUCCESS) {
-            edit.putString(KEY_STATUS, "success").remove(KEY_CONFIRMATION_URI);
+            edit.putString(KEY_STATUS, "success").remove(KEY_CONFIRMATION_URI)
+                    .putBoolean(KEY_CONFIRMATION_LAUNCHED, false);
         } else {
-            edit.putString(KEY_STATUS, "failure").remove(KEY_CONFIRMATION_URI);
+            edit.putString(KEY_STATUS, "failure").remove(KEY_CONFIRMATION_URI)
+                    .putBoolean(KEY_CONFIRMATION_LAUNCHED, false);
         }
         edit.commit();
         if (status != PackageInstaller.STATUS_PENDING_USER_ACTION) {
