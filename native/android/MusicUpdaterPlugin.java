@@ -215,7 +215,8 @@ public class MusicUpdaterPlugin extends Plugin {
         }
         try {
             Intent confirmation = Intent.parseUri(raw, Intent.URI_INTENT_SCHEME);
-            if (getActivity() == null || getActivity().isFinishing()) {
+            if (getActivity() == null || getActivity().isFinishing()
+                    || getActivity().isDestroyed() || !getActivity().hasWindowFocus()) {
                 call.reject("Music이 화면에 표시된 상태에서 다시 시도해 주세요.");
                 return;
             }
