@@ -111,6 +111,9 @@ assert.ok(nativeSource.includes("uri.getPort() != -1 || uri.getUserInfo() != nul
 assert.ok(nativeSource.includes('result.put("url", url)'), "saved download recovery must return the validated source URL");
 assert.ok(nativeSource.includes("KEY_INSTALL_VERSION"), "installer status must retain the pending release version across process restarts");
 assert.ok(nativeSource.includes("KEY_INSTALL_SHA256"), "installer status must retain the pending release digest across process restarts");
+assert.ok(nativeSource.includes('"permission_required"'), "unknown-source permission state must replace stale success state");
+assert.ok(updaterSource.includes('install.status==="permission_required"'), "permission settings return must restore the retry action");
+assert.ok(updaterSource.includes("compareVersions(app.versionName,activeRelease.version)>=0"), "success callback must be checked against the actually installed version");
 assert.ok(updaterSource.includes("savedMatchesPending"), "cold-start recovery must not pair a pending session with a different APK");
 assert.ok(updaterSource.includes("failed-install download reconciliation failed"), "install validation failures must reconcile cleared or replaced download records");
 assert.ok(updaterSource.includes("activeDownloadId=null"), "cleared download records must not leave a stale ID blocking a fresh download");
