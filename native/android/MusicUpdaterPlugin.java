@@ -179,6 +179,9 @@ public class MusicUpdaterPlugin extends Plugin {
                     || getContext().getPackageManager().canRequestPackageInstalls());
             result.put("installStatus", prefs().getString(KEY_INSTALL_STATUS, "none"));
             result.put("installSessionId", prefs().getInt(KEY_INSTALL_SESSION, -1));
+            result.put("installVersion", prefs().getString(KEY_INSTALL_VERSION, ""));
+            String installSha = prefs().getString(KEY_INSTALL_SHA256, "");
+            result.put("installSha256Prefix", installSha.length() >= 12 ? installSha.substring(0, 12) : installSha);
             result.put("installMessage", prefs().getString(KEY_INSTALL_MESSAGE, ""));
         } catch (Exception error) {
             result.put("diagnosticError", error.getClass().getSimpleName());
