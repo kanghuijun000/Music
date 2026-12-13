@@ -163,7 +163,7 @@
  }
  function checkForUpdate(force){
   if(checkPromise)return checkPromise;
-  checkPromise=performUpdateCheck(force).finally(()=>{checkPromise=null;});
+  checkPromise=performUpdateCheck(force).then(result=>{if(result==="unavailable")lastCheckAt=0;return result;}).finally(()=>{checkPromise=null;});
   return checkPromise;
  }
  async function performUpdateCheck(force){
