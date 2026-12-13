@@ -1,12 +1,17 @@
 "use strict";
 const assert = require("node:assert/strict");
-const { compareVersions, versionFromTag, validDigest, releaseAsset, savedDownloadMatches, savedDownloadRecoveryAction } = require("../native-updater.js");
+const { compareVersions, versionFromTag, validDigest, releaseAsset, savedDownloadMatches, savedDownloadRecoveryAction, isInstallVersionActive } = require("../native-updater.js");
 
 assert.equal(compareVersions("194.1", "194"), 1);
 assert.equal(compareVersions("194.10", "194.2"), 1);
 assert.equal(compareVersions("195", "194.99"), 1);
 assert.equal(compareVersions("194.1", "194.1.0"), 0);
 assert.equal(compareVersions("194", "194.1"), -1);
+
+assert.equal(isInstallVersionActive("194.9", {status:"success",version:"194.9"}), true);
+assert.equal(isInstallVersionActive("194.8", {status:"success",version:"194.9"}), false);
+assert.equal(isInstallVersionActive("194.9", {status:"failure",version:"194.9"}), false);
+assert.equal(isInstallVersionActive("194.10", {status:"success",version:"194.9"}), false);
 
 assert.equal(versionFromTag("v194.1"), "194.1");
 assert.equal(versionFromTag("195"), "195");
@@ -63,6 +68,9 @@ assert.ok(installHandler.includes("native.installUpdate("), "install action must
 assert.ok(!installHandler.includes("native.getDownloadStatus("), "DownloadManager status must not gate native APK verification");
 assert.ok(updaterSource.includes('getUpdateDiagnostics'), "updater UI must expose native diagnostics");
 assert.ok(updaterSource.includes("restoreAfterExternalInstaller"), "updater must reconcile state after returning from Android installer");
+assert.ok(updaterSource.includes("showInstallCompleteNotice"), "updater must show a post-install completion notice");
+assert.ok(updaterSource.includes("isInstallVersionActive(current,install)"), "completion notice must require exact installed-version confirmation");
+assert.ok(updaterSource.includes("music_update_complete_notice_seen_"), "completion notice must not repeat after acknowledgement");
 assert.ok(updaterSource.includes('document.visibilityState==="visible")handleAppResume()'), "visibility resume must restore the updater dialog state");
 assert.ok(updaterSource.includes('appPlugin.addListener("appStateChange"'), "native app resume must restore the updater dialog state");
 assert.ok(updaterSource.includes('native.getDownloadStatus({downloadId:Number(d.savedDownloadId)})'), "diagnostics must probe the exact status bridge used by updater polling");
@@ -94,6 +102,9 @@ assert.ok(receiverSource.includes("PackageInstaller.STATUS_PENDING_USER_ACTION")
 assert.ok(receiverSource.includes("KEY_CONFIRMATION_URI"), "pending confirmation intent must be persisted for foreground recovery");
 assert.ok(receiverSource.includes("edit.commit()"), "installer callback state must be durably saved before receiver exit");
 assert.ok(receiverSource.includes("postConfirmationNotification"), "pending confirmation must be surfaced through a notification");
+assert.ok(receiverSource.includes("postInstallCompleteNotification"), "successful installation must surface a relaunch notification");
+assert.ok(receiverSource.includes("Music 업데이트 완료"), "success notification must clearly identify completed update");
+assert.ok(receiverSource.includes("getLaunchIntentForPackage"), "success notification must reopen Music when tapped");
 assert.ok(receiverSource.includes("sessionId != currentSession"), "late callbacks from older sessions must not overwrite the active install state");
 assert.ok(receiverSource.includes("cancel(sessionId)"), "terminal installer callbacks must clear stale notifications");
 assert.ok(receiverSource.includes('putBoolean(KEY_CONFIRMATION_LAUNCHED, false)'), "terminal installer states must clear the previous confirmation-launched marker");
