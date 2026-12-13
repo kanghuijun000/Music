@@ -6,7 +6,7 @@
  const EXPECTED_PACKAGE="com.kanghuijun.music.v194";
  const CHECK_INTERVAL=30*60*1000;
  const DEFERRED_UPDATE_KEY="music_update_deferred_version_v1";
- let dismissedThisSession=false, activeDownloadId=null, activeRelease=null, pollHandle=null, dialog=null, lastCheckAt=0, checking=false, checkPromise=null, checkPromiseForce=false, initRetryTimer=null, automaticRetryTimer=null, initAttempts=0, automaticRetryCount=0, initialized=false, pollInFlight=false, pollGeneration=0, restoringAfterResume=false, pendingCompletionNoticeVersion="";
+ let dismissedThisSession=false, activeDownloadId=null, activeRelease=null, pollHandle=null, dialog=null, lastCheckAt=0, checking=false, checkPromise=null, checkPromiseForce=false, initRetryTimer=null, automaticRetryTimer=null, initAttempts=0, automaticRetryCount=0, initialized=false, pollInFlight=false, pollGeneration=0, restoringAfterResume=false, pendingCompletionNoticeVersion="", pendingUpdateDialog=null;
  let statusNode=null, progressNode=null, actionNode=null, installActionInProgress=false, completionDialog=null, completionNoticeShownVersion="";
  let updaterPlugin=null;
  function plugin(){
@@ -157,7 +157,15 @@
    try{localStorage.setItem(key,"1");}catch(storageError){}
    completionDialog.close();
   });
-  completionDialog.addEventListener("close",()=>{completionDialog.remove();completionDialog=null;});
+  completionDialog.addEventListener("close",()=>{
+   completionDialog.remove();completionDialog=null;
+   if(pendingUpdateDialog){
+    const pending=pendingUpdateDialog;pendingUpdateDialog=null;pendingCompletionNoticeVersion="";
+    setTimeout(()=>showDialog(pending.release,pending.version,pending.asset),0);
+   }else if(pendingCompletionNoticeVersion){
+    setTimeout(flushPendingCompletionNotice,0);
+   }
+  });
   completionDialog.showModal();
  }
  function showDialog(release,version,asset){
@@ -166,6 +174,7 @@
   dialog.querySelector("#musicUpdateNotes").textContent=localizeReleaseNotes(release.body,version);
   statusNode.textContent="‘지금 업데이트’를 누르면 다운로드가 시작됩니다. 완료 후 Android 설치 화면에서 ‘설치’를 눌러 주세요.";
   progressNode.style.width="0%";actionNode.textContent="지금 업데이트";actionNode.disabled=false;
+  if(completionDialog?.open){pendingUpdateDialog={release,version,asset};return;}
   if(!dialog.open)dialog.showModal();
  }
  function checkForUpdate(force){
@@ -192,7 +201,7 @@
    const install=await withTimeout(native.getInstallStatus(),10000,"설치 상태 확인");
    // Android keeps the last PackageInstaller result in SharedPreferences across launches.
    // A confirmed success is informational only: it must never short-circuit release lookup.
-   if(isInstallVersionActive(current,install))pendingCompletionNoticeVersion=String(install.version||"");
+   if(isInstallVersionActive(current,install))pendingCompletionNoticeVersion=completionDialog?.open?"":String(install.version||"");
    if(install.status==="success"&&install.version&&compareVersions(current,install.version)<0){
     console.warn("Music updater: stale Android success state does not match the installed app version; continuing release lookup.");
    }
