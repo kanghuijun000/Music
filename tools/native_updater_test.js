@@ -85,6 +85,7 @@ assert.ok(initSource.includes("startAutomaticCheck();"), "app startup must autom
 assert.ok(updaterSource.includes("scheduleAutomaticRetry"), "transient startup failures must trigger bounded automatic retries");
 assert.ok(updaterSource.includes("automaticRetryCount>=3"), "automatic retry attempts must be bounded");
 assert.ok(updaterSource.includes("checkPromise=performUpdateCheck(force).finally"), "automatic and manual checks must share one in-flight request instead of silently dropping a manual request");
+assert.ok(updaterSource.includes('checkPromise=performUpdateCheck(force).then(result=>{if(result==="unavailable")lastCheckAt=0;return result;})'), "all unavailable results, including invalid release metadata, must release the retry throttle");
 assert.ok(updaterSource.includes("withTimeout(native.getAppInfo(),10000"), "native app-info bridge calls must have a bounded timeout");
 assert.ok(updaterSource.includes("withTimeout(native.getInstallStatus(),10000"), "native install-status bridge calls must have a bounded timeout");
 assert.ok(updaterSource.includes("withTimeout(fetch(API"), "GitHub release lookup must have a bounded timeout");
