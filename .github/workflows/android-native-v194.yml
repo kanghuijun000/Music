@@ -380,7 +380,7 @@ jobs:
           retention-days: 30
 
       - name: Publish versioned GitHub Release
-        if: startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'push' && github.ref == 'refs/heads/fix/native-contextual-pronunciation-v194' && startsWith(github.event.head_commit.message, 'Merge pull request #'))
+        if: "${{ startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'push' && github.ref == 'refs/heads/fix/native-contextual-pronunciation-v194' && startsWith(github.event.head_commit.message, 'Merge pull request #')) }}"
         uses: softprops/action-gh-release@v2
         with:
           tag_name: v${{ env.MUSIC_VERSION }}
