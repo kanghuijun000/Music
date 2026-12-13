@@ -69,6 +69,9 @@
      "apkSha256Prefix="+d.apkSha256Prefix,
      "apkSha256Matches="+d.apkSha256Matches,
      "installPermission="+d.installPermission,
+     "installStatus="+(d.installStatus||"none"),
+     "installSessionId="+(d.installSessionId??"none"),
+     "installMessage="+(d.installMessage||"none"),
      "diagnosticError="+(d.diagnosticError||"none")
     ].join("\n");
     const notes=dialog.querySelector("#musicUpdateNotes");notes.textContent=report;
@@ -94,6 +97,27 @@
    const app=await native.getAppInfo();
    if(app.packageName!==EXPECTED_PACKAGE)throw new Error("앱 패키지가 예상과 다릅니다.");
    const current=String(app.versionName||"194").replace(/^v/i,"");
+   const install=await native.getInstallStatus();
+   if(install.status==="pending_user_action"){
+    activeDownloadId=Number((await native.getSavedDownload()).downloadId);
+    stopPolling();progressNode.style.width="100%";
+    if(!install.confirmationLaunched){
+     try{await native.launchPendingInstallConfirmation();}
+     catch(error){console.warn("Music installer foreground handoff failed:",error);}
+    }
+    statusNode.textContent=install.confirmationLaunched
+     ?"Android 설치 화면에서 돌아왔습니다. 설치를 취소했다면 아래 버튼으로 다시 열 수 있습니다."
+     :"Android 설치 확인 화면을 준비했습니다. 알림을 누르거나 아래 버튼을 눌러 진행해 주세요.";
+    actionNode.textContent="설치 화면 다시 열기";actionNode.disabled=false;return;
+   }
+   if(install.status==="failure"){
+    stopPolling();statusNode.textContent="Android 설치가 완료되지 않았습니다. 기존 앱은 유지됩니다. 다시 시도할 수 있습니다.";
+    actionNode.textContent="설치 다시 시도";actionNode.disabled=false;return;
+   }
+   if(install.status==="success"){
+    stopPolling();statusNode.textContent="Android에서 설치 완료를 확인했습니다. 새 버전으로 다시 열어 주세요.";
+    actionNode.textContent="설치 완료";actionNode.disabled=true;return;
+   }
    const saved=await native.getSavedDownload();
    if(saved?.hasDownload&&saved.version&&compareVersions(current,saved.version)>=0){
     await native.clearDownload({downloadId:saved.downloadId});activeDownloadId=null;
@@ -114,6 +138,35 @@
   }catch(error){console.warn("Music update check unavailable:",error);}
   finally{checking=false;}
  }
+ async function waitForInstallerStatus(native,sessionId){
+  for(let attempt=0;attempt<30;attempt++){
+   const state=await native.getInstallStatus();
+   if(Number(state.sessionId)===Number(sessionId)){
+    if(state.status==="pending_user_action"){
+     try{
+      const opened=await native.launchPendingInstallConfirmation();
+      statusNode.textContent=opened?.launched
+       ?"Android 설치 확인 화면을 열었습니다. 화면에서 설치를 진행해 주세요. 취소하면 기존 Music은 유지됩니다."
+       :"설치 확인 알림을 보냈습니다. 알림을 눌러 설치를 진행해 주세요.";
+     }catch(error){
+      statusNode.textContent="설치 확인 요청은 도착했지만 화면을 열지 못했습니다. 알림을 확인하거나 앱 화면에서 다시 시도해 주세요.";
+     }
+     actionNode.textContent="설치 화면 다시 열기";actionNode.disabled=false;return "pending";
+    }
+    if(state.status==="success"){
+     statusNode.textContent="Android에서 설치 완료를 확인했습니다. Music을 다시 열어 새 버전을 확인해 주세요.";
+     actionNode.textContent="설치 완료";actionNode.disabled=true;return "success";
+    }
+    if(state.status==="failure"){
+     statusNode.textContent="Android 설치가 완료되지 않았습니다. 기존 앱은 유지됩니다. 아래 버튼으로 다시 시도할 수 있습니다.";
+     actionNode.textContent="설치 다시 시도";actionNode.disabled=false;return "failure";
+    }
+   }
+   await new Promise(resolve=>setTimeout(resolve,400));
+  }
+  statusNode.textContent="설치 요청은 전달됐지만 Android의 확인 응답을 아직 받지 못했습니다. 잠시 후 상태를 다시 확인해 주세요.";
+  actionNode.textContent="설치 상태 다시 확인";actionNode.disabled=false;return "timeout";
+ }
  async function startOrInstall(){
   const native=plugin();if(!native||!activeRelease||actionNode.disabled)return;
   actionNode.disabled=true;
@@ -125,13 +178,23 @@
     if(!Number.isSafeInteger(activeDownloadId)||activeDownloadId<0)throw new Error("다운로드 ID가 올바르지 않습니다.");
     await resumeDownload();return;
    }
+   const priorInstall=await native.getInstallStatus();
+   if(priorInstall.status==="pending_user_action"){
+    const opened=await native.launchPendingInstallConfirmation();
+    statusNode.textContent=opened?.launched
+     ?"Android 설치 확인 화면을 다시 열었습니다. 화면에서 설치를 진행해 주세요."
+     :"설치 확인 화면을 열지 못했습니다. Music 화면에서 다시 시도해 주세요.";
+    actionNode.textContent="설치 화면 다시 열기";actionNode.disabled=false;return;
+   }
+   if(priorInstall.status==="committing"){
+    await waitForInstallerStatus(native,priorInstall.sessionId);return;
+   }
    // The native installer checks the saved ID and exact release SHA-256 itself.
    // Do not block that authoritative file check on DownloadManager's status row.
    statusNode.textContent="다운로드 파일의 무결성을 확인하고 설치 화면을 여는 중이에요…";
    const result=await native.installUpdate({downloadId:activeDownloadId,sha256:activeRelease.asset.sha256});
    if(result.permissionRequired){statusNode.textContent="Android 설정 화면이 열렸습니다. ‘이 출처 허용’ 또는 ‘이 앱에서 허용’을 켠 뒤 Music으로 돌아와 ‘설치 다시 시도’를 눌러 주세요.";actionNode.textContent="설치 다시 시도";actionNode.disabled=false;return;}
-   statusNode.textContent="Android 설치 화면이 열렸습니다. 화면 아래쪽의 ‘설치’를 눌러 업데이트를 완료해 주세요. 취소하면 기존 앱이 유지됩니다.";
-   actionNode.textContent="설치 화면 다시 열기";actionNode.disabled=false;
+   await waitForInstallerStatus(native,result.installerSessionId);
   }catch(error){statusNode.textContent="업데이트를 진행하지 못했어요. 기존 앱은 그대로 사용할 수 있습니다. 다시 시도해 주세요.";console.warn("Music update failed:",error);actionNode.disabled=false;}
  }
  async function resumeDownload(recoveryAttempt=false){
