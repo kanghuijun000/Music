@@ -180,16 +180,6 @@ jobs:
           notification_permission = '<uses-permission android:name="android.permission.POST_NOTIFICATIONS" />'
           if notification_permission not in xml:
               xml = xml.replace("<application", notification_permission + "\n    <application", 1)
-          provider = f'''<provider
-              android:name="androidx.core.content.FileProvider"
-              android:authorities="{package}.updater.fileprovider"
-              android:exported="false"
-              android:grantUriPermissions="true">
-              <meta-data android:name="android.support.FILE_PROVIDER_PATHS"
-                  android:resource="@xml/music_update_file_paths" />
-          </provider>'''
-          if "music_update_file_paths" not in xml:
-              xml = xml.replace("</application>", provider + "\n    </application>", 1)
           receiver = '<receiver android:name="' + package + '.MusicInstallStatusReceiver" android:enabled="true" android:exported="false" />'
           if "MusicInstallStatusReceiver" not in xml:
               xml = xml.replace("</application>", receiver + "\n    </application>", 1)
@@ -203,13 +193,6 @@ jobs:
           if "MusicInstallConfirmationActivity" not in xml:
               xml = xml.replace("</application>", confirmation_activity + "\n    </application>", 1)
           manifest.write_text(xml)
-          paths = Path("android/app/src/main/res/xml")
-          paths.mkdir(parents=True, exist_ok=True)
-          (paths / "music_update_file_paths.xml").write_text('''<?xml version="1.0" encoding="utf-8"?>
-          <paths xmlns:android="http://schemas.android.com/apk/res/android">
-              <external-files-path name="music_update_downloads" path="Download/" />
-          </paths>
-          ''')
           print("Registered MusicUpdater native plugin and secure APK FileProvider")
           PY
 
@@ -332,12 +315,9 @@ jobs:
           "$AAPT" dump permissions "$apk" | grep -F 'android.permission.REQUEST_INSTALL_PACKAGES'
           MANIFEST_TREE="$("$AAPT" dump xmltree "$apk" AndroidManifest.xml)"
           printf '%s\n' "$MANIFEST_TREE" | grep -F 'com.kanghuijun.music.v194.fileprovider"'
-          printf '%s\n' "$MANIFEST_TREE" | grep -F 'com.kanghuijun.music.v194.updater.fileprovider"'
           printf '%s\n' "$MANIFEST_TREE" | grep -F 'com.kanghuijun.music.v194.MusicInstallStatusReceiver"'
           printf '%s\n' "$MANIFEST_TREE" | grep -F 'com.kanghuijun.music.v194.MusicInstallConfirmationActivity"'
           printf '%s\n' "$MANIFEST_TREE" | grep -F 'android.permission.POST_NOTIFICATIONS'
-          test "$(printf '%s\n' "$MANIFEST_TREE" | grep -cF 'com.kanghuijun.music.v194.updater.fileprovider"')" -eq 1
-          "$AAPT" dump resources "$apk" | grep -F 'music_update_file_paths'
           unzip -p "$apk" classes.dex | strings | grep -F 'MusicUpdaterPlugin'
           unzip -p "$apk" classes.dex | strings | grep -F 'MusicInstallStatusReceiver'
           CERT_SHA="$("$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --print-certs "$apk" | sed -n 's/.*certificate SHA-256 digest: //p' | head -1 | tr -d ':[:space:]' | tr '[:upper:]' '[:lower:]')"
