@@ -257,6 +257,24 @@ jobs:
           print("Verified all default Android launcher foreground vectors were removed")
           PY
 
+      - name: Select release version for merged native updates
+        id: version
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [[ "$GITHUB_EVENT_NAME" == "push" && "$GITHUB_EVENT_HEAD_COMMIT_MESSAGE" == "Merge pull request #"* ]]; then
+            latest_patch="$(gh release list --json tagName --limit 100 | jq -r '.[].tagName | select(test("^v194\\.[0-9]+$")) | sub("^v194\\."; "")' | sort -n | tail -1)"
+            latest_patch="${latest_patch:-8}"
+            next_patch="$((latest_patch + 1))"
+            echo "MUSIC_VERSION=194.$next_patch" >> "$GITHUB_ENV"
+            echo "Selected automatic release version: 194.$next_patch"
+          elif [[ "$GITHUB_REF" == refs/tags/v* ]]; then
+            echo "MUSIC_VERSION=${GITHUB_REF_NAME#v}" >> "$GITHUB_ENV"
+          else
+            echo "MUSIC_VERSION=194" >> "$GITHUB_ENV"
+          fi
+
       - name: Configure stable v194 signing and version
         run: |
           echo "$MUSIC_V194_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/music-v194-release.keystore"
@@ -266,7 +284,7 @@ jobs:
           import os, re
           p = Path("android/app/build.gradle")
           s = p.read_text()
-          version_name = os.environ.get("GITHUB_REF_NAME", "v194")
+          version_name = os.environ.get("MUSIC_VERSION", "194")
           match = re.fullmatch(r"v?(\d+(?:\.\d+)*)", version_name)
           if not match:
               version_name = "194"
@@ -358,11 +376,12 @@ jobs:
           retention-days: 30
 
       - name: Publish versioned GitHub Release
-        if: startsWith(github.ref, 'refs/tags/v')
+        if: startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'push' && startsWith(github.event.head_commit.message, 'Merge pull request #'))
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: ${{ github.ref_name }}
-          name: Music ${{ github.ref_name }}
+          tag_name: v${{ env.MUSIC_VERSION }}
+          target_commitish: ${{ github.sha }}
+          name: Music v${{ env.MUSIC_VERSION }}
           files: Music-v${{ env.MUSIC_VERSION }}.apk
           fail_on_unmatched_files: true
           generate_release_notes: true
