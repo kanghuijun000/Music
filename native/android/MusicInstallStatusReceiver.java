@@ -25,6 +25,7 @@ public class MusicInstallStatusReceiver extends BroadcastReceiver {
     static final String KEY_CONFIRMATION_LAUNCHED = "install_confirmation_launched";
     static final String CHANNEL_ID = "music_app_updates";
     static final String EXTRA_CONFIRMATION_URI = "music_confirmation_uri";
+    static final String EXTRA_CONFIRMATION_INTENT = "music_confirmation_intent";
 
     @Override
     public void onReceive(Context context, Intent intent) {
@@ -49,7 +50,7 @@ public class MusicInstallStatusReceiver extends BroadcastReceiver {
                         .putString(KEY_CONFIRMATION_URI, confirmationUri)
                         .putBoolean(KEY_CONFIRMATION_LAUNCHED, false);
                 edit.apply();
-                postConfirmationNotification(context, sessionId, confirmationUri);
+                postConfirmationNotification(context, sessionId, confirmationUri, confirmation);
                 return;
             }
         } else if (status == PackageInstaller.STATUS_SUCCESS) {
@@ -68,7 +69,7 @@ public class MusicInstallStatusReceiver extends BroadcastReceiver {
         return callback.getParcelableExtra(Intent.EXTRA_INTENT);
     }
 
-    private void postConfirmationNotification(Context context, int sessionId, String confirmationUri) {
+    private void postConfirmationNotification(Context context, int sessionId, String confirmationUri, Intent confirmation) {
         if (Build.VERSION.SDK_INT >= 33
                 && ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS)
                 != PackageManager.PERMISSION_GRANTED) return;
@@ -89,6 +90,7 @@ public class MusicInstallStatusReceiver extends BroadcastReceiver {
         Intent open = new Intent(context, MusicInstallConfirmationActivity.class);
         open.setAction(context.getPackageName() + ".OPEN_INSTALL_CONFIRMATION");
         open.putExtra(EXTRA_CONFIRMATION_URI, confirmationUri);
+        open.putExtra(EXTRA_CONFIRMATION_INTENT, confirmation);
         open.putExtra("music_install_session_id", sessionId);
         open.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
         int flags = PendingIntent.FLAG_UPDATE_CURRENT;
