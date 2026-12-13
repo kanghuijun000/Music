@@ -380,6 +380,7 @@ jobs:
           echo "MUSIC_VERSION=$VERSION" >> "$GITHUB_ENV"
 
       - name: Prepare concise Korean release notes
+        id: release_notes
         if: "${{ startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'push' && github.ref == 'refs/heads/fix/native-contextual-pronunciation-v194') }}"
         shell: bash
         run: |
@@ -399,6 +400,9 @@ jobs:
           files = os.environ.get("CHANGED_FILES", "").splitlines()
           subjects = os.environ.get("SUBJECTS", "").splitlines()
           app_files = [p for p in files if p and not p.startswith(("native/android/release-tests/", ".github/"))]
+          is_test_release = any(p.startswith("native/android/release-tests/") for p in files)
+          with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as output:
+              output.write("publish_release=" + ("true" if app_files or is_test_release else "false") + "\\n")
           if not app_files:
               notes = ["- 업데이트 알림 및 설치 과정 테스트", "- 앱 기능 변경사항 없음"]
           else:
@@ -442,7 +446,7 @@ jobs:
           retention-days: 30
 
       - name: Publish versioned GitHub Release
-        if: "${{ startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'push' && github.ref == 'refs/heads/fix/native-contextual-pronunciation-v194') }}"
+        if: "${{ startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'push' && github.ref == 'refs/heads/fix/native-contextual-pronunciation-v194' && steps.release_notes.outputs.publish_release == 'true') }}"
         uses: softprops/action-gh-release@v2
         with:
           tag_name: v${{ env.MUSIC_VERSION }}
