@@ -154,6 +154,7 @@ assert.ok(workflowSource.includes("android.permission.POST_NOTIFICATIONS"), "And
 assert.ok(workflowSource.includes("Select release version for merged native updates"), "merged native PRs must select the next release version automatically");
 assert.ok(workflowSource.includes("git/matching-refs/tags/v194."), "automatic release versioning must inspect existing tags to avoid collisions");
 assert.ok(workflowSource.includes("fix/updater-device-diagnostics"), "the updater PR head branch must trigger CI validation on pushes");
+assert.ok(workflowSource.includes("ready_for_review"), "marking a draft PR ready must trigger the native CI workflow");
 assert.ok(workflowSource.includes("github.ref == 'refs/heads/fix/native-contextual-pronunciation-v194'"), "automatic release publication must be restricted to the native target branch");
 assert.ok(workflowSource.includes("MERGE_COMMIT_MESSAGE"), "automatic releases must be limited to merge commits");
 assert.ok(workflowSource.includes("version_name = os.environ.get(\"MUSIC_VERSION\", \"194\")"), "Android versionName must use the selected release version");
