@@ -140,6 +140,10 @@
      statusNode.textContent="Android 설치가 완료되지 않았습니다. 기존 앱은 유지됩니다. 아래 버튼으로 다시 시도할 수 있습니다.";
      actionNode.textContent="설치 다시 시도";actionNode.disabled=false;return "failure";
     }
+    if(state.status==="pending_user_action_missing_intent"){
+     statusNode.textContent="Android가 설치 확인 요청을 보냈지만 확인 화면 정보를 전달하지 않았습니다. 다시 시도해 주세요.";
+     actionNode.textContent="설치 다시 시도";actionNode.disabled=false;return "failure";
+    }
    }
    await new Promise(resolve=>setTimeout(resolve,400));
   }
@@ -167,6 +171,14 @@
    }
    if(priorInstall.status==="committing"){
     await waitForInstallerStatus(native,priorInstall.sessionId);return;
+   }
+   if(priorInstall.status==="success"){
+    statusNode.textContent="Android에서 설치 완료를 확인했습니다. Music을 다시 열어 새 버전을 확인해 주세요.";
+    actionNode.textContent="설치 완료";actionNode.disabled=true;return;
+   }
+   if(priorInstall.status==="pending_user_action_missing_intent"){
+    statusNode.textContent="Android가 설치 확인 요청을 보냈지만 확인 화면 정보를 전달하지 않았습니다. 다시 시도해 주세요.";
+    actionNode.textContent="설치 다시 시도";actionNode.disabled=false;return;
    }
    // The native installer checks the saved ID and exact release SHA-256 itself.
    // Do not block that authoritative file check on DownloadManager's status row.
@@ -289,13 +301,14 @@
    const install=await native.getInstallStatus();
    if(install.status==="pending_user_action"){
     stopPolling();progressNode.style.width="100%";
-    if(!install.confirmationLaunched){
-     try{await native.launchPendingInstallConfirmation();}
+    let launched=!!install.confirmationLaunched;
+    if(!launched){
+     try{const result=await native.launchPendingInstallConfirmation();launched=!!result?.launched;}
      catch(error){console.warn("Music installer foreground handoff failed:",error);}
     }
-    statusNode.textContent=install.confirmationLaunched
+    statusNode.textContent=launched
      ?"Android 설치 화면에서 돌아왔습니다. 설치를 취소했다면 아래 버튼으로 다시 열 수 있습니다."
-     :"Android 설치 확인 화면을 준비했습니다. 알림을 누르거나 아래 버튼을 눌러 진행해 주세요.";
+     :"Android 설치 확인 알림을 확인하거나 아래 버튼을 눌러 진행해 주세요.";
     actionNode.textContent="설치 화면 다시 열기";actionNode.disabled=false;return;
    }
    if(install.status==="failure"){
