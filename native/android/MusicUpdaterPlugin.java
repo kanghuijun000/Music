@@ -523,6 +523,18 @@ public class MusicUpdaterPlugin extends Plugin {
 
             if (Build.VERSION.SDK_INT >= 26
                     && !getContext().getPackageManager().canRequestPackageInstalls()) {
+                boolean permissionStateSaved = prefs().edit()
+                        .putString(KEY_INSTALL_STATUS, "permission_required")
+                        .putString(KEY_INSTALL_VERSION, expectedVersion)
+                        .putString(KEY_INSTALL_SHA256, expected)
+                        .putString(KEY_INSTALL_MESSAGE, "UNKNOWN_SOURCE_PERMISSION_REQUIRED")
+                        .remove(KEY_CONFIRMATION_URI)
+                        .putBoolean(KEY_CONFIRMATION_LAUNCHED, false)
+                        .commit();
+                if (!permissionStateSaved) {
+                    call.reject("설치 권한 상태를 저장하지 못했습니다. 다시 시도해 주세요.");
+                    return;
+                }
                 Intent settings = new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
                         Uri.parse("package:" + getContext().getPackageName()));
                 getActivity().startActivity(settings);
