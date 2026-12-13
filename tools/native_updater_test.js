@@ -83,6 +83,7 @@ assert.ok(nativeInstall.includes("expectedVersion.equals(archive.versionName)"),
 assert.ok(nativeInstall.includes("archiveVersionCode <= installedVersionCode"), "APK versionCode must be newer than the installed app");
 assert.ok(nativeInstall.includes("setRequireUserAction(PackageInstaller.SessionParams.USER_ACTION_REQUIRED)"), "Android 12+ must explicitly request user confirmation");
 assert.ok(nativeInstall.includes("installer.abandonSession(sessionId)"), "partially-created sessions must be abandoned if opening fails");
+assert.ok(nativeSource.includes("!getActivity().hasWindowFocus()"), "foreground confirmation fallback must not attempt a background activity launch");
 assert.ok(!nativeInstall.includes("Intent.ACTION_VIEW") && !nativeInstall.includes("Intent.ACTION_INSTALL_PACKAGE"), "APK installation must not use generic or deprecated install intents");
 const receiverSource = fs.readFileSync(path.join(__dirname, "..", "native", "android", "MusicInstallStatusReceiver.java"), "utf8");
 assert.ok(receiverSource.includes("PackageInstaller.STATUS_PENDING_USER_ACTION"), "PackageInstaller user-confirmation callback must be handled");
@@ -109,6 +110,7 @@ assert.ok(nativeSource.includes("KEY_INSTALL_STATUS, \"committing\""), "native b
 assert.ok(updaterSource.includes("waitForInstallerStatus"), "JavaScript must wait for the PackageInstaller result callback");
 assert.ok(updaterSource.includes("native.getInstallStatus()"), "JavaScript must reconcile asynchronous installer results");
 assert.ok(updaterSource.includes("pending_user_action_missing_intent"), "JavaScript must surface malformed installer callbacks instead of pretending success");
+assert.ok(updaterSource.includes('install.status==="committing"'), "app resume must preserve and display an in-progress installer session");
 assert.ok(updaterSource.includes('priorInstall.status==="success"'), "JavaScript must not start another session after a confirmed install");
 const workflowSource = fs.readFileSync(path.join(__dirname, "..", ".github", "workflows", "android-native-v194.yml"), "utf8");
 assert.ok(workflowSource.includes("MusicInstallStatusReceiver.java"), "Android build must compile the PackageInstaller callback receiver");
