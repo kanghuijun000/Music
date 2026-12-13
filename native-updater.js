@@ -6,7 +6,7 @@
  const EXPECTED_PACKAGE="com.kanghuijun.music.v194";
  const CHECK_INTERVAL=30*60*1000;
  const DEFERRED_UPDATE_KEY="music_update_deferred_version_v1";
- let dismissedThisSession=false, activeDownloadId=null, activeRelease=null, pollHandle=null, dialog=null, lastCheckAt=0, checking=false, checkPromise=null, initRetryTimer=null, initAttempts=0, initialized=false, pollInFlight=false, pollGeneration=0, restoringAfterResume=false;
+ let dismissedThisSession=false, activeDownloadId=null, activeRelease=null, pollHandle=null, dialog=null, lastCheckAt=0, checking=false, checkPromise=null, initRetryTimer=null, automaticRetryTimer=null, initAttempts=0, automaticRetryCount=0, initialized=false, pollInFlight=false, pollGeneration=0, restoringAfterResume=false;
  let statusNode=null, progressNode=null, actionNode=null, installActionInProgress=false, completionDialog=null, completionNoticeShownVersion="";
  let updaterPlugin=null;
  function plugin(){
@@ -564,6 +564,24 @@
   }
   if(!dismissedThisSession)checkForUpdate(false);
  }
+ function scheduleAutomaticRetry(){
+  if(automaticRetryCount>=3||automaticRetryTimer)return;
+  automaticRetryCount++;
+  automaticRetryTimer=setTimeout(async()=>{
+   automaticRetryTimer=null;
+   try{
+    const result=await checkForUpdate(false);
+    if(result==="unavailable")scheduleAutomaticRetry();
+    else automaticRetryCount=0;
+   }catch(error){console.warn("Music automatic update retry failed:",error);scheduleAutomaticRetry();}
+  },5000*automaticRetryCount);
+ }
+ function startAutomaticCheck(){
+  checkForUpdate(false).then(result=>{
+   if(result==="unavailable")scheduleAutomaticRetry();
+   else automaticRetryCount=0;
+  }).catch(error=>{console.warn("Music automatic update startup check failed:",error);scheduleAutomaticRetry();});
+ }
  function init(){
   if(initialized)return;
   let native=null;
@@ -578,7 +596,7 @@
   if(manualButton)manualButton.style.display="";
   window.MusicUpdater={checkForUpdates:manualCheckForUpdates};
   manualButton?.addEventListener("click",()=>{if(dialog?.open)dialog.close();const settings=document.getElementById("settingsDialog");if(settings?.open)settings.close();manualCheckForUpdates();});
-  checkForUpdate(false);
+  startAutomaticCheck();
   document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")handleAppResume();});
   const appPlugin=window.Capacitor?.Plugins?.App;
   if(appPlugin?.addListener)appPlugin.addListener("appStateChange",state=>{if(state?.isActive)handleAppResume();});
