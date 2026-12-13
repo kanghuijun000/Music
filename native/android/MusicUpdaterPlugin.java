@@ -443,13 +443,19 @@ public class MusicUpdaterPlugin extends Plugin {
     }
 
     @PluginMethod
-    public void installUpdate(PluginCall call) {
+    public synchronized void installUpdate(PluginCall call) {
         long id = getLongArgument(call, "downloadId", -1L);
         String expected = call.getString("sha256", "").toLowerCase(Locale.US);
         if (id < 0 || id != prefs().getLong(KEY_ID, -1L)
                 || !Pattern.matches("[a-f0-9]{64}", expected)
                 || !expected.equals(prefs().getString(KEY_SHA256, ""))) {
             call.reject("업데이트 검증 정보가 저장된 다운로드와 일치하지 않습니다.");
+            return;
+        }
+        String currentInstallStatus = prefs().getString(KEY_INSTALL_STATUS, "none");
+        if ("committing".equals(currentInstallStatus)
+                || "pending_user_action".equals(currentInstallStatus)) {
+            call.reject("이미 진행 중인 Android 설치 요청이 있습니다. 기존 설치 화면을 먼저 확인해 주세요.");
             return;
         }
 
