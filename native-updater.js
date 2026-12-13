@@ -252,8 +252,15 @@
   dismissedThisSession=false;lastCheckAt=0;
   clearTimeout(automaticRetryTimer);automaticRetryTimer=null;automaticRetryCount=0;
 
-  let result=await checkForUpdate(true);
-  if(result==="deferred"||result==="checking")result=await checkForUpdate(true);
+  let result;
+  try{
+   result=await checkForUpdate(true);
+   if(result==="deferred"||result==="checking")result=await checkForUpdate(true);
+  }catch(error){
+   console.warn("Music manual update check failed:",error);
+   window.alert("업데이트 정보를 확인하지 못했어요. 잠시 후 다시 시도해 주세요.");
+   return "unavailable";
+  }
   if(result==="latest")window.alert("현재 Music은 최신 버전입니다.");
   else if(result==="unavailable")window.alert("업데이트 정보를 확인하지 못했어요. 잠시 후 다시 시도해 주세요.");
   return result;
