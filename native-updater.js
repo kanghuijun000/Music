@@ -249,7 +249,7 @@
  }
  async function manualCheckForUpdates(){
   dismissedThisSession=false;lastCheckAt=0;
-  if(checking){manualCheckRequested=true;return "checking";}
+
   const result=await checkForUpdate(true);
   if(result==="latest")window.alert("현재 Music은 최신 버전입니다.");
   else if(result==="unavailable")window.alert("업데이트 정보를 확인하지 못했어요. 잠시 후 다시 시도해 주세요.");
