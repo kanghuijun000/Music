@@ -237,9 +237,18 @@
     if(!Number.isSafeInteger(activeDownloadId)||activeDownloadId<0)throw new Error("다운로드 ID가 올바르지 않습니다.");
     await resumeDownload();return;
    }
+   // Notifications are optional, but permission enables the background confirmation handoff.
+   // If denied, the foreground Music activity still opens the installer when available.
+   let notificationGranted=false;
+   try{
+    const permission=await native.requestNotificationPermission();
+    notificationGranted=!!permission?.granted;
+   }catch(permissionError){console.warn("Music update notification permission unavailable:",permissionError);}
+   statusNode.textContent=notificationGranted
+    ?"다운로드 파일의 무결성을 확인하고 Android 설치 화면을 여는 중이에요…"
+    :"알림 없이도 설치할 수 있습니다. Music이 화면에 표시된 상태에서 설치 확인 화면을 엽니다…";
    // The native installer checks the saved ID and exact release SHA-256 itself.
    // Do not block that authoritative file check on DownloadManager's status row.
-   statusNode.textContent="다운로드 파일의 무결성을 확인하고 설치 화면을 여는 중이에요…";
    const result=await native.installUpdate({downloadId:activeDownloadId,sha256:activeRelease.asset.sha256});
    if(result.permissionRequired){statusNode.textContent="Android 설정 화면이 열렸습니다. ‘이 출처 허용’ 또는 ‘이 앱에서 허용’을 켠 뒤 Music으로 돌아와 ‘설치 다시 시도’를 눌러 주세요.";actionNode.textContent="설치 다시 시도";actionNode.disabled=false;return;}
    await waitForInstallerStatus(native,result.installerSessionId);
