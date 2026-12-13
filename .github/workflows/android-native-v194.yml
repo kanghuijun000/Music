@@ -377,6 +377,10 @@ jobs:
           VERSION="$(grep -oE 'versionName "[^"]+"' android/app/build.gradle | head -1 | cut -d '"' -f2)"
           test -n "$VERSION"
           cp android/app/build/outputs/apk/release/app-release.apk "Music-v${VERSION}.apk"
+          cp "Music-v${VERSION}.apk" "Music-latest.apk"
+          VERSIONED_SHA="$(sha256sum "Music-v${VERSION}.apk" | awk '{print $1}')"
+          LATEST_SHA="$(sha256sum Music-latest.apk | awk '{print $1}')"
+          test "$VERSIONED_SHA" = "$LATEST_SHA"
           echo "MUSIC_VERSION=$VERSION" >> "$GITHUB_ENV"
 
       - name: Prepare concise Korean release notes
@@ -441,7 +445,9 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: Music-${{ env.MUSIC_VERSION }}-signed-release
-          path: Music-v${{ env.MUSIC_VERSION }}.apk
+          path: |
+            Music-v${{ env.MUSIC_VERSION }}.apk
+            Music-latest.apk
           if-no-files-found: error
           retention-days: 30
 
@@ -452,7 +458,9 @@ jobs:
           tag_name: v${{ env.MUSIC_VERSION }}
           target_commitish: ${{ github.sha }}
           name: Music v${{ env.MUSIC_VERSION }}
-          files: Music-v${{ env.MUSIC_VERSION }}.apk
+          files: |
+            Music-v${{ env.MUSIC_VERSION }}.apk
+            Music-latest.apk
           fail_on_unmatched_files: true
           body_path: release-notes.md
           generate_release_notes: false
