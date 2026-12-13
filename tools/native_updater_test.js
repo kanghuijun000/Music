@@ -173,10 +173,10 @@ assert.ok(workflowSource.includes("git/matching-refs/tags/v194."), "automatic re
 assert.ok(workflowSource.includes("fix/updater-device-diagnostics"), "the updater PR head branch must trigger CI validation on pushes");
 assert.ok(workflowSource.includes("ready_for_review"), "marking a draft PR ready must trigger the native CI workflow");
 assert.ok(workflowSource.includes("github.ref == 'refs/heads/fix/native-contextual-pronunciation-v194'"), "automatic release publication must be restricted to the native target branch");
-assert.ok(workflowSource.includes("MERGE_COMMIT_MESSAGE"), "automatic releases must be limited to merge commits");
+assert.ok(workflowSource.includes('if [[ "$GITHUB_EVENT_NAME" == "push" && "$GITHUB_REF" == "refs/heads/fix/native-contextual-pronunciation-v194" ]]; then'), "every native branch push must select the next patch release version");
 assert.ok(workflowSource.includes("version_name = os.environ.get(\"MUSIC_VERSION\", \"194\")"), "Android versionName must use the selected release version");
 assert.ok(workflowSource.includes("target_commitish: ${{ github.sha }}"), "automatically created release tags must point to the exact merged commit");
-assert.ok(workflowSource.includes("Merge pull request #"), "only GitHub merge commits should automatically publish releases");
+assert.ok(!workflowSource.includes("MERGE_COMMIT_MESSAGE"), "release version selection must not depend on merge-message formatting");
 assert.ok(!workflowSource.includes("updater.fileprovider"), "obsolete generic APK FileProvider route must be removed");
 assert.ok(nativeInstall.indexOf('actual.toString().equals(expected)') < nativeInstall.indexOf('new PackageInstaller.SessionParams'), "APK SHA-256 must be checked before creating an install session");
 console.log("Native updater verified-file install and diagnostic wiring tests passed.");
