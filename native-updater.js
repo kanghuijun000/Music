@@ -6,7 +6,7 @@
  const EXPECTED_PACKAGE="com.kanghuijun.music.v194";
  const CHECK_INTERVAL=30*60*1000;
  const DEFERRED_UPDATE_KEY="music_update_deferred_version_v1";
- let dismissedThisSession=false, activeDownloadId=null, activeRelease=null, pollHandle=null, dialog=null, lastCheckAt=0, checking=false, checkPromise=null, initRetryTimer=null, automaticRetryTimer=null, initAttempts=0, automaticRetryCount=0, initialized=false, pollInFlight=false, pollGeneration=0, restoringAfterResume=false;
+ let dismissedThisSession=false, activeDownloadId=null, activeRelease=null, pollHandle=null, dialog=null, lastCheckAt=0, checking=false, checkPromise=null, checkPromiseForce=false, initRetryTimer=null, automaticRetryTimer=null, initAttempts=0, automaticRetryCount=0, initialized=false, pollInFlight=false, pollGeneration=0, restoringAfterResume=false, pendingCompletionNoticeVersion="";
  let statusNode=null, progressNode=null, actionNode=null, installActionInProgress=false, completionDialog=null, completionNoticeShownVersion="";
  let updaterPlugin=null;
  function plugin(){
@@ -89,6 +89,7 @@
   document.body.append(dialog);statusNode=dialog.querySelector("#musicUpdateStatus");progressNode=dialog.querySelector("#musicUpdateProgress");actionNode=dialog.querySelector("#musicUpdateAction");
   dialog.querySelector("#musicUpdateLater").addEventListener("click",()=>{dismissedThisSession=true;deferUpdateVersion(activeRelease?.version);stopPolling();dialog.close();});
   dialog.addEventListener("cancel",()=>{dismissedThisSession=true;deferUpdateVersion(activeRelease?.version);stopPolling();});
+  dialog.addEventListener("close",()=>{if(pendingCompletionNoticeVersion)setTimeout(flushPendingCompletionNotice,0);});
   actionNode.addEventListener("click",startOrInstall);
   dialog.querySelector("#musicUpdateDiagnostics").addEventListener("click",async()=>{
    const button=dialog.querySelector("#musicUpdateDiagnostics");button.disabled=true;
@@ -133,9 +134,15 @@
    finally{button.disabled=false;}
   });
  }
+ function flushPendingCompletionNotice(){
+  if(!pendingCompletionNoticeVersion||dialog?.open||completionDialog?.open)return;
+  const version=pendingCompletionNoticeVersion;pendingCompletionNoticeVersion="";
+  showInstallCompleteNotice(version);
+ }
  function showInstallCompleteNotice(version){
   const normalized=String(version||"").replace(/^v/i,"");
   if(!normalized||completionNoticeShownVersion===normalized||completionDialog?.open)return;
+  if(dialog?.open){pendingCompletionNoticeVersion=normalized;return;}
   const key="music_update_complete_notice_seen_"+normalized;
   try{if(localStorage.getItem(key)==="1")return;}catch(storageError){}
   completionNoticeShownVersion=normalized;
@@ -162,9 +169,17 @@
   if(!dialog.open)dialog.showModal();
  }
  function checkForUpdate(force){
-  if(checkPromise)return checkPromise;
-  checkPromise=performUpdateCheck(force).then(result=>{if(result==="unavailable")lastCheckAt=0;return result;}).finally(()=>{checkPromise=null;});
-  return checkPromise;
+  if(checkPromise){
+   // A manual request must not inherit a non-forced startup result. Queue a forced
+   // check after the startup request settles instead of silently treating it as manual.
+   if(force&&!checkPromiseForce)return checkPromise.then(()=>checkForUpdate(true));
+   return checkPromise;
+  }
+  checkPromiseForce=!!force;
+  const pending=performUpdateCheck(force).then(result=>{if(result==="unavailable")lastCheckAt=0;return result;});
+  const shared=pending.finally(()=>{if(checkPromise===shared){checkPromise=null;checkPromiseForce=false;}});
+  checkPromise=shared;
+  return shared;
  }
  async function performUpdateCheck(force){
   const native=plugin(),now=Date.now();
@@ -175,10 +190,11 @@
    if(app.packageName!==EXPECTED_PACKAGE)throw new Error("앱 패키지가 예상과 다릅니다.");
    const current=String(app.versionName||"194").replace(/^v/i,"");
    const install=await withTimeout(native.getInstallStatus(),10000,"설치 상태 확인");
-   if(isInstallVersionActive(current,install)){showInstallCompleteNotice(install.version);return;}
+   // Android keeps the last PackageInstaller result in SharedPreferences across launches.
+   // A confirmed success is informational only: it must never short-circuit release lookup.
+   if(isInstallVersionActive(current,install))pendingCompletionNoticeVersion=String(install.version||"");
    if(install.status==="success"&&install.version&&compareVersions(current,install.version)<0){
-    console.warn("Music updater: Android reported success, but the installed version is not active yet.");
-    return;
+    console.warn("Music updater: stale Android success state does not match the installed app version; continuing release lookup.");
    }
    if(install.status==="permission_required"){
     const savedPermission=await withTimeout(native.getSavedDownload(),10000,"저장된 업데이트 확인");
@@ -193,7 +209,7 @@
      const permissionAsset={sha256:permissionSha,browser_download_url:savedPermission.url||null};
      showDialog(permissionRelease,permissionVersion,permissionAsset);
      statusNode.textContent="Android의 Music 설치 권한을 확인한 뒤 ‘설치 다시 시도’를 눌러 주세요.";
-     actionNode.textContent="설치 다시 시도";actionNode.disabled=false;return;
+     actionNode.textContent="설치 다시 시도";actionNode.disabled=false;return "permission_required";
     }
    }
    if(install.status==="pending_user_action"||install.status==="committing"){
@@ -221,7 +237,7 @@
        :"설치 화면을 자동으로 열지 못했습니다. 아래 버튼으로 다시 시도하거나, 알림이 보이면 눌러 주세요.";
       actionNode.textContent="설치 화면 다시 열기";actionNode.disabled=false;
      }
-     return;
+     return "pending_install";
     }
    }
    const saved=await withTimeout(native.getSavedDownload(),10000,"저장된 다운로드 확인");
@@ -232,10 +248,10 @@
    if(!response.ok)throw new Error("release lookup failed: "+response.status);
    const release=await withTimeout(response.json(),10000,"GitHub 응답 해석");
    const version=versionFromTag(release.tag_name);
-   if(!version)return "unavailable";
-   if(compareVersions(version,current)<=0)return "latest";
-   if(!force&&isUpdateDeferred(version))return "deferred";
-   const asset=releaseAsset(release,version);if(!asset)return "unavailable";
+   if(!version){flushPendingCompletionNotice();return "unavailable";}
+   if(compareVersions(version,current)<=0){flushPendingCompletionNotice();return "latest";}
+   if(!force&&isUpdateDeferred(version)){flushPendingCompletionNotice();return "deferred";}
+   const asset=releaseAsset(release,version);if(!asset){flushPendingCompletionNotice();return "unavailable";}
    if(saved?.hasDownload&&saved.version===version&&String(saved.sha256||"").toLowerCase()===asset.sha256){
     activeDownloadId=Number(saved.downloadId);
    }else if(saved?.hasDownload){
@@ -245,7 +261,7 @@
    showDialog(release,version,asset);
    if(activeDownloadId!==null)await resumeDownload();
    return "update_available";
-  }catch(error){lastCheckAt=0;console.warn("Music update check unavailable:",error);return "unavailable";}
+  }catch(error){lastCheckAt=0;console.warn("Music update check unavailable:",error);flushPendingCompletionNotice();return "unavailable";}
   finally{checking=false;}
  }
  async function manualCheckForUpdates(){
@@ -261,8 +277,9 @@
    window.alert("업데이트 정보를 확인하지 못했어요. 잠시 후 다시 시도해 주세요.");
    return "unavailable";
   }
+  clearTimeout(automaticRetryTimer);automaticRetryTimer=null;automaticRetryCount=0;
   if(result==="latest")window.alert("현재 Music은 최신 버전입니다.");
-  else if(result==="unavailable")window.alert("업데이트 정보를 확인하지 못했어요. 잠시 후 다시 시도해 주세요.");
+  else if(result==="unavailable"||result==="checking")window.alert("업데이트 정보를 확인하지 못했어요. 잠시 후 다시 시도해 주세요.");
   return result;
  }
  async function waitForInstallerStatus(native,sessionId){
