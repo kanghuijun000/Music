@@ -148,6 +148,12 @@ assert.ok(workflowSource.includes("MusicInstallStatusReceiver.java"), "Android b
 assert.ok(workflowSource.includes("MusicInstallConfirmationActivity.java"), "Android build must compile the user-initiated confirmation activity");
 assert.ok(workflowSource.includes("MusicInstallConfirmationActivity"), "Android build must register the confirmation activity in the manifest");
 assert.ok(workflowSource.includes("android.permission.POST_NOTIFICATIONS"), "Android build must declare optional update notification permission");
+assert.ok(workflowSource.includes("Select release version for merged native updates"), "merged native PRs must select the next release version automatically");
+assert.ok(workflowSource.includes("gh release list --json tagName"), "automatic release versioning must inspect existing releases");
+assert.ok(workflowSource.includes("GITHUB_EVENT_HEAD_COMMIT_MESSAGE"), "automatic releases must be limited to merge commits");
+assert.ok(workflowSource.includes("version_name = os.environ.get(\"MUSIC_VERSION\", \"194\")"), "Android versionName must use the selected release version");
+assert.ok(workflowSource.includes("target_commitish: ${{ github.sha }}"), "automatically created release tags must point to the exact merged commit");
+assert.ok(workflowSource.includes("Merge pull request #"), "only GitHub merge commits should automatically publish releases");
 assert.ok(!workflowSource.includes("updater.fileprovider"), "obsolete generic APK FileProvider route must be removed");
 assert.ok(nativeInstall.indexOf('actual.toString().equals(expected)') < nativeInstall.indexOf('new PackageInstaller.SessionParams'), "APK SHA-256 must be checked before creating an install session");
 console.log("Native updater verified-file install and diagnostic wiring tests passed.");
