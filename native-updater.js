@@ -103,9 +103,12 @@
     const pendingVersion=install.version||savedPending.version||"";
     const pendingSha=install.sha256||savedPending.sha256||"";
     if(pendingVersion&&validDigest(pendingSha)){
-     activeDownloadId=savedPending?.hasDownload?Number(savedPending.downloadId):null;
+     const savedMatchesPending=!!savedPending?.hasDownload
+      &&String(savedPending.version||"")===String(pendingVersion)
+      &&String(savedPending.sha256||"").toLowerCase()===String(pendingSha).toLowerCase();
+     activeDownloadId=savedMatchesPending?Number(savedPending.downloadId):null;
      const pendingRelease={body:"이전 업데이트의 설치 확인이 아직 완료되지 않았습니다."};
-     const pendingAsset={sha256:pendingSha,browser_download_url:savedPending?.url||null};
+     const pendingAsset={sha256:pendingSha,browser_download_url:savedMatchesPending?(savedPending.url||null):null};
      showDialog(pendingRelease,pendingVersion,pendingAsset);
      if(install.status==="committing"){
       await waitForInstallerStatus(native,install.sessionId);
@@ -190,10 +193,6 @@
    }
    if(priorInstall.status==="committing"){
     await waitForInstallerStatus(native,priorInstall.sessionId);return;
-   }
-   if(priorInstall.status==="success"){
-    statusNode.textContent="Android에서 설치 완료를 확인했습니다. Music을 다시 열어 새 버전을 확인해 주세요.";
-    actionNode.textContent="설치 완료";actionNode.disabled=true;return;
    }
    // A stale success result must not block a newer release.
    if(priorInstall.status==="success"
