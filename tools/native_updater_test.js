@@ -75,6 +75,8 @@ for (const field of ["savedDownloadId", "downloadManager", "apkExists", "apkByte
 const nativeInstall = nativeSource.slice(nativeSource.indexOf("public void installUpdate("));
 assert.ok(nativeInstall.includes("PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL)"), "APK installation must use a PackageInstaller full-install session");
 assert.ok(nativeInstall.includes("session.commit(statusIntent.getIntentSender())"), "PackageInstaller session must be committed with a result callback");
+assert.ok(nativeInstall.includes("public synchronized void installUpdate(PluginCall call)"), "native installer must serialize concurrent install requests");
+assert.ok(nativeInstall.includes('"committing".equals(currentInstallStatus)'), "duplicate sessions must be blocked while an install is pending");
 assert.ok(nativeInstall.includes("session.fsync(output)"), "APK bytes must be fsynced before session commit");
 assert.ok(nativeInstall.includes("getPackageArchiveInfo(apk.getAbsolutePath(), 0)"), "APK package identity must be checked before installation");
 assert.ok(nativeInstall.includes("expectedVersion.equals(archive.versionName)"), "APK versionName must match the selected release");
@@ -86,6 +88,8 @@ const receiverSource = fs.readFileSync(path.join(__dirname, "..", "native", "and
 assert.ok(receiverSource.includes("PackageInstaller.STATUS_PENDING_USER_ACTION"), "PackageInstaller user-confirmation callback must be handled");
 assert.ok(receiverSource.includes("KEY_CONFIRMATION_URI"), "pending confirmation intent must be persisted for foreground recovery");
 assert.ok(receiverSource.includes("postConfirmationNotification"), "pending confirmation must be surfaced through a notification");
+assert.ok(receiverSource.includes("sessionId != currentSession"), "late callbacks from older sessions must not overwrite the active install state");
+assert.ok(receiverSource.includes("cancel(sessionId)"), "terminal installer callbacks must clear stale notifications");
 assert.ok(receiverSource.includes("PendingIntent.getActivity"), "notification must open a user-initiated confirmation activity");
 assert.ok(!receiverSource.includes("context.startActivity("), "background receiver must never directly launch an activity");
 const confirmationActivitySource = fs.readFileSync(path.join(__dirname, "..", "native", "android", "MusicInstallConfirmationActivity.java"), "utf8");
