@@ -391,6 +391,7 @@ jobs:
             CHANGED_FILES="$(git diff-tree --no-commit-id --name-only -r HEAD)"
             SUBJECTS="$(git log -1 --format=%s HEAD)"
           fi
+          export CHANGED_FILES SUBJECTS
           python3 - <<'PY'
           import os, re, subprocess
           from pathlib import Path
@@ -431,10 +432,6 @@ jobs:
           Path("release-notes.md").write_text("\n".join(notes) + "\n", encoding="utf-8")
           print("\n".join(notes))
           PY
-        env:
-          CHANGED_FILES: ${{ steps.version.outputs.changed_files }}
-          SUBJECTS: ${{ steps.version.outputs.subjects }}
-
       - name: Publish signed APK build artifact
         uses: actions/upload-artifact@v4
         with:
