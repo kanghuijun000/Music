@@ -29,8 +29,6 @@ function makeHarness(options = {}) {
   const alerts = [];
   const warnings = [];
   const storage = new Map(Object.entries(options.storage || {}));
-  const manualButton = new FakeElement("button");
-  const settingsDialog = new FakeElement("dialog");
   let fetchCount = 0;
   class FakeElement {
     constructor(tag) {
@@ -79,7 +77,8 @@ function makeHarness(options = {}) {
       if (index >= 0) dialogs.splice(index, 1);
     }
   }
-  // FakeElement is declared before any element instances are created at runtime.
+  const manualButton = new FakeElement("button");
+  const settingsDialog = new FakeElement("dialog");
   const document = {
     visibilityState: "visible",
     head: { append() {} },
