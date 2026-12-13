@@ -71,6 +71,8 @@
      "installPermission="+d.installPermission,
      "installStatus="+(d.installStatus||"none"),
      "installSessionId="+(d.installSessionId??"none"),
+     "installVersion="+(d.installVersion||"none"),
+     "installSha256Prefix="+(d.installSha256Prefix||"none"),
      "installMessage="+(d.installMessage||"none"),
      "diagnosticError="+(d.diagnosticError||"none")
     ].join("\n");
