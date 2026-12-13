@@ -97,6 +97,32 @@
    const app=await native.getAppInfo();
    if(app.packageName!==EXPECTED_PACKAGE)throw new Error("앱 패키지가 예상과 다릅니다.");
    const current=String(app.versionName||"194").replace(/^v/i,"");
+   const install=await native.getInstallStatus();
+   if(install.status==="pending_user_action"||install.status==="committing"){
+    const savedPending=await native.getSavedDownload();
+    const pendingVersion=install.version||savedPending.version||"";
+    const pendingSha=install.sha256||savedPending.sha256||"";
+    if(pendingVersion&&validDigest(pendingSha)){
+     activeDownloadId=savedPending?.hasDownload?Number(savedPending.downloadId):null;
+     const pendingRelease={body:"이전 업데이트의 설치 확인이 아직 완료되지 않았습니다."};
+     const pendingAsset={sha256:pendingSha,browser_download_url:savedPending?.url||null};
+     showDialog(pendingRelease,pendingVersion,pendingAsset);
+     if(install.status==="committing"){
+      await waitForInstallerStatus(native,install.sessionId);
+     }else{
+      let launched=!!install.confirmationLaunched;
+      if(!launched){
+       try{const opened=await native.launchPendingInstallConfirmation();launched=!!opened?.launched;}
+       catch(error){console.warn("Music pending installer handoff failed:",error);}
+      }
+      statusNode.textContent=launched
+       ?"Android 설치 확인 화면이 열렸습니다. 설치를 진행하거나 취소한 뒤 Music으로 돌아오세요."
+       :"Android 설치 확인 알림을 누르거나 아래 버튼을 눌러 진행해 주세요.";
+      actionNode.textContent="설치 화면 다시 열기";actionNode.disabled=false;
+     }
+     return;
+    }
+   }
    const saved=await native.getSavedDownload();
    if(saved?.hasDownload&&saved.version&&compareVersions(current,saved.version)>=0){
     await native.clearDownload({downloadId:saved.downloadId});activeDownloadId=null;
@@ -154,13 +180,6 @@
   const native=plugin();if(!native||!activeRelease||actionNode.disabled)return;
   actionNode.disabled=true;
   try{
-   if(activeDownloadId===null){
-    statusNode.textContent="업데이트 파일을 다운로드하고 있어요…";
-    const result=await native.startDownload({url:activeRelease.asset.browser_download_url,version:activeRelease.version,sha256:activeRelease.asset.sha256});
-    activeDownloadId=Number(result.downloadId);
-    if(!Number.isSafeInteger(activeDownloadId)||activeDownloadId<0)throw new Error("다운로드 ID가 올바르지 않습니다.");
-    await resumeDownload();return;
-   }
    const priorInstall=await native.getInstallStatus();
    if(priorInstall.status==="pending_user_action"){
     const opened=await native.launchPendingInstallConfirmation();
@@ -176,9 +195,27 @@
     statusNode.textContent="Android에서 설치 완료를 확인했습니다. Music을 다시 열어 새 버전을 확인해 주세요.";
     actionNode.textContent="설치 완료";actionNode.disabled=true;return;
    }
-   if(priorInstall.status==="pending_user_action_missing_intent"){
-    statusNode.textContent="Android가 설치 확인 요청을 보냈지만 확인 화면 정보를 전달하지 않았습니다. 다시 시도해 주세요.";
-    actionNode.textContent="설치 다시 시도";actionNode.disabled=false;return;
+   // A stale success result must not block a newer release.
+   if(priorInstall.status==="success"
+      &&priorInstall.version===activeRelease.version
+      &&String(priorInstall.sha256||"").toLowerCase()===String(activeRelease.asset.sha256||"").toLowerCase()){
+    const installed=await native.getAppInfo();
+    if(compareVersions(installed.versionName,activeRelease.version)>=0){
+     statusNode.textContent="Android에서 설치 완료를 확인했습니다. Music을 다시 열어 새 버전을 확인해 주세요.";
+     actionNode.textContent="설치 완료";actionNode.disabled=true;return;
+    }
+   }
+   if(activeDownloadId===null){
+    if(!activeRelease.asset.browser_download_url){
+     statusNode.textContent="저장된 설치 파일이 없습니다. 최신 업데이트 정보를 다시 확인합니다…";
+     actionNode.disabled=true;activeRelease=null;
+     await checkForUpdate(true);return;
+    }
+    statusNode.textContent="업데이트 파일을 다운로드하고 있어요…";
+    const result=await native.startDownload({url:activeRelease.asset.browser_download_url,version:activeRelease.version,sha256:activeRelease.asset.sha256});
+    activeDownloadId=Number(result.downloadId);
+    if(!Number.isSafeInteger(activeDownloadId)||activeDownloadId<0)throw new Error("다운로드 ID가 올바르지 않습니다.");
+    await resumeDownload();return;
    }
    // The native installer checks the saved ID and exact release SHA-256 itself.
    // Do not block that authoritative file check on DownloadManager's status row.
@@ -293,7 +330,7 @@
   }
  }
  async function restoreAfterExternalInstaller(){
-  if(restoringAfterResume||!dialog?.open||!activeRelease||activeDownloadId===null)return;
+  if(restoringAfterResume||!dialog?.open||!activeRelease)return;
   restoringAfterResume=true;
   try{
    const native=plugin();
