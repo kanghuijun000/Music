@@ -15,7 +15,7 @@
  }
  function versionFromTag(tag){const m=String(tag||"").match(/^v?(\d+(?:\.\d+)*)$/i);return m?m[1]:null;}
  function validDigest(value){return /^[a-f0-9]{64}$/i.test(String(value||"").replace(/^sha256:/i,""));}
- function isInstallVersionActive(installedVersion,install){return install?.status==="success"&&!!install.version&&compareVersions(installedVersion,install.version)===0;}
+ function isInstallVersionActive(installedVersion,install){const installed=String(installedVersion||"").replace(/^v/i,"").trim(),expected=String(install?.version||"").replace(/^v/i,"").trim();return install?.status==="success"&&!!expected&&installed===expected;}
  function savedDownloadMatches(saved,version,sha){
   const id=Number(saved?.downloadId);
   return !!saved?.hasDownload&&Number.isSafeInteger(id)&&id>=0&&String(saved.version||"")===String(version||"")&&String(saved.sha256||"").toLowerCase()===String(sha||"").toLowerCase();
@@ -125,6 +125,10 @@
    const current=String(app.versionName||"194").replace(/^v/i,"");
    const install=await native.getInstallStatus();
    if(isInstallVersionActive(current,install)){showInstallCompleteNotice(install.version);return;}
+   if(install.status==="success"&&install.version&&compareVersions(current,install.version)<0){
+    console.warn("Music updater: Android reported success, but the installed version is not active yet.");
+    return;
+   }
    if(install.status==="permission_required"){
     const savedPermission=await native.getSavedDownload();
     const permissionVersion=install.version||savedPermission.version||"";
@@ -205,8 +209,8 @@
      actionNode.textContent="설치 화면 다시 열기";actionNode.disabled=false;return "pending";
     }
     if(state.status==="success"){
-     statusNode.textContent="Android에서 설치 완료를 확인했습니다. 새 버전으로 다시 실행해 주세요.";
-     actionNode.textContent="설치 완료";actionNode.disabled=true;showInstallCompleteNotice(activeRelease.version);return "success";
+     statusNode.textContent="Android에서 설치 완료를 확인했습니다. Music을 다시 실행하면 실제 설치 버전을 확인한 뒤 완료 안내를 표시합니다.";
+     actionNode.textContent="설치 완료";actionNode.disabled=true;return "success";
     }
     if(state.status==="failure"){
      statusNode.textContent="Android 설치가 완료되지 않았습니다. 기존 앱은 유지됩니다. 아래 버튼으로 다시 시도할 수 있습니다.";
@@ -243,10 +247,12 @@
       &&priorInstall.version===activeRelease.version
       &&String(priorInstall.sha256||"").toLowerCase()===String(activeRelease.asset.sha256||"").toLowerCase()){
     const installed=await native.getAppInfo();
-    if(compareVersions(installed.versionName,activeRelease.version)>=0){
+    if(isInstallVersionActive(installed.versionName,priorInstall)){
      statusNode.textContent="Android에서 설치 완료를 확인했습니다. 새 버전으로 다시 실행해 주세요.";
-     actionNode.textContent="설치 완료";actionNode.disabled=true;showInstallCompleteNotice(activeRelease.version);return;
+     actionNode.textContent="설치 완료";actionNode.disabled=true;return;
     }
+    statusNode.textContent="설치 성공 응답은 받았지만 현재 앱 버전이 아직 일치하지 않습니다. Music을 다시 실행한 뒤 버전을 다시 확인해 주세요.";
+    actionNode.textContent="버전 다시 확인";actionNode.disabled=false;return;
    }
    if(activeDownloadId===null){
     if(!activeRelease.asset.browser_download_url){
