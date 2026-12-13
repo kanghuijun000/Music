@@ -394,9 +394,21 @@
    actionNode.disabled=false;
   }finally{restoringAfterResume=false;}
  }
- function handleAppResume(){
-  if(dialog?.open)restoreAfterExternalInstaller();
-  else if(!dismissedThisSession)checkForUpdate(false);
+ async function handleAppResume(){
+  if(dialog?.open){restoreAfterExternalInstaller();return;}
+  const native=plugin();
+  if(native){
+   try{
+    const install=await native.getInstallStatus();
+    if(install.status==="pending_user_action"||install.status==="committing"){
+     // An unfinished installer session must remain recoverable even if the user
+     // previously dismissed the update dialog in this app session.
+     dismissedThisSession=false;
+     await checkForUpdate(true);return;
+    }
+   }catch(error){console.warn("Music pending installer check failed:",error);}
+  }
+  if(!dismissedThisSession)checkForUpdate(false);
  }
  function init(){
   if(!plugin())return;
