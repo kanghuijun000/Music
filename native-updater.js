@@ -100,7 +100,23 @@
    if(app.packageName!==EXPECTED_PACKAGE)throw new Error("앱 패키지가 예상과 다릅니다.");
    const current=String(app.versionName||"194").replace(/^v/i,"");
    const install=await native.getInstallStatus();
-   if(install.status==="pending_user_action"||install.status==="committing"){
+   if(install.status==="permission_required"){
+    const savedPermission=await native.getSavedDownload();
+    const permissionVersion=install.version||savedPermission.version||"";
+    const permissionSha=install.sha256||savedPermission.sha256||"";
+    const savedMatchesPermission=!!savedPermission?.hasDownload
+     &&String(savedPermission.version||"")===String(permissionVersion)
+     &&String(savedPermission.sha256||"").toLowerCase()===String(permissionSha).toLowerCase();
+    if(savedMatchesPermission&&permissionVersion&&validDigest(permissionSha)){
+     activeDownloadId=Number(savedPermission.downloadId);
+     const permissionRelease={body:"Android 설치 권한을 확인한 뒤 업데이트 설치를 다시 진행해야 합니다."};
+     const permissionAsset={sha256:permissionSha,browser_download_url:savedPermission.url||null};
+     showDialog(permissionRelease,permissionVersion,permissionAsset);
+     statusNode.textContent="Android 설정에서 Music의 ‘이 출처 허용’을 켠 뒤 돌아와 ‘설치 다시 시도’를 눌러 주세요.";
+     actionNode.textContent="설치 다시 시도";actionNode.disabled=false;return;
+    }
+   }
+   if(install.status==="pending_user_action"||install.status==="committing"||install.status==="permission_required"){
     const savedPending=await native.getSavedDownload();
     const pendingVersion=install.version||savedPending.version||"";
     const pendingSha=install.sha256||savedPending.sha256||"";
@@ -369,6 +385,12 @@
      :"Android 설치 확인 알림을 확인하거나 아래 버튼을 눌러 진행해 주세요.";
     actionNode.textContent="설치 화면 다시 열기";actionNode.disabled=false;return;
    }
+   if(install.status==="permission_required"
+      &&install.version===activeRelease.version
+      &&String(install.sha256||"").toLowerCase()===String(activeRelease.asset.sha256||"").toLowerCase()){
+    statusNode.textContent="Android 설정에서 Music의 ‘이 출처 허용’을 켠 뒤 돌아와 ‘설치 다시 시도’를 눌러 주세요.";
+    actionNode.textContent="설치 다시 시도";actionNode.disabled=false;return;
+   }
    if(install.status==="committing"){
     statusNode.textContent="Android가 설치 요청을 처리하고 있습니다. 결과를 기다리거나 아래 버튼으로 다시 확인할 수 있습니다.";
     actionNode.textContent="설치 상태 확인";actionNode.disabled=false;return;
@@ -377,11 +399,15 @@
     statusNode.textContent="Android에서 설치 확인 요청을 받았지만 확인 화면 정보를 가져오지 못했습니다. 다시 시도할 수 있습니다.";
     actionNode.textContent="설치 다시 시도";actionNode.disabled=false;return;
    }
-   if(install.status==="failure"){
+   if(install.status==="failure"
+      &&install.version===activeRelease.version
+      &&String(install.sha256||"").toLowerCase()===String(activeRelease.asset.sha256||"").toLowerCase()){
     stopPolling();statusNode.textContent="Android 설치가 완료되지 않았습니다. 기존 앱은 유지됩니다. 다시 시도할 수 있습니다.";
     actionNode.textContent="설치 다시 시도";actionNode.disabled=false;return;
    }
-   if(install.status==="success"){
+   if(install.status==="success"
+      &&install.version===activeRelease.version
+      &&String(install.sha256||"").toLowerCase()===String(activeRelease.asset.sha256||"").toLowerCase()){
     stopPolling();statusNode.textContent="Android에서 설치 완료를 확인했습니다. 새 버전으로 다시 열어 주세요.";
     actionNode.textContent="설치 완료";actionNode.disabled=true;return;
    }
