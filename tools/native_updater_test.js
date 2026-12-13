@@ -79,8 +79,15 @@ const initSource = updaterSource.slice(updaterSource.indexOf(" function init()")
 const htmlSource = fs.readFileSync(path.join(__dirname, "..", "index.html"), "utf8");
 assert.ok(htmlSource.includes('<script src="native-updater.js" defer></script>'), "native updater must load as part of the native app document");
 assert.ok(updaterSource.includes('document.addEventListener("DOMContentLoaded",init)'), "automatic update initialization must be registered for document startup");
-assert.ok(initSource.includes("if(!plugin())return;"), "automatic update initialization must verify the native plugin before checking releases");
+assert.ok(initSource.includes("if(!native)"), "automatic update initialization must tolerate a native bridge that is not ready yet");
+assert.ok(initSource.includes("setTimeout(init,250)"), "automatic update initialization must retry while the native bridge becomes ready");
 assert.ok(initSource.includes("checkForUpdate(false);"), "app startup must automatically invoke the non-forced update check");
+assert.ok(updaterSource.includes("checkPromise=performUpdateCheck(force).finally"), "automatic and manual checks must share one in-flight request instead of silently dropping a manual request");
+assert.ok(updaterSource.includes("withTimeout(native.getAppInfo(),10000"), "native app-info bridge calls must have a bounded timeout");
+assert.ok(updaterSource.includes("withTimeout(native.getInstallStatus(),10000"), "native install-status bridge calls must have a bounded timeout");
+assert.ok(updaterSource.includes("withTimeout(fetch(API"), "GitHub release lookup must have a bounded timeout");
+assert.ok(updaterSource.includes("lastCheckAt=0;console.warn(\"Music update check unavailable:\""), "failed checks must release the retry throttle");
+assert.ok(!updaterSource.includes("manualCheckRequested"), "manual checks must not be deferred into an unobserved fire-and-forget retry");
 
 
 const nativeSource = fs.readFileSync(path.join(__dirname, "..", "native", "android", "MusicUpdaterPlugin.java"), "utf8");
