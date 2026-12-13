@@ -1,0 +1,401 @@
+# v194 release build pipeline
+name: Music v194 Android APK
+
+on:
+  workflow_dispatch:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+    branches:
+      - fix/native-contextual-pronunciation-v194
+  push:
+    branches:
+      - native-v194
+      - fix/native-contextual-pronunciation-v194
+      - fix/updater-device-diagnostics
+      - feature/native-auto-update-v194
+      - feature/native-auto-update-v194-retry
+    tags:
+      - 'v*'
+    paths:
+      - 'app.js'
+      - 'native-updater.js'
+      - 'native/android/**'
+      - 'japanese-pronunciation-worker.js'
+      - 'tools/japanese_lyrics_pronunciation_test.js'
+      - 'tools/playlist_lyrics_metadata_test.js'
+      - 'tools/playlist_shuffle_test.js'
+      - 'tools/repeat_one_test.js'
+      - 'tools/native_updater_test.js'
+      - 'tools/native_updater_runtime_test.js'
+      - 'index.html'
+      - 'style.css'
+      - 'manifest.json'
+      - 'sw.js'
+      - 'install.html'
+      - 'icons/**'
+      - 'package.json'
+      - 'capacitor.config.json'
+      - '.github/workflows/android-native-v194.yml'
+
+permissions:
+  contents: write
+
+jobs:
+  build-android:
+    runs-on: ubuntu-latest
+    env:
+      MUSIC_V194_KEYSTORE_BASE64: ${{ secrets.MUSIC_V194_KEYSTORE_BASE64 }}
+      MUSIC_V194_KEYSTORE_PASSWORD: ${{ secrets.MUSIC_V194_KEYSTORE_PASSWORD }}
+      MUSIC_V194_KEY_ALIAS: ${{ secrets.MUSIC_V194_KEY_ALIAS }}
+      MUSIC_V194_KEY_PASSWORD: ${{ secrets.MUSIC_V194_KEY_PASSWORD }}
+    steps:
+      - name: Check out v194 branch only
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref }}
+
+      - name: Validate signing secrets
+        shell: bash
+        run: |
+          test -n "$MUSIC_V194_KEYSTORE_BASE64" || { echo "Missing MUSIC_V194_KEYSTORE_BASE64"; exit 1; }
+          test -n "$MUSIC_V194_KEYSTORE_PASSWORD" || { echo "Missing MUSIC_V194_KEYSTORE_PASSWORD"; exit 1; }
+          test -n "$MUSIC_V194_KEY_ALIAS" || { echo "Missing MUSIC_V194_KEY_ALIAS"; exit 1; }
+          test -n "$MUSIC_V194_KEY_PASSWORD" || { echo "Missing MUSIC_V194_KEY_PASSWORD"; exit 1; }
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: package.json
+
+      - name: Install JavaScript dependencies
+        run: npm install --no-audit --no-fund
+
+      - name: Validate playlist lyric metadata preservation
+        run: |
+          node --check app.js
+          node --check native-updater.js
+          node tools/native_updater_test.js
+          node tools/native_updater_runtime_test.js
+          node tools/playlist_lyrics_metadata_test.js
+          node tools/playlist_shuffle_test.js
+          node tools/repeat_one_test.js
+          node tools/japanese_lyrics_pronunciation_test.js
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+        with:
+          packages: platform-tools
+
+      - name: Install Android SDK platform
+        run: sdkmanager "platforms;android-35" "build-tools;35.0.0"
+
+      - name: Stage the current Music web app and local Japanese dictionary
+        run: |
+          mkdir -p www/icons www/vendor/kuromoji-dict
+          cp index.html app.js native-updater.js style.css manifest.json sw.js install.html japanese-pronunciation-worker.js www/
+          cp icons/* www/icons/
+          cp node_modules/kuromoji/build/kuromoji.js www/vendor/kuromoji.js
+          python3 - <<'PY'
+          from pathlib import Path
+          import gzip, re
+          dictionary_dir = Path("www/vendor/kuromoji-dict")
+          source_files = sorted(Path("node_modules/kuromoji/dict").glob("*.dat.gz"))
+          expected = {
+              "base.dat.gz", "cc.dat.gz", "check.dat.gz", "tid.dat.gz",
+              "tid_map.dat.gz", "tid_pos.dat.gz", "unk.dat.gz",
+              "unk_char.dat.gz", "unk_compat.dat.gz", "unk_invoke.dat.gz",
+              "unk_map.dat.gz", "unk_pos.dat.gz"
+          }
+          if {path.name for path in source_files} != expected:
+              raise SystemExit("Unexpected Kuromoji dictionary file set")
+          for source in source_files:
+              target = dictionary_dir / source.name[:-3]
+              with gzip.open(source, "rb") as compressed:
+                  target.write_bytes(compressed.read())
+          bundle_path = Path("www/vendor/kuromoji.js")
+          bundle = bundle_path.read_text().replace(".dat.gz", ".dat")
+          gunzip = re.compile(
+              r'var gz = new zlib\.Zlib\.Gunzip\(new Uint8Array\(arraybuffer\)\);\s*'
+              r'var typed_array = gz\.decompress\(\);\s*'
+              r'callback\(null, typed_array\.buffer\);'
+          )
+          bundle, patched = gunzip.subn(
+              'var typed_array = new Uint8Array(arraybuffer);\n        callback(null, typed_array.buffer);',
+              bundle, count=1
+          )
+          if patched != 1 or ".dat.gz" in bundle:
+              raise SystemExit("Could not patch Kuromoji browser loader for raw .dat dictionaries")
+          bundle_path.write_text(bundle)
+          print("Prepared Kuromoji browser bundle for raw .dat dictionaries")
+          PY
+          test -s www/vendor/kuromoji.js
+          for file in base.dat cc.dat check.dat tid.dat tid_map.dat tid_pos.dat unk.dat unk_char.dat unk_compat.dat unk_invoke.dat unk_map.dat unk_pos.dat; do
+            test -s "www/vendor/kuromoji-dict/$file"
+          done
+          ! find www/vendor/kuromoji-dict -name '*.gz' | grep .
+
+      - name: Generate Android project
+        run: npx cap add android
+
+      - name: Add native update installer bridge
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import json
+          config = json.loads(Path("capacitor.config.json").read_text())
+          package = config["appId"]
+          package_path = Path("android/app/src/main/java") / Path(*package.split("."))
+          package_path.mkdir(parents=True, exist_ok=True)
+          source = Path("native/android/MusicUpdaterPlugin.java").read_text()
+          (package_path / "MusicUpdaterPlugin.java").write_text(source.replace("__PACKAGE__", package))
+          receiver_source = Path("native/android/MusicInstallStatusReceiver.java").read_text()
+          (package_path / "MusicInstallStatusReceiver.java").write_text(receiver_source.replace("__PACKAGE__", package))
+          confirmation_source = Path("native/android/MusicInstallConfirmationActivity.java").read_text()
+          (package_path / "MusicInstallConfirmationActivity.java").write_text(confirmation_source.replace("__PACKAGE__", package))
+          activity_files = list(Path("android/app/src/main").rglob("MainActivity.java"))
+          if len(activity_files) != 1:
+              raise SystemExit(f"Expected one generated MainActivity.java, found {len(activity_files)}")
+          activity_template = '''package __PACKAGE__;
+          import android.os.Bundle;
+          import com.getcapacitor.BridgeActivity;
+          public class MainActivity extends BridgeActivity {
+              @Override
+              public void onCreate(Bundle savedInstanceState) {
+                  registerPlugin(MusicUpdaterPlugin.class);
+                  super.onCreate(savedInstanceState);
+              }
+          }
+          '''
+          activity_files[0].write_text(activity_template.replace("__PACKAGE__", package))
+          manifest = Path("android/app/src/main/AndroidManifest.xml")
+          xml = manifest.read_text()
+          permission = '<uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />'
+          if permission not in xml:
+              xml = xml.replace("<application", permission + "\n    <application", 1)
+          notification_permission = '<uses-permission android:name="android.permission.POST_NOTIFICATIONS" />'
+          if notification_permission not in xml:
+              xml = xml.replace("<application", notification_permission + "\n    <application", 1)
+          receiver = '<receiver android:name="' + package + '.MusicInstallStatusReceiver" android:enabled="true" android:exported="false" />'
+          if "MusicInstallStatusReceiver" not in xml:
+              xml = xml.replace("</application>", receiver + "\n    </application>", 1)
+          confirmation_activity = f'''<activity
+              android:name="{package}.MusicInstallConfirmationActivity"
+              android:enabled="true"
+              android:exported="false"
+              android:excludeFromRecents="true"
+              android:noHistory="true"
+              android:theme="@android:style/Theme.Translucent.NoTitleBar" />'''
+          if "MusicInstallConfirmationActivity" not in xml:
+              xml = xml.replace("</application>", confirmation_activity + "\n    </application>", 1)
+          manifest.write_text(xml)
+          print("Registered MusicUpdater plugin, status receiver, and notification confirmation activity")
+          PY
+
+      - name: Synchronize bundled web assets
+        run: |
+          npx cap sync android
+          cmp native-updater.js android/app/src/main/assets/public/native-updater.js
+          grep -F '<script src="native-updater.js" defer></script>' android/app/src/main/assets/public/index.html
+
+      - name: Verify native Japanese tokenizer assets
+        run: |
+          public_dir="android/app/src/main/assets/public"
+          test -s "$public_dir/japanese-pronunciation-worker.js"
+          test -s "$public_dir/vendor/kuromoji.js"
+          for file in base.dat cc.dat check.dat tid.dat tid_map.dat tid_pos.dat unk.dat unk_char.dat unk_compat.dat unk_invoke.dat unk_map.dat unk_pos.dat; do
+            test -s "$public_dir/vendor/kuromoji-dict/$file"
+          done
+          ! find "$public_dir/vendor/kuromoji-dict" -name '*.gz' | grep .
+
+      - name: Apply the PWA launcher icon to Android
+        run: |
+          python3 -m pip install --quiet cairosvg
+          python3 - <<'PY'
+          from pathlib import Path
+          import cairosvg
+          svg = Path("icons/icon-512.svg").read_bytes()
+          res = Path("android/app/src/main/res")
+          sizes = {"mdpi":48, "hdpi":72, "xhdpi":96, "xxhdpi":144, "xxxhdpi":192}
+          for density, size in sizes.items():
+              folder = res / f"mipmap-{density}"
+              folder.mkdir(parents=True, exist_ok=True)
+              png = cairosvg.svg2png(bytestring=svg, output_width=size, output_height=size)
+              (folder / "ic_launcher.png").write_bytes(png)
+              (folder / "ic_launcher_round.png").write_bytes(png)
+          # Android adaptive icon foreground; keep the PWA artwork unchanged.
+          # Remove Capacitor's default Android-robot vector. It otherwise wins
+          # drawable selection over the PNG and appears as the installed app icon.
+          default_foregrounds = list(res.rglob("ic_launcher_foreground.xml"))
+          for default_foreground in default_foregrounds:
+              default_foreground.unlink()
+          assert not list(res.rglob("ic_launcher_foreground.xml"))
+          foreground = res / "drawable-nodpi"
+          foreground.mkdir(parents=True, exist_ok=True)
+          foreground_png = foreground / "ic_launcher_foreground.png"
+          foreground_png.write_bytes(
+              cairosvg.svg2png(bytestring=svg, output_width=432, output_height=432)
+          )
+          assert foreground_png.is_file() and foreground_png.stat().st_size > 1000
+          anydpi = res / "mipmap-anydpi-v26"
+          anydpi.mkdir(parents=True, exist_ok=True)
+          adaptive = '''<?xml version="1.0" encoding="utf-8"?>
+          <adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+              <background android:drawable="@color/music_launcher_background"/>
+              <foreground android:drawable="@drawable/ic_launcher_foreground"/>
+          </adaptive-icon>
+          '''
+          (anydpi / "ic_launcher.xml").write_text(adaptive)
+          (anydpi / "ic_launcher_round.xml").write_text(adaptive)
+          values = res / "values"
+          values.mkdir(parents=True, exist_ok=True)
+          (values / "music_launcher_colors.xml").write_text('''<?xml version="1.0" encoding="utf-8"?>
+          <resources><color name="music_launcher_background">#090A0F</color></resources>
+          ''')
+          assert not list(res.rglob("ic_launcher_foreground.xml"))
+          print("Verified all default Android launcher foreground vectors were removed")
+          PY
+
+      - name: Select release version for merged native updates
+        id: version
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [[ "$GITHUB_EVENT_NAME" == "push" && "$GITHUB_REF" == "refs/heads/fix/native-contextual-pronunciation-v194" ]]; then
+            existing_patches="$(gh api --paginate "repos/${GITHUB_REPOSITORY}/git/matching-refs/tags/v194." --jq '.[].ref | select(test("^refs/tags/v194\\.[0-9]+$")) | sub("^refs/tags/v194\\."; "")')"
+            latest_patch="$(printf '%s\n' "$existing_patches" | sort -n | tail -1)"
+            latest_patch="${latest_patch:-8}"
+            next_patch="$((latest_patch + 1))"
+            echo "MUSIC_VERSION=194.$next_patch" >> "$GITHUB_ENV"
+            echo "Selected automatic release version: 194.$next_patch"
+          elif [[ "$GITHUB_REF" == refs/tags/v* ]]; then
+            echo "MUSIC_VERSION=${GITHUB_REF_NAME#v}" >> "$GITHUB_ENV"
+          else
+            echo "MUSIC_VERSION=194" >> "$GITHUB_ENV"
+          fi
+
+      - name: Configure stable v194 signing and version
+        run: |
+          echo "$MUSIC_V194_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/music-v194-release.keystore"
+          test -s "$RUNNER_TEMP/music-v194-release.keystore"
+          python3 - <<'PY'
+          from pathlib import Path
+          import os, re
+          p = Path("android/app/build.gradle")
+          s = p.read_text()
+          version_name = os.environ.get("MUSIC_VERSION", "194")
+          match = re.fullmatch(r"v?(\d+(?:\.\d+)*)", version_name)
+          if not match:
+              version_name = "194"
+              match = re.fullmatch(r"(\d+)", version_name)
+          major_version = int(match.group(1).split(".")[0])
+          version_code = major_version * 1000000 + int(os.environ["GITHUB_RUN_NUMBER"])
+          s, code_count = re.subn(r'versionCode\s+\d+', 'versionCode ' + str(version_code), s, count=1)
+          s, name_count = re.subn(r'versionName\s+"[^"]+"', 'versionName "' + version_name.lstrip("v") + '"', s, count=1)
+          signing = """
+              signingConfigs {
+                  release {
+                      storeFile file(System.getenv("RUNNER_TEMP") + "/music-v194-release.keystore")
+                      storePassword System.getenv("MUSIC_V194_KEYSTORE_PASSWORD")
+                      keyAlias System.getenv("MUSIC_V194_KEY_ALIAS")
+                      keyPassword System.getenv("MUSIC_V194_KEY_PASSWORD")
+                  }
+              }
+          """
+          if "signingConfigs {" not in s:
+              s = s.replace("    buildTypes {", signing + "\n    buildTypes {", 1)
+          if "signingConfig signingConfigs.release" not in s:
+              s, release_count = re.subn(r'(buildTypes\s*\{\s*release\s*\{)', r'\1\n            signingConfig signingConfigs.release', s, count=1)
+          else:
+              release_count = 1
+          if code_count != 1 or name_count != 1 or release_count != 1 or "signingConfig signingConfigs.release" not in s:
+              raise SystemExit("Gradle signing/version configuration verification failed")
+          p.write_text(s)
+          print("Configured versionCode", version_code, "and stable release signing")
+          PY
+          grep -nE 'applicationId|versionCode|versionName|signingConfig' android/app/build.gradle
+
+      - name: Verify v194 package identity
+        run: |
+          grep -R 'applicationId.*com.kanghuijun.music.v194' android/app/build.gradle*
+          ! grep -R 'applicationId.*com.kanghuijun.music.v193' android/app/build.gradle*
+
+      - name: Build signed release APK
+        working-directory: android
+        run: ./gradlew --no-daemon assembleRelease
+
+      - name: Verify APK signature and Kuromoji dictionary paths
+        run: |
+          apk="android/app/build/outputs/apk/release/app-release.apk"
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose "$apk"
+          SOURCE_UPDATER_SHA="$(sha256sum native-updater.js | awk '{print $1}')"
+          APK_UPDATER_SHA="$(unzip -p "$apk" assets/public/native-updater.js | sha256sum | awk '{print $1}')"
+          test -n "$APK_UPDATER_SHA" && test "$APK_UPDATER_SHA" = "$SOURCE_UPDATER_SHA" || { echo "APK does not contain the exact validated native-updater.js source"; exit 1; }
+          AAPT="$ANDROID_HOME/build-tools/35.0.0/aapt"
+          "$AAPT" dump permissions "$apk" | grep -F 'android.permission.REQUEST_INSTALL_PACKAGES'
+          MANIFEST_TREE="$("$AAPT" dump xmltree "$apk" AndroidManifest.xml)"
+          printf '%s\n' "$MANIFEST_TREE" | grep -F 'com.kanghuijun.music.v194.fileprovider"'
+          printf '%s\n' "$MANIFEST_TREE" | grep -F 'com.kanghuijun.music.v194.MusicInstallStatusReceiver"'
+          printf '%s\n' "$MANIFEST_TREE" | grep -F 'com.kanghuijun.music.v194.MusicInstallConfirmationActivity"'
+          printf '%s\n' "$MANIFEST_TREE" | grep -F 'android.permission.POST_NOTIFICATIONS'
+          unzip -p "$apk" classes.dex | strings | grep -F 'MusicUpdaterPlugin'
+          unzip -p "$apk" classes.dex | strings | grep -F 'MusicInstallStatusReceiver'
+          CERT_SHA="$("$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --print-certs "$apk" | sed -n 's/.*certificate SHA-256 digest: //p' | head -1 | tr -d ':[:space:]' | tr '[:upper:]' '[:lower:]')"
+          test "$CERT_SHA" = "be8d42923e341111e3db6322eb620ec8e2063586f321f7b4b6fcf0bda986c1c5" || { echo "APK signer certificate does not match the installed v194 app"; exit 1; }
+          python3 - <<'PY'
+          from zipfile import ZipFile
+          apk = "android/app/build/outputs/apk/release/app-release.apk"
+          prefix = "assets/public/vendor/kuromoji-dict/"
+          files = [
+              "base.dat", "cc.dat", "check.dat", "tid.dat",
+              "tid_map.dat", "tid_pos.dat", "unk.dat",
+              "unk_char.dat", "unk_compat.dat", "unk_invoke.dat",
+              "unk_map.dat", "unk_pos.dat"
+          ]
+          with ZipFile(apk) as archive:
+              names = set(archive.namelist())
+          missing = [prefix + name for name in files if prefix + name not in names]
+          unexpected_gzip = [prefix + name + ".gz" for name in files if prefix + name + ".gz" in names]
+          if missing or unexpected_gzip:
+              raise SystemExit(f"Kuromoji APK raw dictionary paths invalid; missing={missing}, gzip={unexpected_gzip}")
+          print("Verified all 12 raw Kuromoji dictionary files retain their .dat paths in the APK")
+          PY
+
+      - name: Prepare versioned APK filename
+        shell: bash
+        run: |
+          VERSION="$(grep -oE 'versionName "[^"]+"' android/app/build.gradle | head -1 | cut -d '"' -f2)"
+          test -n "$VERSION"
+          cp android/app/build/outputs/apk/release/app-release.apk "Music-v${VERSION}.apk"
+          echo "MUSIC_VERSION=$VERSION" >> "$GITHUB_ENV"
+
+      - name: Publish signed APK build artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Music-${{ env.MUSIC_VERSION }}-signed-release
+          path: Music-v${{ env.MUSIC_VERSION }}.apk
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Publish versioned GitHub Release
+        if: "${{ startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'push' && github.ref == 'refs/heads/fix/native-contextual-pronunciation-v194') }}"
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v${{ env.MUSIC_VERSION }}
+          target_commitish: ${{ github.sha }}
+          name: Music v${{ env.MUSIC_VERSION }}
+          files: Music-v${{ env.MUSIC_VERSION }}.apk
+          fail_on_unmatched_files: true
+          generate_release_notes: true
+
+# Rebuild trigger: include native-v194 playlist shuffle and its regression checks in the signed APK.
+# Staged release: verify the fixed v194.17 updater discovers the next signed APK on-device.
