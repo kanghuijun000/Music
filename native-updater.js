@@ -349,6 +349,14 @@
      :"Android 설치 확인 알림을 확인하거나 아래 버튼을 눌러 진행해 주세요.";
     actionNode.textContent="설치 화면 다시 열기";actionNode.disabled=false;return;
    }
+   if(install.status==="committing"){
+    statusNode.textContent="Android가 설치 요청을 처리하고 있습니다. 결과를 기다리거나 아래 버튼으로 다시 확인할 수 있습니다.";
+    actionNode.textContent="설치 상태 확인";actionNode.disabled=false;return;
+   }
+   if(install.status==="pending_user_action_missing_intent"){
+    statusNode.textContent="Android에서 설치 확인 요청을 받았지만 확인 화면 정보를 가져오지 못했습니다. 다시 시도할 수 있습니다.";
+    actionNode.textContent="설치 다시 시도";actionNode.disabled=false;return;
+   }
    if(install.status==="failure"){
     stopPolling();statusNode.textContent="Android 설치가 완료되지 않았습니다. 기존 앱은 유지됩니다. 다시 시도할 수 있습니다.";
     actionNode.textContent="설치 다시 시도";actionNode.disabled=false;return;
