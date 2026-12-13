@@ -398,3 +398,4 @@ jobs:
           generate_release_notes: true
 
 # Rebuild trigger: include native-v194 playlist shuffle and its regression checks in the signed APK.
+# Staged release: verify the fixed v194.17 updater discovers the next signed APK on-device.
