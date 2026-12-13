@@ -27,11 +27,17 @@ public class MusicInstallConfirmationActivity extends Activity {
                 }
             }
             if (confirmation != null) {
-                startActivity(confirmation);
                 int sessionId = getIntent().getIntExtra("music_install_session_id", -1);
                 getSharedPreferences(MusicInstallStatusReceiver.PREFS, MODE_PRIVATE)
                         .edit().putBoolean(MusicInstallStatusReceiver.KEY_CONFIRMATION_LAUNCHED, true).commit();
-                androidx.core.app.NotificationManagerCompat.from(this).cancel(sessionId);
+                try {
+                    startActivity(confirmation);
+                    androidx.core.app.NotificationManagerCompat.from(this).cancel(sessionId);
+                } catch (Exception launchError) {
+                    getSharedPreferences(MusicInstallStatusReceiver.PREFS, MODE_PRIVATE)
+                            .edit().putBoolean(MusicInstallStatusReceiver.KEY_CONFIRMATION_LAUNCHED, false).commit();
+                    throw launchError;
+                }
             }
         } catch (Exception ignored) {
             // The updater retains the pending state so Music can offer a foreground retry.
