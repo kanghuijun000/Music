@@ -69,7 +69,7 @@ assert.ok(updaterSource.includes('native.getDownloadStatus({downloadId:Number(d.
 assert.ok(nativeSource.includes("private long getLongArgument(PluginCall call, String key, long fallback)"), "native updater must normalize numeric bridge arguments");
 assert.ok(nativeSource.includes('getLongArgument(call, "downloadId", -1L)'), "download ID bridge methods must use normalized argument parsing");
 assert.ok(nativeSource.includes('다운로드 ID 불일치(requested='), "ID mismatch diagnostics must expose requested and saved values");
-for (const field of ["savedDownloadId", "downloadManager", "apkExists", "apkBytes", "apkSha256Matches", "installPermission"]) {
+for (const field of ["savedDownloadId", "downloadManager", "apkExists", "apkBytes", "apkSha256Matches", "installPermission", "notificationPermission", "notificationsEnabled", "notificationChannelImportance"]) {
   assert.ok(nativeSource.includes('result.put("' + field + '"'), "native diagnostics must report " + field);
 }
 const installMethodStart = nativeSource.indexOf("public synchronized void installUpdate(");
@@ -112,6 +112,10 @@ assert.ok(nativeSource.includes('result.put("url", url)'), "saved download recov
 assert.ok(nativeSource.includes("KEY_INSTALL_VERSION"), "installer status must retain the pending release version across process restarts");
 assert.ok(nativeSource.includes("KEY_INSTALL_SHA256"), "installer status must retain the pending release digest across process restarts");
 assert.ok(nativeSource.includes('"permission_required"'), "unknown-source permission state must replace stale success state");
+assert.ok(nativeSource.includes("notificationChannelImportance"), "diagnostics must expose Android notification channel state");
+assert.ok(nativeSource.includes("notificationPermission"), "diagnostics must expose Android notification permission state");
+assert.ok(updaterSource.includes('install.status==="permission_required"'), "permission settings return must restore the retry action");
+assert.ok(!updaterSource.includes("설치 확인 알림을 보냈습니다"), "updater must not claim a notification was posted when permission may block it");
 assert.ok(updaterSource.includes('install.status==="permission_required"'), "permission settings return must restore the retry action");
 assert.ok(updaterSource.includes("compareVersions(app.versionName,activeRelease.version)>=0"), "success callback must be checked against the actually installed version");
 assert.ok(updaterSource.includes("savedMatchesPending"), "cold-start recovery must not pair a pending session with a different APK");
