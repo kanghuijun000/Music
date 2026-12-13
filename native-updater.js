@@ -232,7 +232,8 @@
    if(!response.ok)throw new Error("release lookup failed: "+response.status);
    const release=await withTimeout(response.json(),10000,"GitHub 응답 해석");
    const version=versionFromTag(release.tag_name);
-   if(!version||compareVersions(version,current)<=0)return "latest";
+   if(!version)return "unavailable";
+   if(compareVersions(version,current)<=0)return "latest";
    if(!force&&isUpdateDeferred(version))return "deferred";
    const asset=releaseAsset(release,version);if(!asset)return "unavailable";
    if(saved?.hasDownload&&saved.version===version&&String(saved.sha256||"").toLowerCase()===asset.sha256){
@@ -249,6 +250,7 @@
  }
  async function manualCheckForUpdates(){
   dismissedThisSession=false;lastCheckAt=0;
+  clearTimeout(automaticRetryTimer);automaticRetryTimer=null;automaticRetryCount=0;
 
   let result=await checkForUpdate(true);
   if(result==="deferred"||result==="checking")result=await checkForUpdate(true);
