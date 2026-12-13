@@ -23,6 +23,7 @@ public class MusicInstallStatusReceiver extends BroadcastReceiver {
     static final String KEY_MESSAGE = "install_message";
     static final String KEY_CONFIRMATION_URI = "install_confirmation_uri";
     static final String KEY_CONFIRMATION_LAUNCHED = "install_confirmation_launched";
+    static final String KEY_INSTALL_VERSION = "install_version";
     static final String CHANNEL_ID = "music_app_updates";
     static final String EXTRA_CONFIRMATION_URI = "music_confirmation_uri";
     static final String EXTRA_CONFIRMATION_INTENT = "music_confirmation_intent";
@@ -65,9 +66,55 @@ public class MusicInstallStatusReceiver extends BroadcastReceiver {
             edit.putString(KEY_STATUS, "failure").remove(KEY_CONFIRMATION_URI)
                     .putBoolean(KEY_CONFIRMATION_LAUNCHED, false);
         }
-        edit.commit();
+        if (!edit.commit()) return;
         if (status != PackageInstaller.STATUS_PENDING_USER_ACTION) {
             NotificationManagerCompat.from(context).cancel(sessionId);
+        }
+        if (status == PackageInstaller.STATUS_SUCCESS) {
+            postInstallCompleteNotification(context, sessionId,
+                    prefs.getString(KEY_INSTALL_VERSION, ""));
+        }
+    }
+
+    private void postInstallCompleteNotification(Context context, int sessionId, String version) {
+        if (Build.VERSION.SDK_INT >= 33
+                && ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS)
+                != PackageManager.PERMISSION_GRANTED) return;
+
+        NotificationManagerCompat notifications = NotificationManagerCompat.from(context);
+        if (!notifications.areNotificationsEnabled()) return;
+
+        if (Build.VERSION.SDK_INT >= 26) {
+            NotificationManager manager = context.getSystemService(NotificationManager.class);
+            if (manager != null) {
+                NotificationChannel channel = new NotificationChannel(
+                        CHANNEL_ID, "Music 업데이트", NotificationManager.IMPORTANCE_HIGH);
+                channel.setDescription("Music 업데이트 완료 및 실행 안내");
+                manager.createNotificationChannel(channel);
+            }
+        }
+
+        Intent launch = context.getPackageManager().getLaunchIntentForPackage(context.getPackageName());
+        if (launch == null) return;
+        launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP
+                | Intent.FLAG_ACTIVITY_SINGLE_TOP);
+        launch.putExtra("music_update_completed_version", version == null ? "" : version);
+        int flags = PendingIntent.FLAG_UPDATE_CURRENT;
+        if (Build.VERSION.SDK_INT >= 23) flags |= PendingIntent.FLAG_IMMUTABLE;
+        PendingIntent contentIntent = PendingIntent.getActivity(context, sessionId, launch, flags);
+
+        String label = version == null || version.isEmpty() ? "새 버전" : "v" + version;
+        NotificationCompat.Builder builder = new NotificationCompat.Builder(context, CHANNEL_ID)
+                .setSmallIcon(android.R.drawable.stat_sys_download_done)
+                .setContentTitle("Music 업데이트 완료")
+                .setContentText(label + " 설치가 끝났어요. 눌러서 Music을 다시 실행하세요.")
+                .setPriority(NotificationCompat.PRIORITY_HIGH)
+                .setAutoCancel(true)
+                .setContentIntent(contentIntent);
+        try {
+            notifications.notify(sessionId, builder.build());
+        } catch (SecurityException ignored) {
+            // If notifications are disabled, the next Music launch shows the persisted success state.
         }
     }
 
