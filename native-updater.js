@@ -408,8 +408,11 @@
    if(install.status==="success"
       &&install.version===activeRelease.version
       &&String(install.sha256||"").toLowerCase()===String(activeRelease.asset.sha256||"").toLowerCase()){
-    stopPolling();statusNode.textContent="Android에서 설치 완료를 확인했습니다. 새 버전으로 다시 열어 주세요.";
-    actionNode.textContent="설치 완료";actionNode.disabled=true;return;
+    const app=await native.getAppInfo();
+    if(compareVersions(app.versionName,activeRelease.version)>=0){
+     stopPolling();statusNode.textContent="Android에서 설치 완료를 확인했습니다. 새 버전으로 다시 열어 주세요.";
+     actionNode.textContent="설치 완료";actionNode.disabled=true;return;
+    }
    }
    const saved=await native.getSavedDownload();
    const recovery=savedDownloadRecoveryAction(saved,activeRelease.version,activeRelease.asset.sha256);
