@@ -8,7 +8,19 @@
  const DEFERRED_UPDATE_KEY="music_update_deferred_version_v1";
  let dismissedThisSession=false, activeDownloadId=null, activeRelease=null, pollHandle=null, dialog=null, lastCheckAt=0, checking=false, manualCheckRequested=false, pollInFlight=false, pollGeneration=0, restoringAfterResume=false;
  let statusNode=null, progressNode=null, actionNode=null, installActionInProgress=false, completionDialog=null, completionNoticeShownVersion="";
- function plugin(){return window.Capacitor?.Plugins?.[PLUGIN_NAME]||null;}
+ let updaterPlugin=null;
+ function plugin(){
+  const capacitor=window.Capacitor;
+  if(!capacitor)return null;
+  if(updaterPlugin)return updaterPlugin;
+  // Capacitor 7 does not populate Capacitor.Plugins until registerPlugin() is called.
+  if(typeof capacitor.registerPlugin==="function"){
+   updaterPlugin=capacitor.registerPlugin(PLUGIN_NAME);
+   return updaterPlugin;
+  }
+  // Compatibility fallback for older Capacitor runtimes.
+  return capacitor.Plugins?.[PLUGIN_NAME]||null;
+ }
  function compareVersions(a,b){
   const x=String(a).split(".").map(Number),y=String(b).split(".").map(Number);
   for(let i=0;i<Math.max(x.length,y.length);i++){const p=x[i]||0,q=y[i]||0;if(p!==q)return p<q?-1:1;}
