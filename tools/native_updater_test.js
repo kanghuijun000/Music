@@ -150,7 +150,7 @@ assert.ok(workflowSource.includes("MusicInstallConfirmationActivity"), "Android 
 assert.ok(workflowSource.includes("android.permission.POST_NOTIFICATIONS"), "Android build must declare optional update notification permission");
 assert.ok(workflowSource.includes("Select release version for merged native updates"), "merged native PRs must select the next release version automatically");
 assert.ok(workflowSource.includes("gh release list --json tagName"), "automatic release versioning must inspect existing releases");
-assert.ok(workflowSource.includes("GITHUB_EVENT_HEAD_COMMIT_MESSAGE"), "automatic releases must be limited to merge commits");
+assert.ok(workflowSource.includes("MERGE_COMMIT_MESSAGE"), "automatic releases must be limited to merge commits");
 assert.ok(workflowSource.includes("version_name = os.environ.get(\"MUSIC_VERSION\", \"194\")"), "Android versionName must use the selected release version");
 assert.ok(workflowSource.includes("target_commitish: ${{ github.sha }}"), "automatically created release tags must point to the exact merged commit");
 assert.ok(workflowSource.includes("Merge pull request #"), "only GitHub merge commits should automatically publish releases");
