@@ -266,7 +266,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           MERGE_COMMIT_MESSAGE="$(jq -r '.head_commit.message // ""' "$GITHUB_EVENT_PATH")"
-          if [[ "$GITHUB_EVENT_NAME" == "push" && "$GITHUB_REF" == "refs/heads/fix/native-contextual-pronunciation-v194" && "$MERGE_COMMIT_MESSAGE" == "Merge pull request #"* ]]; then
+          if [[ "$GITHUB_EVENT_NAME" == "push" && "$GITHUB_REF" == "refs/heads/fix/native-contextual-pronunciation-v194" ]] && { [[ "$MERGE_COMMIT_MESSAGE" == "Merge pull request #"* ]] || grep -Eq '\(#[0-9]+\)' <<< "$MERGE_COMMIT_MESSAGE"; }; then
             existing_patches="$(gh api --paginate "repos/${GITHUB_REPOSITORY}/git/matching-refs/tags/v194." --jq '.[].ref | select(test("^refs/tags/v194\\.[0-9]+$")) | sub("^refs/tags/v194\\."; "")')"
             latest_patch="$(printf '%s\n' "$existing_patches" | sort -n | tail -1)"
             latest_patch="${latest_patch:-8}"
