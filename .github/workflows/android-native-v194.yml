@@ -4,12 +4,14 @@ name: Music v194 Android APK
 on:
   workflow_dispatch:
   pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
     branches:
       - fix/native-contextual-pronunciation-v194
   push:
     branches:
       - native-v194
       - fix/native-contextual-pronunciation-v194
+      - fix/updater-device-diagnostics
       - feature/native-auto-update-v194
       - feature/native-auto-update-v194-retry
     tags:
@@ -153,6 +155,10 @@ jobs:
           package_path.mkdir(parents=True, exist_ok=True)
           source = Path("native/android/MusicUpdaterPlugin.java").read_text()
           (package_path / "MusicUpdaterPlugin.java").write_text(source.replace("__PACKAGE__", package))
+          receiver_source = Path("native/android/MusicInstallStatusReceiver.java").read_text()
+          (package_path / "MusicInstallStatusReceiver.java").write_text(receiver_source.replace("__PACKAGE__", package))
+          confirmation_source = Path("native/android/MusicInstallConfirmationActivity.java").read_text()
+          (package_path / "MusicInstallConfirmationActivity.java").write_text(confirmation_source.replace("__PACKAGE__", package))
           activity_files = list(Path("android/app/src/main").rglob("MainActivity.java"))
           if len(activity_files) != 1:
               raise SystemExit(f"Expected one generated MainActivity.java, found {len(activity_files)}")
@@ -173,25 +179,23 @@ jobs:
           permission = '<uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />'
           if permission not in xml:
               xml = xml.replace("<application", permission + "\n    <application", 1)
-          provider = f'''<provider
-              android:name="androidx.core.content.FileProvider"
-              android:authorities="{package}.updater.fileprovider"
+          notification_permission = '<uses-permission android:name="android.permission.POST_NOTIFICATIONS" />'
+          if notification_permission not in xml:
+              xml = xml.replace("<application", notification_permission + "\n    <application", 1)
+          receiver = '<receiver android:name="' + package + '.MusicInstallStatusReceiver" android:enabled="true" android:exported="false" />'
+          if "MusicInstallStatusReceiver" not in xml:
+              xml = xml.replace("</application>", receiver + "\n    </application>", 1)
+          confirmation_activity = f'''<activity
+              android:name="{package}.MusicInstallConfirmationActivity"
+              android:enabled="true"
               android:exported="false"
-              android:grantUriPermissions="true">
-              <meta-data android:name="android.support.FILE_PROVIDER_PATHS"
-                  android:resource="@xml/music_update_file_paths" />
-          </provider>'''
-          if "music_update_file_paths" not in xml:
-              xml = xml.replace("</application>", provider + "\n    </application>", 1)
+              android:excludeFromRecents="true"
+              android:noHistory="true"
+              android:theme="@android:style/Theme.Translucent.NoTitleBar" />'''
+          if "MusicInstallConfirmationActivity" not in xml:
+              xml = xml.replace("</application>", confirmation_activity + "\n    </application>", 1)
           manifest.write_text(xml)
-          paths = Path("android/app/src/main/res/xml")
-          paths.mkdir(parents=True, exist_ok=True)
-          (paths / "music_update_file_paths.xml").write_text('''<?xml version="1.0" encoding="utf-8"?>
-          <paths xmlns:android="http://schemas.android.com/apk/res/android">
-              <external-files-path name="music_update_downloads" path="Download/" />
-          </paths>
-          ''')
-          print("Registered MusicUpdater native plugin and secure APK FileProvider")
+          print("Registered MusicUpdater plugin, status receiver, and notification confirmation activity")
           PY
 
       - name: Synchronize bundled web assets
@@ -255,6 +259,26 @@ jobs:
           print("Verified all default Android launcher foreground vectors were removed")
           PY
 
+      - name: Select release version for merged native updates
+        id: version
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          MERGE_COMMIT_MESSAGE="$(jq -r '.head_commit.message // ""' "$GITHUB_EVENT_PATH")"
+          if [[ "$GITHUB_EVENT_NAME" == "push" && "$GITHUB_REF" == "refs/heads/fix/native-contextual-pronunciation-v194" && "$MERGE_COMMIT_MESSAGE" == "Merge pull request #"* ]]; then
+            existing_patches="$(gh api --paginate "repos/${GITHUB_REPOSITORY}/git/matching-refs/tags/v194." --jq '.[].ref | select(test("^refs/tags/v194\\.[0-9]+$")) | sub("^refs/tags/v194\\."; "")')"
+            latest_patch="$(printf '%s\n' "$existing_patches" | sort -n | tail -1)"
+            latest_patch="${latest_patch:-8}"
+            next_patch="$((latest_patch + 1))"
+            echo "MUSIC_VERSION=194.$next_patch" >> "$GITHUB_ENV"
+            echo "Selected automatic release version: 194.$next_patch"
+          elif [[ "$GITHUB_REF" == refs/tags/v* ]]; then
+            echo "MUSIC_VERSION=${GITHUB_REF_NAME#v}" >> "$GITHUB_ENV"
+          else
+            echo "MUSIC_VERSION=194" >> "$GITHUB_ENV"
+          fi
+
       - name: Configure stable v194 signing and version
         run: |
           echo "$MUSIC_V194_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/music-v194-release.keystore"
@@ -264,7 +288,7 @@ jobs:
           import os, re
           p = Path("android/app/build.gradle")
           s = p.read_text()
-          version_name = os.environ.get("GITHUB_REF_NAME", "v194")
+          version_name = os.environ.get("MUSIC_VERSION", "194")
           match = re.fullmatch(r"v?(\d+(?:\.\d+)*)", version_name)
           if not match:
               version_name = "194"
@@ -313,10 +337,11 @@ jobs:
           "$AAPT" dump permissions "$apk" | grep -F 'android.permission.REQUEST_INSTALL_PACKAGES'
           MANIFEST_TREE="$("$AAPT" dump xmltree "$apk" AndroidManifest.xml)"
           printf '%s\n' "$MANIFEST_TREE" | grep -F 'com.kanghuijun.music.v194.fileprovider"'
-          printf '%s\n' "$MANIFEST_TREE" | grep -F 'com.kanghuijun.music.v194.updater.fileprovider"'
-          test "$(printf '%s\n' "$MANIFEST_TREE" | grep -cF 'com.kanghuijun.music.v194.updater.fileprovider"')" -eq 1
-          "$AAPT" dump resources "$apk" | grep -F 'music_update_file_paths'
+          printf '%s\n' "$MANIFEST_TREE" | grep -F 'com.kanghuijun.music.v194.MusicInstallStatusReceiver"'
+          printf '%s\n' "$MANIFEST_TREE" | grep -F 'com.kanghuijun.music.v194.MusicInstallConfirmationActivity"'
+          printf '%s\n' "$MANIFEST_TREE" | grep -F 'android.permission.POST_NOTIFICATIONS'
           unzip -p "$apk" classes.dex | strings | grep -F 'MusicUpdaterPlugin'
+          unzip -p "$apk" classes.dex | strings | grep -F 'MusicInstallStatusReceiver'
           CERT_SHA="$("$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --print-certs "$apk" | sed -n 's/.*certificate SHA-256 digest: //p' | head -1 | tr -d ':[:space:]' | tr '[:upper:]' '[:lower:]')"
           test "$CERT_SHA" = "be8d42923e341111e3db6322eb620ec8e2063586f321f7b4b6fcf0bda986c1c5" || { echo "APK signer certificate does not match the installed v194 app"; exit 1; }
           python3 - <<'PY'
@@ -355,11 +380,12 @@ jobs:
           retention-days: 30
 
       - name: Publish versioned GitHub Release
-        if: startsWith(github.ref, 'refs/tags/v')
+        if: "${{ startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'push' && github.ref == 'refs/heads/fix/native-contextual-pronunciation-v194' && startsWith(github.event.head_commit.message, 'Merge pull request #')) }}"
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: ${{ github.ref_name }}
-          name: Music ${{ github.ref_name }}
+          tag_name: v${{ env.MUSIC_VERSION }}
+          target_commitish: ${{ github.sha }}
+          name: Music v${{ env.MUSIC_VERSION }}
           files: Music-v${{ env.MUSIC_VERSION }}.apk
           fail_on_unmatched_files: true
           generate_release_notes: true
