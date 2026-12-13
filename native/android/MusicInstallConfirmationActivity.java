@@ -30,7 +30,7 @@ public class MusicInstallConfirmationActivity extends Activity {
                 startActivity(confirmation);
                 int sessionId = getIntent().getIntExtra("music_install_session_id", -1);
                 getSharedPreferences(MusicInstallStatusReceiver.PREFS, MODE_PRIVATE)
-                        .edit().putBoolean(MusicInstallStatusReceiver.KEY_CONFIRMATION_LAUNCHED, true).apply();
+                        .edit().putBoolean(MusicInstallStatusReceiver.KEY_CONFIRMATION_LAUNCHED, true).commit();
                 androidx.core.app.NotificationManagerCompat.from(this).cancel(sessionId);
             }
         } catch (Exception ignored) {
