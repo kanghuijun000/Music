@@ -12,7 +12,6 @@ import android.net.Uri;
 import android.os.Build;
 import android.os.Environment;
 import android.provider.Settings;
-import androidx.core.content.FileProvider;
 import com.getcapacitor.JSObject;
 import com.getcapacitor.Plugin;
 import com.getcapacitor.PluginCall;
@@ -20,7 +19,6 @@ import com.getcapacitor.PluginMethod;
 import com.getcapacitor.annotation.CapacitorPlugin;
 import java.io.File;
 import java.io.FileInputStream;
-import java.io.FileOutputStream;
 import java.io.OutputStream;
 import java.security.MessageDigest;
 import java.util.Locale;
@@ -478,6 +476,22 @@ public class MusicUpdaterPlugin extends Plugin {
                 return;
             }
 
+            String expectedVersion = prefs().getString(KEY_VERSION, "");
+            if (expectedVersion.isEmpty() || !expectedVersion.equals(archive.versionName)) {
+                call.reject("업데이트 APK의 버전 정보가 다운로드한 릴리스와 일치하지 않습니다.");
+                return;
+            }
+            PackageInfo installed = getContext().getPackageManager()
+                    .getPackageInfo(getContext().getPackageName(), 0);
+            long archiveVersionCode = Build.VERSION.SDK_INT >= 28
+                    ? archive.getLongVersionCode() : archive.versionCode;
+            long installedVersionCode = Build.VERSION.SDK_INT >= 28
+                    ? installed.getLongVersionCode() : installed.versionCode;
+            if (archiveVersionCode <= installedVersionCode) {
+                call.reject("설치된 버전보다 높지 않은 업데이트 파일은 설치할 수 없습니다.");
+                return;
+            }
+
             if (Build.VERSION.SDK_INT >= 26
                     && !getContext().getPackageManager().canRequestPackageInstalls()) {
                 Intent settings = new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
@@ -496,9 +510,13 @@ public class MusicUpdaterPlugin extends Plugin {
             PackageInstaller.SessionParams params =
                     new PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL);
             params.setSize(apk.length());
+            if (Build.VERSION.SDK_INT >= 31) {
+                params.setRequireUserAction(PackageInstaller.SessionParams.USER_ACTION_REQUIRED);
+            }
             int sessionId = installer.createSession(params);
-            PackageInstaller.Session session = installer.openSession(sessionId);
+            PackageInstaller.Session session = null;
             try {
+                session = installer.openSession(sessionId);
                 try (FileInputStream input = new FileInputStream(apk);
                      OutputStream output = session.openWrite("base.apk", 0, apk.length())) {
                     byte[] buffer = new byte[64 * 1024];
@@ -527,10 +545,18 @@ public class MusicUpdaterPlugin extends Plugin {
                 result.put("installerSessionId", sessionId);
                 call.resolve(result);
             } catch (Exception installError) {
-                try { session.abandon(); } catch (Exception ignored) { }
+                try {
+                    if (session != null) session.abandon();
+                    else installer.abandonSession(sessionId);
+                } catch (Exception ignored) { }
+                prefs().edit()
+                        .putString(KEY_INSTALL_STATUS, "failure")
+                        .putString(KEY_INSTALL_MESSAGE, installError.getClass().getSimpleName())
+                        .remove(KEY_CONFIRMATION_URI)
+                        .apply();
                 throw installError;
             } finally {
-                session.close();
+                if (session != null) session.close();
             }
         } catch (Exception error) {
             call.reject("Android 패키지 설치를 시작하지 못했습니다.", error);
