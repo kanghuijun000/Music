@@ -220,8 +220,16 @@ public class MusicUpdaterPlugin extends Plugin {
                 call.reject("Music이 화면에 표시된 상태에서 다시 시도해 주세요.");
                 return;
             }
-            getActivity().startActivity(confirmation);
-            prefs().edit().putBoolean(KEY_CONFIRMATION_LAUNCHED, true).commit();
+            if (!prefs().edit().putBoolean(KEY_CONFIRMATION_LAUNCHED, true).commit()) {
+                call.reject("설치 화면 상태를 저장하지 못했습니다. 다시 시도해 주세요.");
+                return;
+            }
+            try {
+                getActivity().startActivity(confirmation);
+            } catch (Exception launchError) {
+                prefs().edit().putBoolean(KEY_CONFIRMATION_LAUNCHED, false).commit();
+                throw launchError;
+            }
             androidx.core.app.NotificationManagerCompat.from(getContext())
                     .cancel(prefs().getInt(KEY_INSTALL_SESSION, -1));
             JSObject result = new JSObject();
