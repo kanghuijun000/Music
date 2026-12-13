@@ -6,7 +6,7 @@
  const EXPECTED_PACKAGE="com.kanghuijun.music.v194";
  const CHECK_INTERVAL=30*60*1000;
  const DEFERRED_UPDATE_KEY="music_update_deferred_version_v1";
- let dismissedThisSession=false, activeDownloadId=null, activeRelease=null, pollHandle=null, dialog=null, lastCheckAt=0, checking=false, manualCheckRequested=false, pollInFlight=false, pollGeneration=0, restoringAfterResume=false;
+ let dismissedThisSession=false, activeDownloadId=null, activeRelease=null, pollHandle=null, dialog=null, lastCheckAt=0, checking=false, checkPromise=null, initRetryTimer=null, initAttempts=0, initialized=false, pollInFlight=false, pollGeneration=0, restoringAfterResume=false;
  let statusNode=null, progressNode=null, actionNode=null, installActionInProgress=false, completionDialog=null, completionNoticeShownVersion="";
  let updaterPlugin=null;
  function plugin(){
@@ -20,6 +20,10 @@
   }
   // Compatibility fallback for older Capacitor runtimes.
   return capacitor.Plugins?.[PLUGIN_NAME]||null;
+ }
+ function withTimeout(value,milliseconds,label){
+  let timer;
+  return Promise.race([Promise.resolve(value),new Promise((resolve,reject)=>{timer=setTimeout(()=>reject(new Error(String(label||"작업")+" 시간 초과")),milliseconds);})]).finally(()=>clearTimeout(timer));
  }
  function compareVersions(a,b){
   const x=String(a).split(".").map(Number),y=String(b).split(".").map(Number);
@@ -157,22 +161,27 @@
   progressNode.style.width="0%";actionNode.textContent="지금 업데이트";actionNode.disabled=false;
   if(!dialog.open)dialog.showModal();
  }
- async function checkForUpdate(force){
+ function checkForUpdate(force){
+  if(checkPromise)return checkPromise;
+  checkPromise=performUpdateCheck(force).finally(()=>{checkPromise=null;});
+  return checkPromise;
+ }
+ async function performUpdateCheck(force){
   const native=plugin(),now=Date.now();
-  if(!native||(!force&&dismissedThisSession)||checking||(!force&&now-lastCheckAt<CHECK_INTERVAL))return "checking";
+  if(!native||(!force&&dismissedThisSession)||(!force&&now-lastCheckAt<CHECK_INTERVAL))return "checking";
   checking=true;lastCheckAt=now;
   try{
-   const app=await native.getAppInfo();
+   const app=await withTimeout(native.getAppInfo(),10000,"네이티브 앱 정보 확인");
    if(app.packageName!==EXPECTED_PACKAGE)throw new Error("앱 패키지가 예상과 다릅니다.");
    const current=String(app.versionName||"194").replace(/^v/i,"");
-   const install=await native.getInstallStatus();
+   const install=await withTimeout(native.getInstallStatus(),10000,"설치 상태 확인");
    if(isInstallVersionActive(current,install)){showInstallCompleteNotice(install.version);return;}
    if(install.status==="success"&&install.version&&compareVersions(current,install.version)<0){
     console.warn("Music updater: Android reported success, but the installed version is not active yet.");
     return;
    }
    if(install.status==="permission_required"){
-    const savedPermission=await native.getSavedDownload();
+    const savedPermission=await withTimeout(native.getSavedDownload(),10000,"저장된 업데이트 확인");
     const permissionVersion=install.version||savedPermission.version||"";
     const permissionSha=install.sha256||savedPermission.sha256||"";
     const savedMatchesPermission=!!savedPermission?.hasDownload
@@ -188,7 +197,7 @@
     }
    }
    if(install.status==="pending_user_action"||install.status==="committing"){
-    const savedPending=await native.getSavedDownload();
+    const savedPending=await withTimeout(native.getSavedDownload(),10000,"대기 중인 업데이트 확인");
     const pendingVersion=install.version||savedPending.version||"";
     const pendingSha=install.sha256||savedPending.sha256||"";
     if(pendingVersion&&validDigest(pendingSha)){
@@ -215,13 +224,13 @@
      return;
     }
    }
-   const saved=await native.getSavedDownload();
+   const saved=await withTimeout(native.getSavedDownload(),10000,"저장된 다운로드 확인");
    if(saved?.hasDownload&&saved.version&&compareVersions(current,saved.version)>=0){
-    await native.clearDownload({downloadId:saved.downloadId});activeDownloadId=null;
+    await withTimeout(native.clearDownload({downloadId:saved.downloadId}),10000,"이전 다운로드 정리");activeDownloadId=null;
    }
-   const response=await fetch(API,{cache:"no-store",headers:{Accept:"application/vnd.github+json"}});
+   const response=await withTimeout(fetch(API,{cache:"no-store",headers:{Accept:"application/vnd.github+json"}}),15000,"GitHub 업데이트 조회");
    if(!response.ok)throw new Error("release lookup failed: "+response.status);
-   const release=await response.json();
+   const release=await withTimeout(response.json(),10000,"GitHub 응답 해석");
    const version=versionFromTag(release.tag_name);
    if(!version||compareVersions(version,current)<=0)return "latest";
    if(!force&&isUpdateDeferred(version))return "deferred";
@@ -235,8 +244,8 @@
    showDialog(release,version,asset);
    if(activeDownloadId!==null)await resumeDownload();
    return "update_available";
-  }catch(error){console.warn("Music update check unavailable:",error);return "unavailable";}
-  finally{checking=false;if(manualCheckRequested){manualCheckRequested=false;manualCheckForUpdates();}}
+  }catch(error){lastCheckAt=0;console.warn("Music update check unavailable:",error);return "unavailable";}
+  finally{checking=false;}
  }
  async function manualCheckForUpdates(){
   dismissedThisSession=false;lastCheckAt=0;
@@ -556,8 +565,16 @@
   if(!dismissedThisSession)checkForUpdate(false);
  }
  function init(){
+  if(initialized)return;
+  let native=null;
+  try{native=plugin();}catch(error){console.warn("Music updater plugin initialization failed:",error);}
+  if(!native){
+   if(initAttempts<40){initAttempts++;clearTimeout(initRetryTimer);initRetryTimer=setTimeout(init,250);}
+   else console.warn("Music updater: native plugin was not ready after startup retries.");
+   return;
+  }
+  initialized=true;clearTimeout(initRetryTimer);
   const manualButton=document.getElementById("manualUpdateCheckButton");
-  if(!plugin())return;
   if(manualButton)manualButton.style.display="";
   window.MusicUpdater={checkForUpdates:manualCheckForUpdates};
   manualButton?.addEventListener("click",()=>{if(dialog?.open)dialog.close();const settings=document.getElementById("settingsDialog");if(settings?.open)settings.close();manualCheckForUpdates();});
