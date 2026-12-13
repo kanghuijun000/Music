@@ -95,6 +95,8 @@ assert.ok(confirmationActivitySource.includes("NotificationManagerCompat.from(th
 assert.ok(nativeSource.includes("public void getInstallStatus("), "native bridge must expose asynchronous installer callback state");
 assert.ok(nativeSource.includes("public void launchPendingInstallConfirmation("), "native bridge must provide a foreground confirmation fallback");
 assert.ok(nativeSource.includes('putString(KEY_URL, raw)'), "download source URL must be persisted for recovery");
+assert.ok(nativeSource.includes('prefs().edit().putString(KEY_URL, raw).apply()'), "reused legacy downloads must backfill their source URL");
+assert.ok(nativeSource.includes("uri.getPort() != -1 || uri.getUserInfo() != null"), "download URLs must reject nonstandard ports and user-info authorities");
 assert.ok(nativeSource.includes('result.put("url", url)'), "saved download recovery must return the validated source URL");
 assert.ok(nativeSource.includes("KEY_INSTALL_VERSION"), "installer status must retain the pending release version across process restarts");
 assert.ok(nativeSource.includes("KEY_INSTALL_SHA256"), "installer status must retain the pending release digest across process restarts");
