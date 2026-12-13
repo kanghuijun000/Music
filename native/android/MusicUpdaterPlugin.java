@@ -177,6 +177,22 @@ public class MusicUpdaterPlugin extends Plugin {
             result.put("apkSha256Matches", !actual.isEmpty() && actual.equals(expected));
             result.put("installPermission", Build.VERSION.SDK_INT < 26
                     || getContext().getPackageManager().canRequestPackageInstalls());
+            result.put("notificationPermission", Build.VERSION.SDK_INT < 33
+                    || androidx.core.content.ContextCompat.checkSelfPermission(
+                            getContext(), android.Manifest.permission.POST_NOTIFICATIONS)
+                    == android.content.pm.PackageManager.PERMISSION_GRANTED);
+            androidx.core.app.NotificationManagerCompat notificationManager =
+                    androidx.core.app.NotificationManagerCompat.from(getContext());
+            result.put("notificationsEnabled", notificationManager.areNotificationsEnabled());
+            if (Build.VERSION.SDK_INT >= 26) {
+                android.app.NotificationManager systemNotifications =
+                        getContext().getSystemService(android.app.NotificationManager.class);
+                android.app.NotificationChannel updateChannel = systemNotifications == null
+                        ? null : systemNotifications.getNotificationChannel(
+                                MusicInstallStatusReceiver.CHANNEL_ID);
+                result.put("notificationChannelImportance", updateChannel == null
+                        ? "not_created" : updateChannel.getImportance());
+            }
             result.put("installStatus", prefs().getString(KEY_INSTALL_STATUS, "none"));
             result.put("installSessionId", prefs().getInt(KEY_INSTALL_SESSION, -1));
             result.put("installVersion", prefs().getString(KEY_INSTALL_VERSION, ""));
