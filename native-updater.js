@@ -238,7 +238,7 @@
    if(saved?.hasDownload&&saved.version===version&&String(saved.sha256||"").toLowerCase()===asset.sha256){
     activeDownloadId=Number(saved.downloadId);
    }else if(saved?.hasDownload){
-    await native.clearDownload({downloadId:saved.downloadId});activeDownloadId=null;
+    await withTimeout(native.clearDownload({downloadId:saved.downloadId}),10000,"기존 다운로드 교체");activeDownloadId=null;
    }
    clearDeferredUpdate(version);
    showDialog(release,version,asset);
@@ -250,7 +250,8 @@
  async function manualCheckForUpdates(){
   dismissedThisSession=false;lastCheckAt=0;
 
-  const result=await checkForUpdate(true);
+  let result=await checkForUpdate(true);
+  if(result==="deferred"||result==="checking")result=await checkForUpdate(true);
   if(result==="latest")window.alert("현재 Music은 최신 버전입니다.");
   else if(result==="unavailable")window.alert("업데이트 정보를 확인하지 못했어요. 잠시 후 다시 시도해 주세요.");
   return result;
