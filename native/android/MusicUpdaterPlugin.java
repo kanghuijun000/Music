@@ -221,7 +221,7 @@ public class MusicUpdaterPlugin extends Plugin {
                 return;
             }
             getActivity().startActivity(confirmation);
-            prefs().edit().putBoolean(KEY_CONFIRMATION_LAUNCHED, true).apply();
+            prefs().edit().putBoolean(KEY_CONFIRMATION_LAUNCHED, true).commit();
             androidx.core.app.NotificationManagerCompat.from(getContext())
                     .cancel(prefs().getInt(KEY_INSTALL_SESSION, -1));
             JSObject result = new JSObject();
@@ -366,8 +366,13 @@ public class MusicUpdaterPlugin extends Plugin {
                     .setAllowedOverMetered(true)
                     .setAllowedOverRoaming(false);
             long id = manager.enqueue(request);
-            prefs().edit().putLong(KEY_ID, id).putString(KEY_VERSION, version)
-                    .putString(KEY_SHA256, sha).putString(KEY_URL, raw).apply();
+            boolean saved = prefs().edit().putLong(KEY_ID, id).putString(KEY_VERSION, version)
+                    .putString(KEY_SHA256, sha).putString(KEY_URL, raw).commit();
+            if (!saved) {
+                manager.remove(id);
+                call.reject("다운로드 정보를 안전하게 저장하지 못했습니다. 다시 시도해 주세요.");
+                return;
+            }
             JSObject result = new JSObject();
             result.put("downloadId", id);
             call.resolve(result);
@@ -555,7 +560,7 @@ public class MusicUpdaterPlugin extends Plugin {
                 if (Build.VERSION.SDK_INT >= 31) pendingFlags |= PendingIntent.FLAG_MUTABLE;
                 PendingIntent statusIntent = PendingIntent.getBroadcast(
                         getContext(), sessionId, callback, pendingFlags);
-                prefs().edit()
+                boolean installStateSaved = prefs().edit()
                         .putString(KEY_INSTALL_STATUS, "committing")
                         .putInt(KEY_INSTALL_SESSION, sessionId)
                         .putString(KEY_INSTALL_VERSION, prefs().getString(KEY_VERSION, ""))
@@ -563,7 +568,10 @@ public class MusicUpdaterPlugin extends Plugin {
                         .putString(KEY_INSTALL_MESSAGE, "")
                         .remove(KEY_CONFIRMATION_URI)
                         .putBoolean(KEY_CONFIRMATION_LAUNCHED, false)
-                        .apply();
+                        .commit();
+                if (!installStateSaved) {
+                    throw new IllegalStateException("Could not persist the installer session state");
+                }
                 session.commit(statusIntent.getIntentSender());
 
                 JSObject result = new JSObject();
