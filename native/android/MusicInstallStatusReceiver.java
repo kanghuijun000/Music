@@ -90,6 +90,7 @@ public class MusicInstallStatusReceiver extends BroadcastReceiver {
         Intent open = new Intent(context, MusicInstallConfirmationActivity.class);
         open.setAction(context.getPackageName() + ".OPEN_INSTALL_CONFIRMATION");
         open.putExtra(EXTRA_CONFIRMATION_URI, confirmationUri);
+        open.putExtra("music_install_session_id", sessionId);
         open.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
         int flags = PendingIntent.FLAG_UPDATE_CURRENT;
         if (Build.VERSION.SDK_INT >= 23) flags |= PendingIntent.FLAG_IMMUTABLE;
