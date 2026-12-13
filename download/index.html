@@ -70,8 +70,11 @@
         })
         .then(release => {
           if (!release || release.draft || release.prerelease || !release.tag_name) throw new Error("no stable release");
-          const apk = (release.assets || []).find(asset => asset.name === "Music-latest.apk");
-          if (!apk) throw new Error("latest APK alias is not published yet");
+          const assets = release.assets || [];
+          const apk = assets.find(asset => asset.name === "Music-latest.apk")
+            || assets.find(asset => /^Music-v.+\\.apk$/i.test(asset.name));
+          if (!apk || !apk.browser_download_url) throw new Error("latest APK is not published");
+          document.getElementById("download").href = apk.browser_download_url;
           version.textContent = "Music " + release.tag_name.replace(/^v/, "");
           status.textContent = "최신 정식 버전";
         })
