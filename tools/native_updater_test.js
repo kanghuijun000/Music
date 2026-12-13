@@ -72,7 +72,9 @@ assert.ok(nativeSource.includes('다운로드 ID 불일치(requested='), "ID mis
 for (const field of ["savedDownloadId", "downloadManager", "apkExists", "apkBytes", "apkSha256Matches", "installPermission"]) {
   assert.ok(nativeSource.includes('result.put("' + field + '"'), "native diagnostics must report " + field);
 }
-const nativeInstall = nativeSource.slice(nativeSource.indexOf("public void installUpdate("));
+const installMethodStart = nativeSource.indexOf("public synchronized void installUpdate(");
+assert.notEqual(installMethodStart, -1, "native install method must remain discoverable by regression tests");
+const nativeInstall = nativeSource.slice(installMethodStart);
 assert.ok(nativeInstall.includes("PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL)"), "APK installation must use a PackageInstaller full-install session");
 assert.ok(nativeInstall.includes("session.commit(statusIntent.getIntentSender())"), "PackageInstaller session must be committed with a result callback");
 assert.ok(nativeInstall.includes("public synchronized void installUpdate(PluginCall call)"), "native installer must serialize concurrent install requests");
