@@ -155,6 +155,8 @@ jobs:
           (package_path / "MusicUpdaterPlugin.java").write_text(source.replace("__PACKAGE__", package))
           receiver_source = Path("native/android/MusicInstallStatusReceiver.java").read_text()
           (package_path / "MusicInstallStatusReceiver.java").write_text(receiver_source.replace("__PACKAGE__", package))
+          confirmation_source = Path("native/android/MusicInstallConfirmationActivity.java").read_text()
+          (package_path / "MusicInstallConfirmationActivity.java").write_text(confirmation_source.replace("__PACKAGE__", package))
           activity_files = list(Path("android/app/src/main").rglob("MainActivity.java"))
           if len(activity_files) != 1:
               raise SystemExit(f"Expected one generated MainActivity.java, found {len(activity_files)}")
@@ -175,6 +177,9 @@ jobs:
           permission = '<uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />'
           if permission not in xml:
               xml = xml.replace("<application", permission + "\n    <application", 1)
+          notification_permission = '<uses-permission android:name="android.permission.POST_NOTIFICATIONS" />'
+          if notification_permission not in xml:
+              xml = xml.replace("<application", notification_permission + "\n    <application", 1)
           provider = f'''<provider
               android:name="androidx.core.content.FileProvider"
               android:authorities="{package}.updater.fileprovider"
@@ -188,6 +193,15 @@ jobs:
           receiver = '<receiver android:name="' + package + '.MusicInstallStatusReceiver" android:enabled="true" android:exported="false" />'
           if "MusicInstallStatusReceiver" not in xml:
               xml = xml.replace("</application>", receiver + "\n    </application>", 1)
+          confirmation_activity = f'''<activity
+              android:name="{package}.MusicInstallConfirmationActivity"
+              android:enabled="true"
+              android:exported="false"
+              android:excludeFromRecents="true"
+              android:noHistory="true"
+              android:theme="@android:style/Theme.Translucent.NoTitleBar" />'''
+          if "MusicInstallConfirmationActivity" not in xml:
+              xml = xml.replace("</application>", confirmation_activity + "\n    </application>", 1)
           manifest.write_text(xml)
           paths = Path("android/app/src/main/res/xml")
           paths.mkdir(parents=True, exist_ok=True)
@@ -320,6 +334,8 @@ jobs:
           printf '%s\n' "$MANIFEST_TREE" | grep -F 'com.kanghuijun.music.v194.fileprovider"'
           printf '%s\n' "$MANIFEST_TREE" | grep -F 'com.kanghuijun.music.v194.updater.fileprovider"'
           printf '%s\n' "$MANIFEST_TREE" | grep -F 'com.kanghuijun.music.v194.MusicInstallStatusReceiver"'
+          printf '%s\n' "$MANIFEST_TREE" | grep -F 'com.kanghuijun.music.v194.MusicInstallConfirmationActivity"'
+          printf '%s\n' "$MANIFEST_TREE" | grep -F 'android.permission.POST_NOTIFICATIONS'
           test "$(printf '%s\n' "$MANIFEST_TREE" | grep -cF 'com.kanghuijun.music.v194.updater.fileprovider"')" -eq 1
           "$AAPT" dump resources "$apk" | grep -F 'music_update_file_paths'
           unzip -p "$apk" classes.dex | strings | grep -F 'MusicUpdaterPlugin'
