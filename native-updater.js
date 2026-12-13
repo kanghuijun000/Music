@@ -112,7 +112,7 @@
      const permissionRelease={body:"Android 설치 권한을 확인한 뒤 업데이트 설치를 다시 진행해야 합니다."};
      const permissionAsset={sha256:permissionSha,browser_download_url:savedPermission.url||null};
      showDialog(permissionRelease,permissionVersion,permissionAsset);
-     statusNode.textContent="Android 설정에서 Music의 ‘이 출처 허용’을 켠 뒤 돌아와 ‘설치 다시 시도’를 눌러 주세요.";
+     statusNode.textContent="Android의 Music 설치 권한을 확인한 뒤 ‘설치 다시 시도’를 눌러 주세요.";
      actionNode.textContent="설치 다시 시도";actionNode.disabled=false;return;
     }
    }
