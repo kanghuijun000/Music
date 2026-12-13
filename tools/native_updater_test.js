@@ -111,8 +111,8 @@ assert.ok(updaterSource.includes("localizeReleaseNotes(release.body,version)"), 
 assert.ok(updaterSource.includes("isInstallVersionActive(current,install)"), "completion notice must require exact installed-version confirmation");
 const installStateCheck = updaterSource.slice(updaterSource.indexOf('const install=await withTimeout(native.getInstallStatus()'), updaterSource.indexOf('if(install.status==="permission_required")'));
 assert.ok(installStateCheck.includes("pendingCompletionNoticeVersion"), "a confirmed install must be retained for a completion notice");
-assert.ok(!/if\\(isInstallVersionActive\\(current,install\\)\\)[^\\n]*return/.test(installStateCheck), "a confirmed previous install must not stop release lookup");
-assert.ok(!/if\\(install.status==="success"[^\\n]*\\n[^\\n]*return/.test(installStateCheck), "a stale Android success state must not stop release lookup");
+assert.ok(!installStateCheck.includes("return;"), "a confirmed previous install must not stop release lookup");
+assert.ok(!installStateCheck.includes("return;"), "a stale Android success state must not stop release lookup");
 assert.ok(updaterSource.includes('dialog.addEventListener("close",()=>{if(pendingCompletionNoticeVersion)setTimeout(flushPendingCompletionNotice,0);});'), "completion notice must wait until an update modal closes");
 assert.ok(updaterSource.includes('return "permission_required"') && updaterSource.includes('return "pending_install"'), "intentional installer recovery branches must return explicit outcomes");
 const installerWait = updaterSource.slice(updaterSource.indexOf("async function waitForInstallerStatus"), updaterSource.indexOf("async function startOrInstall("));
