@@ -17,6 +17,8 @@ import com.getcapacitor.Plugin;
 import com.getcapacitor.PluginCall;
 import com.getcapacitor.PluginMethod;
 import com.getcapacitor.annotation.CapacitorPlugin;
+import com.getcapacitor.annotation.Permission;
+import com.getcapacitor.annotation.PermissionCallback;
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.OutputStream;
@@ -24,7 +26,9 @@ import java.security.MessageDigest;
 import java.util.Locale;
 import java.util.regex.Pattern;
 
-@CapacitorPlugin(name = "MusicUpdater")
+@CapacitorPlugin(name = "MusicUpdater", permissions = {
+        @Permission(alias = "notifications", strings = { android.Manifest.permission.POST_NOTIFICATIONS })
+})
 public class MusicUpdaterPlugin extends Plugin {
     private static final String APK_NAME = "Music-update.apk";
     private static final String PREFS = "music_native_updater";
@@ -204,6 +208,30 @@ public class MusicUpdaterPlugin extends Plugin {
         } finally {
             if (cursor != null) cursor.close();
         }
+        call.resolve(result);
+    }
+
+    @PluginMethod
+    public void requestNotificationPermission(PluginCall call) {
+        if (Build.VERSION.SDK_INT < 33
+                || androidx.core.content.ContextCompat.checkSelfPermission(
+                        getContext(), android.Manifest.permission.POST_NOTIFICATIONS)
+                == android.content.pm.PackageManager.PERMISSION_GRANTED) {
+            JSObject result = new JSObject();
+            result.put("granted", true);
+            call.resolve(result);
+            return;
+        }
+        requestPermissionForAlias("notifications", call, "notificationPermissionCallback");
+    }
+
+    @PermissionCallback
+    private void notificationPermissionCallback(PluginCall call) {
+        JSObject result = new JSObject();
+        result.put("granted", Build.VERSION.SDK_INT < 33
+                || androidx.core.content.ContextCompat.checkSelfPermission(
+                        getContext(), android.Manifest.permission.POST_NOTIFICATIONS)
+                == android.content.pm.PackageManager.PERMISSION_GRANTED);
         call.resolve(result);
     }
 
