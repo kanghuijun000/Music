@@ -35,6 +35,10 @@ public class MusicInstallStatusReceiver extends BroadcastReceiver {
         int sessionId = intent.getIntExtra(PackageInstaller.EXTRA_SESSION_ID, -1);
         String message = intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE);
         SharedPreferences prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
+        int currentSession = prefs.getInt(KEY_SESSION, -1);
+        if (sessionId < 0) sessionId = currentSession;
+        // Ignore late callbacks from a superseded install session.
+        if (sessionId < 0 || sessionId != currentSession) return;
         SharedPreferences.Editor edit = prefs.edit()
                 .putInt(KEY_SESSION, sessionId)
                 .putString(KEY_MESSAGE, message == null ? "" : message);
@@ -59,6 +63,9 @@ public class MusicInstallStatusReceiver extends BroadcastReceiver {
             edit.putString(KEY_STATUS, "failure").remove(KEY_CONFIRMATION_URI);
         }
         edit.apply();
+        if (status != PackageInstaller.STATUS_PENDING_USER_ACTION) {
+            NotificationManagerCompat.from(context).cancel(sessionId);
+        }
     }
 
     private Intent getConfirmationIntent(Intent callback) {
@@ -97,10 +104,8 @@ public class MusicInstallStatusReceiver extends BroadcastReceiver {
         if (Build.VERSION.SDK_INT >= 23) flags |= PendingIntent.FLAG_IMMUTABLE;
         PendingIntent contentIntent = PendingIntent.getActivity(context, sessionId, open, flags);
 
-        int icon = context.getApplicationInfo().icon;
-        if (icon == 0) icon = android.R.drawable.stat_sys_download_done;
         NotificationCompat.Builder builder = new NotificationCompat.Builder(context, CHANNEL_ID)
-                .setSmallIcon(icon)
+                .setSmallIcon(android.R.drawable.stat_sys_download_done)
                 .setContentTitle("Music 업데이트 설치 대기 중")
                 .setContentText("눌러서 Android 설치 확인 화면을 여세요.")
                 .setPriority(NotificationCompat.PRIORITY_HIGH)
