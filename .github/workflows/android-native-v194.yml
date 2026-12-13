@@ -26,6 +26,7 @@ on:
       - 'tools/playlist_shuffle_test.js'
       - 'tools/repeat_one_test.js'
       - 'tools/native_updater_test.js'
+      - 'tools/native_updater_runtime_test.js'
       - 'index.html'
       - 'style.css'
       - 'manifest.json'
