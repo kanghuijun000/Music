@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#090a0f">
+  <meta name="description" content="Music 안드로이드 앱 최신 버전 다운로드">
+  <title>Music 다운로드</title>
+  <style>
+    *{box-sizing:border-box}
+    body{margin:0;min-height:100vh;padding:24px;display:grid;place-items:center;background:radial-gradient(ellipse at 50% -15%,#26334b 0,transparent 55%),#090a0f;color:#f5f6fa;font-family:system-ui,-apple-system,"Noto Sans KR",sans-serif}
+    main{width:min(100%,440px);text-align:center}
+    .logo{width:76px;height:76px;margin:0 auto 18px;border-radius:23px;background:linear-gradient(145deg,#d9e5ff,#7186b5);color:#101522;display:grid;place-items:center;font-size:42px;font-weight:900;box-shadow:0 14px 40px #7186b544}
+    .eyebrow{font-size:10px;font-weight:800;letter-spacing:2.5px;color:#9eafd2}
+    h1{font-size:34px;letter-spacing:-1.2px;margin:8px 0}
+    .lead{font-size:14px;line-height:1.8;color:#a7adbb;margin:0 auto 25px}
+    .panel{padding:20px;text-align:left;background:#151821;border:1px solid #292f3c;border-radius:19px;margin:12px 0}
+    .version{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:10px}
+    .version strong{font-size:17px}
+    .status{font-size:11px;color:#9eafd2}
+    .details{font-size:12px;line-height:1.8;color:#a7adbb;margin:0}
+    .download,.share{width:100%;min-height:52px;border:0;border-radius:14px;padding:14px 16px;display:flex;align-items:center;justify-content:center;text-decoration:none;font-size:14px;font-weight:800;cursor:pointer}
+    .download{background:linear-gradient(110deg,#dce7ff,#8ea5d3);color:#111827}
+    .share{margin-top:10px;background:#202633;border:1px solid #343e50;color:#e5e9f2}
+    .steps{padding-left:20px;margin:10px 0 0;font-size:12px;line-height:1.9;color:#a7adbb}
+    .note{font-size:11px;line-height:1.7;color:#70798a;margin:17px 8px 0}
+    a:focus-visible,button:focus-visible{outline:2px solid #dce7ff;outline-offset:3px}
+  </style>
+</head>
+<body>
+  <main>
+    <div class="logo" aria-hidden="true">M</div>
+    <div class="eyebrow">MUSIC, WITHOUT THE NOISE</div>
+    <h1>Music</h1>
+    <p class="lead">좋아하는 음악을 가사와 함께.<br>안드로이드용 최신 앱을 설치할 수 있어요.</p>
+
+    <section class="panel" aria-live="polite">
+      <div class="version">
+        <strong id="version">최신 버전 확인 중</strong>
+        <span class="status" id="status">GitHub Releases</span>
+      </div>
+      <p class="details">이 페이지의 주소는 계속 동일합니다. 새 버전이 배포되면 다운로드 버튼이 최신 APK를 자동으로 가리킵니다.</p>
+    </section>
+
+    <a class="download" id="download" href="https://github.com/kanghuijun000/Music/releases/latest/download/Music-latest.apk">최신 Music APK 다운로드</a>
+    <button class="share" id="share" type="button">공유 주소 복사하기</button>
+
+    <section class="panel">
+      <strong>설치 방법</strong>
+      <ol class="steps">
+        <li>최신 APK 다운로드를 누릅니다.</li>
+        <li>다운로드한 파일을 열고 Android 설치 안내를 따릅니다.</li>
+        <li>설치가 끝나면 Music을 실행합니다.</li>
+      </ol>
+    </section>
+
+    <p class="note">Android에서만 APK를 설치할 수 있습니다. 설치 과정에서 Android가 확인을 요청할 수 있으며, 설치 여부는 기기에서 직접 확인해 주세요. 이미 설치한 앱의 업데이트는 앱 내부 업데이트 안내를 이용하면 됩니다.</p>
+  </main>
+  <script>
+    (() => {
+      const releaseApi = "https://api.github.com/repos/kanghuijun000/Music/releases/latest";
+      const version = document.getElementById("version");
+      const status = document.getElementById("status");
+      const share = document.getElementById("share");
+      const fixedAddress = window.location.href.split("#")[0];
+      fetch(releaseApi, { headers: { Accept: "application/vnd.github+json" }, cache: "no-store" })
+        .then(response => {
+          if (!response.ok) throw new Error("release lookup failed");
+          return response.json();
+        })
+        .then(release => {
+          if (!release || release.draft || release.prerelease || !release.tag_name) throw new Error("no stable release");
+          const apk = (release.assets || []).find(asset => asset.name === "Music-latest.apk");
+          if (!apk) throw new Error("latest APK alias is not published yet");
+          version.textContent = "Music " + release.tag_name.replace(/^v/, "");
+          status.textContent = "최신 정식 버전";
+        })
+        .catch(() => {
+          version.textContent = "최신 버전 다운로드";
+          status.textContent = "버전 정보 연결 대기";
+        });
+      share.addEventListener("click", async () => {
+        try {
+          if (navigator.share) {
+            await navigator.share({ title: "Music 앱 다운로드", url: fixedAddress });
+          } else if (navigator.clipboard && window.isSecureContext) {
+            await navigator.clipboard.writeText(fixedAddress);
+            share.textContent = "공유 주소가 복사되었습니다";
+          } else {
+            window.prompt("이 주소를 복사해 공유하세요.", fixedAddress);
+          }
+        } catch (error) {
+          if (error && error.name !== "AbortError") {
+            window.prompt("이 주소를 복사해 공유하세요.", fixedAddress);
+          }
+        }
+      });
+    })();
+  </script>
+</body>
+</html>
