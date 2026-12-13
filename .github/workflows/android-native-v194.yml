@@ -450,7 +450,8 @@ jobs:
           name: Music v${{ env.MUSIC_VERSION }}
           files: Music-v${{ env.MUSIC_VERSION }}.apk
           fail_on_unmatched_files: true
-          body_path: release-notes.md\n          generate_release_notes: false
+          body_path: release-notes.md
+          generate_release_notes: false
 
 # Rebuild trigger: include native-v194 playlist shuffle and its regression checks in the signed APK.
 # Staged release: verify the fixed v194.17 updater discovers the next signed APK on-device.
