@@ -10,10 +10,23 @@ public class MusicInstallConfirmationActivity extends Activity {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         try {
-            String raw = getIntent().getStringExtra(
-                    MusicInstallStatusReceiver.EXTRA_CONFIRMATION_URI);
-            if (raw != null && !raw.isEmpty()) {
-                Intent confirmation = Intent.parseUri(raw, Intent.URI_INTENT_SCHEME);
+            Intent confirmation;
+            if (android.os.Build.VERSION.SDK_INT >= 33) {
+                confirmation = getIntent().getParcelableExtra(
+                        MusicInstallStatusReceiver.EXTRA_CONFIRMATION_INTENT, Intent.class);
+            } else {
+                //noinspection deprecation
+                confirmation = getIntent().getParcelableExtra(
+                        MusicInstallStatusReceiver.EXTRA_CONFIRMATION_INTENT);
+            }
+            if (confirmation == null) {
+                String raw = getIntent().getStringExtra(
+                        MusicInstallStatusReceiver.EXTRA_CONFIRMATION_URI);
+                if (raw != null && !raw.isEmpty()) {
+                    confirmation = Intent.parseUri(raw, Intent.URI_INTENT_SCHEME);
+                }
+            }
+            if (confirmation != null) {
                 startActivity(confirmation);
                 int sessionId = getIntent().getIntExtra("music_install_session_id", -1);
                 getSharedPreferences(MusicInstallStatusReceiver.PREFS, MODE_PRIVATE)
