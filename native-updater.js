@@ -6,7 +6,7 @@
  const EXPECTED_PACKAGE="com.kanghuijun.music.v194";
  const CHECK_INTERVAL=30*60*1000;
  let dismissedThisSession=false, activeDownloadId=null, activeRelease=null, pollHandle=null, dialog=null, lastCheckAt=0, checking=false, pollInFlight=false, pollGeneration=0, restoringAfterResume=false;
- let statusNode=null, progressNode=null, actionNode=null;
+ let statusNode=null, progressNode=null, actionNode=null, installActionInProgress=false;
  function plugin(){return window.Capacitor?.Plugins?.[PLUGIN_NAME]||null;}
  function compareVersions(a,b){
   const x=String(a).split(".").map(Number),y=String(b).split(".").map(Number);
@@ -201,7 +201,8 @@
   actionNode.textContent="설치 상태 다시 확인";actionNode.disabled=false;return "timeout";
  }
  async function startOrInstall(){
-  const native=plugin();if(!native||!activeRelease||actionNode.disabled)return;
+  const native=plugin();if(!native||!activeRelease||actionNode.disabled||installActionInProgress)return;
+  installActionInProgress=true;
   actionNode.disabled=true;
   try{
    const priorInstall=await native.getInstallStatus();
@@ -272,6 +273,8 @@
     statusNode.textContent="업데이트를 진행하지 못했어요. 기존 앱은 그대로 사용할 수 있습니다. 다시 시도해 주세요.";
    }
    actionNode.disabled=false;
+  }finally{
+   installActionInProgress=false;
   }
  }
  async function resumeDownload(recoveryAttempt=false){
