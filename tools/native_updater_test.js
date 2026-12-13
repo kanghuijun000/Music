@@ -96,6 +96,7 @@ assert.ok(receiverSource.includes("edit.commit()"), "installer callback state mu
 assert.ok(receiverSource.includes("postConfirmationNotification"), "pending confirmation must be surfaced through a notification");
 assert.ok(receiverSource.includes("sessionId != currentSession"), "late callbacks from older sessions must not overwrite the active install state");
 assert.ok(receiverSource.includes("cancel(sessionId)"), "terminal installer callbacks must clear stale notifications");
+assert.ok(receiverSource.includes('putBoolean(KEY_CONFIRMATION_LAUNCHED, false)'), "terminal installer states must clear the previous confirmation-launched marker");
 assert.ok(receiverSource.includes("PendingIntent.getActivity"), "notification must open a user-initiated confirmation activity");
 assert.ok(!receiverSource.includes("context.startActivity("), "background receiver must never directly launch an activity");
 const confirmationActivitySource = fs.readFileSync(path.join(__dirname, "..", "native", "android", "MusicInstallConfirmationActivity.java"), "utf8");
