@@ -170,11 +170,11 @@
  }
  function showDialog(release,version,asset){
   makeDialog();activeRelease={release,version,asset};
+  if(completionDialog?.open){pendingUpdateDialog={release,version,asset};return;}
   dialog.querySelector("#musicUpdateVersion").textContent="현재 버전보다 새로운 v"+version+"이(가) 출시됐어요.";
   dialog.querySelector("#musicUpdateNotes").textContent=localizeReleaseNotes(release.body,version);
   statusNode.textContent="‘지금 업데이트’를 누르면 다운로드가 시작됩니다. 완료 후 Android 설치 화면에서 ‘설치’를 눌러 주세요.";
   progressNode.style.width="0%";actionNode.textContent="지금 업데이트";actionNode.disabled=false;
-  if(completionDialog?.open){pendingUpdateDialog={release,version,asset};return;}
   if(!dialog.open)dialog.showModal();
  }
  function checkForUpdate(force){
