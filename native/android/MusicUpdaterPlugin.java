@@ -307,6 +307,8 @@ public class MusicUpdaterPlugin extends Plugin {
             String path = uri == null ? "" : uri.getPath();
             if (uri == null || !"https".equalsIgnoreCase(uri.getScheme())
                     || !"github.com".equalsIgnoreCase(uri.getHost())
+                    || uri.getPort() != -1 || uri.getUserInfo() != null
+                    || uri.getFragment() != null
                     || path == null || !RELEASE_PATH.matcher(path).matches()
                     || !VERSION.matcher(version).matches()
                     || !path.endsWith("/Music-v" + version + ".apk")
@@ -319,6 +321,8 @@ public class MusicUpdaterPlugin extends Plugin {
             String savedVersion = prefs().getString(KEY_VERSION, "");
             String savedSha = prefs().getString(KEY_SHA256, "");
             if (savedId >= 0 && version.equals(savedVersion) && sha.equals(savedSha)) {
+                // Backfill the source URL for downloads created by older updater builds.
+                prefs().edit().putString(KEY_URL, raw).apply();
                 DownloadManager existingManager = (DownloadManager) getContext().getSystemService(Context.DOWNLOAD_SERVICE);
                 Cursor[] holder = new Cursor[1];
                 try {
