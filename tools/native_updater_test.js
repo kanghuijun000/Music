@@ -84,8 +84,9 @@ assert.ok(initSource.includes("setTimeout(init,250)"), "automatic update initial
 assert.ok(initSource.includes("startAutomaticCheck();"), "app startup must automatically invoke the non-forced update check");
 assert.ok(updaterSource.includes("scheduleAutomaticRetry"), "transient startup failures must trigger bounded automatic retries");
 assert.ok(updaterSource.includes("automaticRetryCount>=3"), "automatic retry attempts must be bounded");
-assert.ok(updaterSource.includes("checkPromise=performUpdateCheck(force).then(result=>"), "automatic and manual checks must share one in-flight request instead of silently dropping a manual request");
-assert.ok(updaterSource.includes('checkPromise=performUpdateCheck(force).then(result=>{if(result==="unavailable")lastCheckAt=0;return result;})'), "all unavailable results, including invalid release metadata, must release the retry throttle");
+assert.ok(updaterSource.includes("checkPromiseForce"), "the updater must track whether an in-flight check is forced");
+assert.ok(updaterSource.includes("if(force&&!checkPromiseForce)return checkPromise.then(()=>checkForUpdate(true))"), "manual checks must queue a forced lookup behind an in-flight automatic lookup");
+assert.ok(updaterSource.includes('if(result==="unavailable")lastCheckAt=0'), "all unavailable results, including invalid release metadata, must release the retry throttle");
 assert.ok(updaterSource.includes("withTimeout(native.getAppInfo(),10000"), "native app-info bridge calls must have a bounded timeout");
 assert.ok(updaterSource.includes("withTimeout(native.getInstallStatus(),10000"), "native install-status bridge calls must have a bounded timeout");
 assert.ok(updaterSource.includes("withTimeout(fetch(API"), "GitHub release lookup must have a bounded timeout");
@@ -108,6 +109,12 @@ assert.ok(updaterSource.includes("deferUpdateVersion(activeRelease?.version)"), 
 assert.ok(updaterSource.includes('if(!force&&isUpdateDeferred(version))return "deferred"'), "deferred release must stay dismissed across app restarts until manually requested");
 assert.ok(updaterSource.includes("localizeReleaseNotes(release.body,version)"), "release notes must be localized before display");
 assert.ok(updaterSource.includes("isInstallVersionActive(current,install)"), "completion notice must require exact installed-version confirmation");
+const installStateCheck = updaterSource.slice(updaterSource.indexOf('const install=await withTimeout(native.getInstallStatus()'), updaterSource.indexOf('if(install.status==="permission_required")'));
+assert.ok(installStateCheck.includes("pendingCompletionNoticeVersion"), "a confirmed install must be retained for a completion notice");
+assert.ok(!/if\\(isInstallVersionActive\\(current,install\\)\\)[^\\n]*return/.test(installStateCheck), "a confirmed previous install must not stop release lookup");
+assert.ok(!/if\\(install.status==="success"[^\\n]*\\n[^\\n]*return/.test(installStateCheck), "a stale Android success state must not stop release lookup");
+assert.ok(updaterSource.includes('dialog.addEventListener("close",()=>{if(pendingCompletionNoticeVersion)setTimeout(flushPendingCompletionNotice,0);});'), "completion notice must wait until an update modal closes");
+assert.ok(updaterSource.includes('return "permission_required"') && updaterSource.includes('return "pending_install"'), "intentional installer recovery branches must return explicit outcomes");
 const installerWait = updaterSource.slice(updaterSource.indexOf("async function waitForInstallerStatus"), updaterSource.indexOf("async function startOrInstall("));
 assert.ok(!installerWait.includes("showInstallCompleteNotice"), "completion notice must wait until app startup confirms the installed version");
 assert.ok(updaterSource.includes("music_update_complete_notice_seen_"), "completion notice must not repeat after acknowledgement");
