@@ -138,7 +138,7 @@
       }
       statusNode.textContent=launched
        ?"Android 설치 확인 화면이 열렸습니다. 설치를 진행하거나 취소한 뒤 Music으로 돌아오세요."
-       :"Android 설치 확인 알림을 누르거나 아래 버튼을 눌러 진행해 주세요.";
+       :"설치 화면을 자동으로 열지 못했습니다. 아래 버튼으로 다시 시도하거나, 알림이 보이면 눌러 주세요.";
       actionNode.textContent="설치 화면 다시 열기";actionNode.disabled=false;
      }
      return;
@@ -173,9 +173,9 @@
       const opened=await native.launchPendingInstallConfirmation();
       statusNode.textContent=opened?.launched
        ?"Android 설치 확인 화면을 열었습니다. 화면에서 설치를 진행해 주세요. 취소하면 기존 Music은 유지됩니다."
-       :"설치 확인 알림을 보냈습니다. 알림을 눌러 설치를 진행해 주세요.";
+       :"설치 화면을 자동으로 열지 못했습니다. Music 화면에서 다시 시도하거나, 알림이 보이면 눌러 주세요.";
      }catch(error){
-      statusNode.textContent="설치 확인 요청은 도착했지만 화면을 열지 못했습니다. 알림을 확인하거나 앱 화면에서 다시 시도해 주세요.";
+      statusNode.textContent="설치 확인 요청은 도착했지만 화면을 열지 못했습니다. Music이 화면에 표시된 상태에서 다시 시도하거나, 알림이 보이면 눌러 주세요.";
      }
      actionNode.textContent="설치 화면 다시 열기";actionNode.disabled=false;return "pending";
     }
