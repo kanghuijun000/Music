@@ -12,6 +12,7 @@ assert.equal(isInstallVersionActive("194.9", {status:"success",version:"194.9"})
 assert.equal(isInstallVersionActive("194.8", {status:"success",version:"194.9"}), false);
 assert.equal(isInstallVersionActive("194.9", {status:"failure",version:"194.9"}), false);
 assert.equal(isInstallVersionActive("194.10", {status:"success",version:"194.9"}), false);
+assert.equal(isInstallVersionActive("194.09", {status:"success",version:"194.9"}), false, "installed version must match exactly, not merely compare numerically");
 
 assert.equal(versionFromTag("v194.1"), "194.1");
 assert.equal(versionFromTag("195"), "195");
@@ -70,6 +71,8 @@ assert.ok(updaterSource.includes('getUpdateDiagnostics'), "updater UI must expos
 assert.ok(updaterSource.includes("restoreAfterExternalInstaller"), "updater must reconcile state after returning from Android installer");
 assert.ok(updaterSource.includes("showInstallCompleteNotice"), "updater must show a post-install completion notice");
 assert.ok(updaterSource.includes("isInstallVersionActive(current,install)"), "completion notice must require exact installed-version confirmation");
+const installerWait = updaterSource.slice(updaterSource.indexOf("async function waitForInstallerStatus"), updaterSource.indexOf("async function startOrInstall("));
+assert.ok(!installerWait.includes("showInstallCompleteNotice"), "completion notice must wait until app startup confirms the installed version");
 assert.ok(updaterSource.includes("music_update_complete_notice_seen_"), "completion notice must not repeat after acknowledgement");
 assert.ok(updaterSource.includes('document.visibilityState==="visible")handleAppResume()'), "visibility resume must restore the updater dialog state");
 assert.ok(updaterSource.includes('appPlugin.addListener("appStateChange"'), "native app resume must restore the updater dialog state");
@@ -149,7 +152,9 @@ assert.ok(workflowSource.includes("MusicInstallConfirmationActivity.java"), "And
 assert.ok(workflowSource.includes("MusicInstallConfirmationActivity"), "Android build must register the confirmation activity in the manifest");
 assert.ok(workflowSource.includes("android.permission.POST_NOTIFICATIONS"), "Android build must declare optional update notification permission");
 assert.ok(workflowSource.includes("Select release version for merged native updates"), "merged native PRs must select the next release version automatically");
-assert.ok(workflowSource.includes("gh release list --json tagName"), "automatic release versioning must inspect existing releases");
+assert.ok(workflowSource.includes("git/matching-refs/tags/v194."), "automatic release versioning must inspect existing tags to avoid collisions");
+assert.ok(workflowSource.includes("fix/updater-device-diagnostics"), "the updater PR head branch must trigger CI validation on pushes");
+assert.ok(workflowSource.includes("github.ref == 'refs/heads/fix/native-contextual-pronunciation-v194'"), "automatic release publication must be restricted to the native target branch");
 assert.ok(workflowSource.includes("MERGE_COMMIT_MESSAGE"), "automatic releases must be limited to merge commits");
 assert.ok(workflowSource.includes("version_name = os.environ.get(\"MUSIC_VERSION\", \"194\")"), "Android versionName must use the selected release version");
 assert.ok(workflowSource.includes("target_commitish: ${{ github.sha }}"), "automatically created release tags must point to the exact merged commit");
