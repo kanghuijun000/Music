@@ -53,7 +53,7 @@ public class MusicInstallStatusReceiver extends BroadcastReceiver {
                 edit.putString(KEY_STATUS, "pending_user_action")
                         .putString(KEY_CONFIRMATION_URI, confirmationUri)
                         .putBoolean(KEY_CONFIRMATION_LAUNCHED, false);
-                edit.apply();
+                if (!edit.commit()) return;
                 postConfirmationNotification(context, sessionId, confirmationUri, confirmation);
                 return;
             }
@@ -62,7 +62,7 @@ public class MusicInstallStatusReceiver extends BroadcastReceiver {
         } else {
             edit.putString(KEY_STATUS, "failure").remove(KEY_CONFIRMATION_URI);
         }
-        edit.apply();
+        edit.commit();
         if (status != PackageInstaller.STATUS_PENDING_USER_ACTION) {
             NotificationManagerCompat.from(context).cancel(sessionId);
         }
