@@ -97,27 +97,6 @@
    const app=await native.getAppInfo();
    if(app.packageName!==EXPECTED_PACKAGE)throw new Error("앱 패키지가 예상과 다릅니다.");
    const current=String(app.versionName||"194").replace(/^v/i,"");
-   const install=await native.getInstallStatus();
-   if(install.status==="pending_user_action"){
-    activeDownloadId=Number((await native.getSavedDownload()).downloadId);
-    stopPolling();progressNode.style.width="100%";
-    if(!install.confirmationLaunched){
-     try{await native.launchPendingInstallConfirmation();}
-     catch(error){console.warn("Music installer foreground handoff failed:",error);}
-    }
-    statusNode.textContent=install.confirmationLaunched
-     ?"Android 설치 화면에서 돌아왔습니다. 설치를 취소했다면 아래 버튼으로 다시 열 수 있습니다."
-     :"Android 설치 확인 화면을 준비했습니다. 알림을 누르거나 아래 버튼을 눌러 진행해 주세요.";
-    actionNode.textContent="설치 화면 다시 열기";actionNode.disabled=false;return;
-   }
-   if(install.status==="failure"){
-    stopPolling();statusNode.textContent="Android 설치가 완료되지 않았습니다. 기존 앱은 유지됩니다. 다시 시도할 수 있습니다.";
-    actionNode.textContent="설치 다시 시도";actionNode.disabled=false;return;
-   }
-   if(install.status==="success"){
-    stopPolling();statusNode.textContent="Android에서 설치 완료를 확인했습니다. 새 버전으로 다시 열어 주세요.";
-    actionNode.textContent="설치 완료";actionNode.disabled=true;return;
-   }
    const saved=await native.getSavedDownload();
    if(saved?.hasDownload&&saved.version&&compareVersions(current,saved.version)>=0){
     await native.clearDownload({downloadId:saved.downloadId});activeDownloadId=null;
@@ -307,6 +286,26 @@
   try{
    const native=plugin();
    if(!native)return;
+   const install=await native.getInstallStatus();
+   if(install.status==="pending_user_action"){
+    stopPolling();progressNode.style.width="100%";
+    if(!install.confirmationLaunched){
+     try{await native.launchPendingInstallConfirmation();}
+     catch(error){console.warn("Music installer foreground handoff failed:",error);}
+    }
+    statusNode.textContent=install.confirmationLaunched
+     ?"Android 설치 화면에서 돌아왔습니다. 설치를 취소했다면 아래 버튼으로 다시 열 수 있습니다."
+     :"Android 설치 확인 화면을 준비했습니다. 알림을 누르거나 아래 버튼을 눌러 진행해 주세요.";
+    actionNode.textContent="설치 화면 다시 열기";actionNode.disabled=false;return;
+   }
+   if(install.status==="failure"){
+    stopPolling();statusNode.textContent="Android 설치가 완료되지 않았습니다. 기존 앱은 유지됩니다. 다시 시도할 수 있습니다.";
+    actionNode.textContent="설치 다시 시도";actionNode.disabled=false;return;
+   }
+   if(install.status==="success"){
+    stopPolling();statusNode.textContent="Android에서 설치 완료를 확인했습니다. 새 버전으로 다시 열어 주세요.";
+    actionNode.textContent="설치 완료";actionNode.disabled=true;return;
+   }
    const saved=await native.getSavedDownload();
    const recovery=savedDownloadRecoveryAction(saved,activeRelease.version,activeRelease.asset.sha256);
    if(recovery==="install"){
