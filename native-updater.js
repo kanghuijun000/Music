@@ -232,7 +232,7 @@
        &&String(saved.version||"")===String(activeRelease?.version||"")
        &&String(saved.sha256||"").toLowerCase()===String(activeRelease?.asset?.sha256||"").toLowerCase()){
      activeDownloadId=Number(saved.downloadId);
-    }else if(!saved?.hasDownload){
+    }else{
      activeDownloadId=null;
     }
    }catch(recoveryError){console.warn("Music failed-install download reconciliation failed:",recoveryError);}
