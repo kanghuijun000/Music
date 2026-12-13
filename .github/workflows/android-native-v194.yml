@@ -378,6 +378,63 @@ jobs:
           cp android/app/build/outputs/apk/release/app-release.apk "Music-v${VERSION}.apk"
           echo "MUSIC_VERSION=$VERSION" >> "$GITHUB_ENV"
 
+      - name: Prepare concise Korean release notes
+        if: "${{ startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'push' && github.ref == 'refs/heads/fix/native-contextual-pronunciation-v194') }}"
+        shell: bash
+        run: |
+          git fetch --tags --force
+          PREVIOUS_TAG="$(git tag --list 'v194.*' --sort=-v:refname | grep -vx "v${MUSIC_VERSION}" | head -1)"
+          if [[ -n "$PREVIOUS_TAG" ]]; then
+            CHANGED_FILES="$(git diff --name-only "$PREVIOUS_TAG"...HEAD)"
+            SUBJECTS="$(git log --format=%s "$PREVIOUS_TAG"..HEAD)"
+          else
+            CHANGED_FILES="$(git diff-tree --no-commit-id --name-only -r HEAD)"
+            SUBJECTS="$(git log -1 --format=%s HEAD)"
+          fi
+          python3 - <<'PY'
+          import os, re, subprocess
+          from pathlib import Path
+          files = os.environ.get("CHANGED_FILES", "").splitlines()
+          subjects = os.environ.get("SUBJECTS", "").splitlines()
+          app_files = [p for p in files if p and not p.startswith(("native/android/release-tests/", ".github/"))]
+          if not app_files:
+              notes = ["- 업데이트 알림 및 설치 과정 테스트", "- 앱 기능 변경사항 없음"]
+          else:
+              labels = []
+              for subject in subjects:
+                  s = subject.strip()
+                  if not s or re.match(r"^(chore|test|docs|ci)(\([^)]*\))?:", s, re.I):
+                      continue
+                  low = s.lower()
+                  if any(k in low for k in ("japanese", "pronunciation", "발음", "일본어", "가사")):
+                      label = "일본 노래 가사 및 한국어 발음 표시 개선"
+                  elif any(k in low for k in ("playlist", "모음곡", "collection")):
+                      label = "모음곡 기능 및 관련 오류 수정"
+                  elif any(k in low for k in ("updater", "update", "업데이트")):
+                      label = "업데이트 확인 및 설치 과정 개선"
+                  elif any(k in low for k in ("playback", "player", "재생")):
+                      label = "음악 재생 안정성 개선"
+                  elif re.search(r"[가-힣]", s):
+                      label = re.sub(r"^(fix|feat|refactor)(\([^)]*\))?:\s*", "", s, flags=re.I)
+                      label = label.strip(" .")
+                  elif s.lower().startswith("fix:"):
+                      label = "기능 오류 수정 및 안정성 개선"
+                  elif s.lower().startswith("feat:"):
+                      label = "새로운 기능 및 사용성 개선"
+                  else:
+                      label = "앱 기능 및 안정성 개선"
+                  if label and label not in labels:
+                      labels.append(label)
+              notes = ["- " + item for item in labels]
+              if not notes:
+                  notes = ["- 앱 내부 개선 및 안정성 점검"]
+          Path("release-notes.md").write_text("\n".join(notes) + "\n", encoding="utf-8")
+          print("\n".join(notes))
+          PY
+        env:
+          CHANGED_FILES: ${{ steps.version.outputs.changed_files }}
+          SUBJECTS: ${{ steps.version.outputs.subjects }}
+
       - name: Publish signed APK build artifact
         uses: actions/upload-artifact@v4
         with:
@@ -395,7 +452,7 @@ jobs:
           name: Music v${{ env.MUSIC_VERSION }}
           files: Music-v${{ env.MUSIC_VERSION }}.apk
           fail_on_unmatched_files: true
-          generate_release_notes: true
+          body_path: release-notes.md\n          generate_release_notes: false
 
 # Rebuild trigger: include native-v194 playlist shuffle and its regression checks in the signed APK.
 # Staged release: verify the fixed v194.17 updater discovers the next signed APK on-device.
