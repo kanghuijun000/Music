@@ -70,6 +70,11 @@ console.log("Native updater recovery action tests passed.");
 const fs = require("node:fs");
 const path = require("node:path");
 const updaterSource = fs.readFileSync(path.join(__dirname, "..", "native-updater.js"), "utf8");
+const pluginAccessor = updaterSource.slice(updaterSource.indexOf("function plugin()"), updaterSource.indexOf("function compareVersions"));
+assert.ok(pluginAccessor.includes('capacitor.registerPlugin(PLUGIN_NAME)'), "Capacitor 7 native plugins must be registered before accessing the plugin proxy");
+assert.ok(pluginAccessor.includes("if(updaterPlugin)return updaterPlugin"), "native updater plugin registration must be cached and performed only once");
+assert.ok(pluginAccessor.includes("Capacitor 7 does not populate Capacitor.Plugins"), "the Capacitor 7 registration requirement must remain documented beside the fix");
+
 const nativeSource = fs.readFileSync(path.join(__dirname, "..", "native", "android", "MusicUpdaterPlugin.java"), "utf8");
 const installHandler = updaterSource.slice(updaterSource.indexOf("async function startOrInstall()"), updaterSource.indexOf("async function resumeDownload("));
 assert.ok(installHandler.includes("native.installUpdate("), "install action must call the native SHA-256 verifier");
