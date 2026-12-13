@@ -94,6 +94,11 @@ assert.ok(confirmationActivitySource.includes("KEY_CONFIRMATION_LAUNCHED"), "not
 assert.ok(confirmationActivitySource.includes("NotificationManagerCompat.from(this).cancel(sessionId)"), "notification must be dismissed after user opens the installer");
 assert.ok(nativeSource.includes("public void getInstallStatus("), "native bridge must expose asynchronous installer callback state");
 assert.ok(nativeSource.includes("public void launchPendingInstallConfirmation("), "native bridge must provide a foreground confirmation fallback");
+assert.ok(nativeSource.includes('putString(KEY_URL, raw)'), "download source URL must be persisted for recovery");
+assert.ok(nativeSource.includes('result.put("url", url)'), "saved download recovery must return the validated source URL");
+assert.ok(nativeSource.includes("KEY_INSTALL_VERSION"), "installer status must retain the pending release version across process restarts");
+assert.ok(nativeSource.includes("KEY_INSTALL_SHA256"), "installer status must retain the pending release digest across process restarts");
+assert.ok(updaterSource.includes("savedMatchesPending"), "cold-start recovery must not pair a pending session with a different APK");
 assert.ok(nativeSource.includes("KEY_INSTALL_STATUS, \"committing\""), "native bridge must record a pending commit instead of claiming the installer opened");
 assert.ok(updaterSource.includes("waitForInstallerStatus"), "JavaScript must wait for the PackageInstaller result callback");
 assert.ok(updaterSource.includes("native.getInstallStatus()"), "JavaScript must reconcile asynchronous installer results");
