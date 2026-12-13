@@ -77,6 +77,8 @@ assert.notEqual(installMethodStart, -1, "native install method must remain disco
 const nativeInstall = nativeSource.slice(installMethodStart);
 assert.ok(nativeInstall.includes("PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL)"), "APK installation must use a PackageInstaller full-install session");
 assert.ok(nativeInstall.includes("session.commit(statusIntent.getIntentSender())"), "PackageInstaller session must be committed with a result callback");
+assert.ok(nativeInstall.includes(".commit();"), "installer session state must be durably saved before PackageInstaller commit");
+assert.ok(nativeSource.includes('putString(KEY_URL, raw).commit()'), "download identity must be durably saved before returning to JavaScript");
 assert.ok(nativeInstall.includes("public synchronized void installUpdate(PluginCall call)"), "native installer must serialize concurrent install requests");
 assert.ok(nativeInstall.includes('"committing".equals(currentInstallStatus)'), "duplicate sessions must be blocked while an install is pending");
 assert.ok(nativeInstall.includes("session.fsync(output)"), "APK bytes must be fsynced before session commit");
@@ -90,6 +92,7 @@ assert.ok(!nativeInstall.includes("Intent.ACTION_VIEW") && !nativeInstall.includ
 const receiverSource = fs.readFileSync(path.join(__dirname, "..", "native", "android", "MusicInstallStatusReceiver.java"), "utf8");
 assert.ok(receiverSource.includes("PackageInstaller.STATUS_PENDING_USER_ACTION"), "PackageInstaller user-confirmation callback must be handled");
 assert.ok(receiverSource.includes("KEY_CONFIRMATION_URI"), "pending confirmation intent must be persisted for foreground recovery");
+assert.ok(receiverSource.includes("edit.commit()"), "installer callback state must be durably saved before receiver exit");
 assert.ok(receiverSource.includes("postConfirmationNotification"), "pending confirmation must be surfaced through a notification");
 assert.ok(receiverSource.includes("sessionId != currentSession"), "late callbacks from older sessions must not overwrite the active install state");
 assert.ok(receiverSource.includes("cancel(sessionId)"), "terminal installer callbacks must clear stale notifications");
