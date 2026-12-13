@@ -106,7 +106,7 @@ assert.ok(updaterSource.includes("showInstallCompleteNotice"), "updater must sho
 assert.ok(updaterSource.includes("manualUpdateCheckButton"), "settings must provide a permanent manual update-check entry point");
 assert.ok(updaterSource.includes("window.MusicUpdater={checkForUpdates:manualCheckForUpdates}"), "manual update action must be exposed for recovery");
 assert.ok(updaterSource.includes("deferUpdateVersion(activeRelease?.version)"), "Later must remember the deferred release version");
-assert.ok(updaterSource.includes('if(!force&&isUpdateDeferred(version))return "deferred"'), "deferred release must stay dismissed across app restarts until manually requested");
+assert.ok(updaterSource.includes('if(!force&&isUpdateDeferred(version)){flushPendingCompletionNotice();return "deferred";}'), "deferred release must stay dismissed across app restarts until manually requested");
 assert.ok(updaterSource.includes("localizeReleaseNotes(release.body,version)"), "release notes must be localized before display");
 assert.ok(updaterSource.includes("isInstallVersionActive(current,install)"), "completion notice must require exact installed-version confirmation");
 const installStateCheck = updaterSource.slice(updaterSource.indexOf('const install=await withTimeout(native.getInstallStatus()'), updaterSource.indexOf('if(install.status==="permission_required")'));
