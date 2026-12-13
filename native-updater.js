@@ -224,7 +224,27 @@
    const result=await native.installUpdate({downloadId:activeDownloadId,sha256:activeRelease.asset.sha256});
    if(result.permissionRequired){statusNode.textContent="Android 설정 화면이 열렸습니다. ‘이 출처 허용’ 또는 ‘이 앱에서 허용’을 켠 뒤 Music으로 돌아와 ‘설치 다시 시도’를 눌러 주세요.";actionNode.textContent="설치 다시 시도";actionNode.disabled=false;return;}
    await waitForInstallerStatus(native,result.installerSessionId);
-  }catch(error){statusNode.textContent="업데이트를 진행하지 못했어요. 기존 앱은 그대로 사용할 수 있습니다. 다시 시도해 주세요.";console.warn("Music update failed:",error);actionNode.disabled=false;}
+  }catch(error){
+   console.warn("Music update failed:",error);
+   try{
+    const saved=await native.getSavedDownload();
+    if(saved?.hasDownload
+       &&String(saved.version||"")===String(activeRelease?.version||"")
+       &&String(saved.sha256||"").toLowerCase()===String(activeRelease?.asset?.sha256||"").toLowerCase()){
+     activeDownloadId=Number(saved.downloadId);
+    }else if(!saved?.hasDownload){
+     activeDownloadId=null;
+    }
+   }catch(recoveryError){console.warn("Music failed-install download reconciliation failed:",recoveryError);}
+   if(activeDownloadId===null){
+    progressNode.style.width="0%";
+    statusNode.textContent="업데이트 파일을 다시 받아야 합니다. 기존 Music과 저장된 데이터는 유지됩니다.";
+    actionNode.textContent="다시 다운로드";
+   }else{
+    statusNode.textContent="업데이트를 진행하지 못했어요. 기존 앱은 그대로 사용할 수 있습니다. 다시 시도해 주세요.";
+   }
+   actionNode.disabled=false;
+  }
  }
  async function resumeDownload(recoveryAttempt=false){
   stopPolling();
