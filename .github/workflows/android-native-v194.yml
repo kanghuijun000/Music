@@ -337,8 +337,8 @@ jobs:
         run: |
           apk="android/app/build/outputs/apk/release/app-release.apk"
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose "$apk"
-          SOURCE_UPDATER_SHA="$(sha256sum native-updater.js | cut -d \" \" -f1)"
-          APK_UPDATER_SHA="$(unzip -p "$apk" assets/public/native-updater.js | sha256sum | cut -d \" \" -f1)"
+          SOURCE_UPDATER_SHA="$(sha256sum native-updater.js | awk '{print $1}')"
+          APK_UPDATER_SHA="$(unzip -p "$apk" assets/public/native-updater.js | sha256sum | awk '{print $1}')"
           test -n "$APK_UPDATER_SHA" && test "$APK_UPDATER_SHA" = "$SOURCE_UPDATER_SHA" || { echo "APK does not contain the exact validated native-updater.js source"; exit 1; }
           AAPT="$ANDROID_HOME/build-tools/35.0.0/aapt"
           "$AAPT" dump permissions "$apk" | grep -F 'android.permission.REQUEST_INSTALL_PACKAGES'
