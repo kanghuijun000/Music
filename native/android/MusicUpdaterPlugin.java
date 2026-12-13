@@ -599,10 +599,11 @@ public class MusicUpdaterPlugin extends Plugin {
                         .putString(KEY_INSTALL_STATUS, "failure")
                         .putString(KEY_INSTALL_MESSAGE, installError.getClass().getSimpleName())
                         .remove(KEY_CONFIRMATION_URI)
-                        .apply();
+                        .putBoolean(KEY_CONFIRMATION_LAUNCHED, false)
+                        .commit();
                 throw installError;
             } finally {
-                if (session != null) session.close();
+                if (session != null) { try { session.close(); } catch (Exception ignored) { } }
             }
         } catch (Exception error) {
             call.reject("Android 패키지 설치를 시작하지 못했습니다.", error);
