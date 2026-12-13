@@ -6,7 +6,7 @@
  const EXPECTED_PACKAGE="com.kanghuijun.music.v194";
  const CHECK_INTERVAL=30*60*1000;
  let dismissedThisSession=false, activeDownloadId=null, activeRelease=null, pollHandle=null, dialog=null, lastCheckAt=0, checking=false, pollInFlight=false, pollGeneration=0, restoringAfterResume=false;
- let statusNode=null, progressNode=null, actionNode=null, installActionInProgress=false;
+ let statusNode=null, progressNode=null, actionNode=null, installActionInProgress=false, completionDialog=null, completionNoticeShownVersion="";
  function plugin(){return window.Capacitor?.Plugins?.[PLUGIN_NAME]||null;}
  function compareVersions(a,b){
   const x=String(a).split(".").map(Number),y=String(b).split(".").map(Number);
@@ -15,6 +15,7 @@
  }
  function versionFromTag(tag){const m=String(tag||"").match(/^v?(\d+(?:\.\d+)*)$/i);return m?m[1]:null;}
  function validDigest(value){return /^[a-f0-9]{64}$/i.test(String(value||"").replace(/^sha256:/i,""));}
+ function isInstallVersionActive(installedVersion,install){return install?.status==="success"&&!!install.version&&compareVersions(installedVersion,install.version)===0;}
  function savedDownloadMatches(saved,version,sha){
   const id=Number(saved?.downloadId);
   return !!saved?.hasDownload&&Number.isSafeInteger(id)&&id>=0&&String(saved.version||"")===String(version||"")&&String(saved.sha256||"").toLowerCase()===String(sha||"").toLowerCase();
@@ -38,7 +39,7 @@
   style.textContent="#musicUpdateDialog{width:min(440px,calc(100% - 28px));max-height:min(88dvh,760px);overflow-y:auto;padding:22px;border:1px solid #ffffff24;border-radius:20px;background:#17171d;color:#f7f7f9;box-shadow:0 24px 90px #000b}#musicUpdateDialog::backdrop{background:#030408c9;backdrop-filter:blur(5px)}#musicUpdateDialog .mu-kicker{font-size:10px;letter-spacing:1.5px;color:#ff7189;font-weight:800}#musicUpdateDialog h2{margin:9px 0 7px;font-size:21px}#musicUpdateDialog .mu-copy{margin:0;color:#aaaab5;font-size:12px;line-height:1.7}#musicUpdateDialog .mu-version{margin:17px 0 10px;padding:12px;border:1px solid #ffffff17;border-radius:12px;background:#ffffff06;font-size:12px}#musicUpdateDialog .mu-guide{margin:12px 0;padding:14px;border:1px solid #ffffff18;border-radius:13px;background:#ffffff07}#musicUpdateDialog .mu-guide h3{margin:0 0 9px;font-size:13px;color:#fff}#musicUpdateDialog .mu-guide ol{margin:0;padding-left:19px;color:#d2d2da;font-size:11px;line-height:1.75}#musicUpdateDialog .mu-guide li+li{margin-top:5px}#musicUpdateDialog .mu-guide strong{color:#fff}#musicUpdateDialog .mu-guide-note{margin:9px 0 0;color:#aaaab5;font-size:10px;line-height:1.65}#musicUpdateDialog .mu-notes{max-height:150px;overflow:auto;margin-top:10px;color:#c6c6cf;font-size:11px;line-height:1.65;white-space:pre-wrap;overflow-wrap:anywhere}#musicUpdateDialog .mu-progress{height:7px;margin:16px 0 7px;overflow:hidden;border-radius:8px;background:#ffffff18}#musicUpdateDialog .mu-progress>span{display:block;width:0;height:100%;border-radius:8px;background:#fa2d55;transition:width .2s}#musicUpdateDialog .mu-status{min-height:18px;margin:8px 0;color:#c6c6cf;font-size:11px}#musicUpdateDialog .mu-actions{display:flex;gap:9px;margin-top:18px}#musicUpdateDialog button{min-height:43px;padding:0 14px;border:1px solid #ffffff22;border-radius:11px;background:#ffffff08;color:#eee;font-size:12px;font-weight:750}#musicUpdateDialog button.mu-primary{flex:1;border-color:#fa2d55;background:#fa2d55;color:#fff}#musicUpdateDialog button:disabled{opacity:.45}";
   document.head.append(style);
   dialog=document.createElement("dialog");dialog.id="musicUpdateDialog";
-  dialog.innerHTML='<div class="mu-kicker">MUSIC UPDATE</div><h2>새로운 버전이 있어요</h2><p class="mu-copy">업데이트 파일을 내려받고 설치하면 새 버전을 사용할 수 있어요. 아래 안내대로 진행하면 됩니다.</p><div class="mu-version" id="musicUpdateVersion"></div><div class="mu-guide"><h3>업데이트 방법</h3><ol><li><strong>지금 업데이트</strong>를 누르면 APK 파일을 자동으로 다운로드하고 안전한 파일인지 자동 확인합니다.</li><li>다운로드가 끝나면 Android의 <strong>앱 설치 화면</strong>이 열립니다. 여기서 <strong>설치</strong>를 눌러 주세요. 이 화면은 Android가 설치를 위해 보여주는 정상적인 화면입니다.</li><li>설치가 끝나면 Music을 다시 열어 새 버전을 사용하면 됩니다.</li></ol><p class="mu-guide-note">처음 설치할 때 Android 설정 화면이 나타나면 ‘이 출처 허용’ 또는 ‘이 앱에서 허용’을 켜고 Music으로 돌아와 ‘설치 다시 시도’를 눌러 주세요. 이 권한은 Music에서 받은 업데이트 파일을 설치하기 위한 것입니다.</p><p class="mu-guide-note">설치를 취소하거나 ‘나중에’를 선택해도 현재 Music 앱과 저장된 모음곡·설정은 그대로 유지됩니다.</p></div><div class="mu-notes" id="musicUpdateNotes"></div><div class="mu-progress"><span id="musicUpdateProgress"></span></div><p class="mu-status" id="musicUpdateStatus" aria-live="polite"></p><div class="mu-actions"><button type="button" id="musicUpdateLater">나중에</button><button type="button" class="mu-primary" id="musicUpdateAction">지금 업데이트</button></div><button type="button" id="musicUpdateDiagnostics" style="width:100%;margin-top:9px">업데이트 진단 정보 확인</button>';
+  dialog.innerHTML='<div class="mu-kicker">MUSIC UPDATE</div><h2>새로운 버전이 있어요</h2><p class="mu-copy">업데이트 파일을 내려받고 설치하면 새 버전을 사용할 수 있어요. 아래 안내대로 진행하면 됩니다.</p><div class="mu-version" id="musicUpdateVersion"></div><div class="mu-guide"><h3>업데이트 방법</h3><ol><li><strong>지금 업데이트</strong>를 누르면 APK 파일을 자동으로 다운로드하고 안전한 파일인지 자동 확인합니다.</li><li>다운로드가 끝나면 Android의 <strong>앱 설치 화면</strong>이 열립니다. 여기서 <strong>설치</strong>를 눌러 주세요. 이 화면은 Android가 설치를 위해 보여주는 정상적인 화면입니다.</li><li>설치가 끝나면 <strong>Music 업데이트 완료 알림</strong>을 눌러 Music을 다시 실행하세요. 알림이 보이지 않으면 홈 화면에서 Music을 직접 실행하면 됩니다.</li></ol><p class="mu-guide-note">처음 설치할 때 Android 설정 화면이 나타나면 ‘이 출처 허용’ 또는 ‘이 앱에서 허용’을 켜고 Music으로 돌아와 ‘설치 다시 시도’를 눌러 주세요. 이 권한은 Music에서 받은 업데이트 파일을 설치하기 위한 것입니다.</p><p class="mu-guide-note">설치를 취소하거나 ‘나중에’를 선택해도 현재 Music 앱과 저장된 모음곡·설정은 그대로 유지됩니다.</p></div><div class="mu-notes" id="musicUpdateNotes"></div><div class="mu-progress"><span id="musicUpdateProgress"></span></div><p class="mu-status" id="musicUpdateStatus" aria-live="polite"></p><div class="mu-actions"><button type="button" id="musicUpdateLater">나중에</button><button type="button" class="mu-primary" id="musicUpdateAction">지금 업데이트</button></div><button type="button" id="musicUpdateDiagnostics" style="width:100%;margin-top:9px">업데이트 진단 정보 확인</button>';
   document.body.append(dialog);statusNode=dialog.querySelector("#musicUpdateStatus");progressNode=dialog.querySelector("#musicUpdateProgress");actionNode=dialog.querySelector("#musicUpdateAction");
   dialog.querySelector("#musicUpdateLater").addEventListener("click",()=>{dismissedThisSession=true;stopPolling();dialog.close();});
   dialog.addEventListener("cancel",()=>{dismissedThisSession=true;stopPolling();});
@@ -86,6 +87,26 @@
    finally{button.disabled=false;}
   });
  }
+ function showInstallCompleteNotice(version){
+  const normalized=String(version||"").replace(/^v/i,"");
+  if(!normalized||completionNoticeShownVersion===normalized||completionDialog?.open)return;
+  const key="music_update_complete_notice_seen_"+normalized;
+  try{if(localStorage.getItem(key)==="1")return;}catch(storageError){}
+  completionNoticeShownVersion=normalized;
+  const style=document.createElement("style");
+  style.textContent="#musicUpdateCompleteDialog{width:min(420px,calc(100% - 32px));padding:24px;border:1px solid #ffffff24;border-radius:20px;background:#17171d;color:#f7f7f9;box-shadow:0 24px 90px #000b}#musicUpdateCompleteDialog::backdrop{background:#030408c9;backdrop-filter:blur(5px)}#musicUpdateCompleteDialog .mu-complete-kicker{font-size:10px;letter-spacing:1.5px;color:#ff7189;font-weight:800}#musicUpdateCompleteDialog h2{margin:10px 0 8px;font-size:21px}#musicUpdateCompleteDialog p{margin:0;color:#c6c6cf;font-size:13px;line-height:1.75}#musicUpdateCompleteDialog .mu-complete-version{margin:16px 0;padding:12px;border:1px solid #ffffff17;border-radius:12px;background:#ffffff06;font-size:13px}#musicUpdateCompleteDialog button{width:100%;min-height:44px;margin-top:10px;border:0;border-radius:11px;background:#fa2d55;color:#fff;font-size:13px;font-weight:800}";
+  document.head.append(style);
+  completionDialog=document.createElement("dialog");
+  completionDialog.id="musicUpdateCompleteDialog";
+  completionDialog.innerHTML='<div class="mu-complete-kicker">MUSIC UPDATE</div><h2>업데이트가 완료됐어요</h2><p>새 버전 설치가 확인됐습니다. 아래 알림을 눌러 Music을 다시 실행했거나, 홈 화면에서 직접 실행했다면 이제 새 버전을 사용할 수 있어요.</p><div class="mu-complete-version">현재 실행 버전 <strong>v'+normalized+'</strong></div><button type="button" id="musicUpdateCompleteConfirm">확인</button>';
+  document.body.append(completionDialog);
+  completionDialog.querySelector("#musicUpdateCompleteConfirm").addEventListener("click",()=>{
+   try{localStorage.setItem(key,"1");}catch(storageError){}
+   completionDialog.close();
+  });
+  completionDialog.addEventListener("close",()=>{completionDialog.remove();completionDialog=null;});
+  completionDialog.showModal();
+ }
  function showDialog(release,version,asset){
   makeDialog();activeRelease={release,version,asset};
   dialog.querySelector("#musicUpdateVersion").textContent="현재 버전보다 새로운 v"+version+"이(가) 출시됐어요.";
@@ -103,6 +124,7 @@
    if(app.packageName!==EXPECTED_PACKAGE)throw new Error("앱 패키지가 예상과 다릅니다.");
    const current=String(app.versionName||"194").replace(/^v/i,"");
    const install=await native.getInstallStatus();
+   if(isInstallVersionActive(current,install)){showInstallCompleteNotice(install.version);return;}
    if(install.status==="permission_required"){
     const savedPermission=await native.getSavedDownload();
     const permissionVersion=install.version||savedPermission.version||"";
@@ -183,8 +205,8 @@
      actionNode.textContent="설치 화면 다시 열기";actionNode.disabled=false;return "pending";
     }
     if(state.status==="success"){
-     statusNode.textContent="Android에서 설치 완료를 확인했습니다. Music을 다시 열어 새 버전을 확인해 주세요.";
-     actionNode.textContent="설치 완료";actionNode.disabled=true;return "success";
+     statusNode.textContent="Android에서 설치 완료를 확인했습니다. 새 버전으로 다시 실행해 주세요.";
+     actionNode.textContent="설치 완료";actionNode.disabled=true;showInstallCompleteNotice(activeRelease.version);return "success";
     }
     if(state.status==="failure"){
      statusNode.textContent="Android 설치가 완료되지 않았습니다. 기존 앱은 유지됩니다. 아래 버튼으로 다시 시도할 수 있습니다.";
@@ -222,8 +244,8 @@
       &&String(priorInstall.sha256||"").toLowerCase()===String(activeRelease.asset.sha256||"").toLowerCase()){
     const installed=await native.getAppInfo();
     if(compareVersions(installed.versionName,activeRelease.version)>=0){
-     statusNode.textContent="Android에서 설치 완료를 확인했습니다. Music을 다시 열어 새 버전을 확인해 주세요.";
-     actionNode.textContent="설치 완료";actionNode.disabled=true;return;
+     statusNode.textContent="Android에서 설치 완료를 확인했습니다. 새 버전으로 다시 실행해 주세요.";
+     actionNode.textContent="설치 완료";actionNode.disabled=true;showInstallCompleteNotice(activeRelease.version);return;
     }
    }
    if(activeDownloadId===null){
@@ -425,8 +447,8 @@
       &&String(install.sha256||"").toLowerCase()===String(activeRelease.asset.sha256||"").toLowerCase()){
     const app=await native.getAppInfo();
     if(compareVersions(app.versionName,activeRelease.version)>=0){
-     stopPolling();statusNode.textContent="Android에서 설치 완료를 확인했습니다. 새 버전으로 다시 열어 주세요.";
-     actionNode.textContent="설치 완료";actionNode.disabled=true;return;
+     stopPolling();statusNode.textContent="Android에서 설치 완료를 확인했습니다. 새 버전으로 다시 실행해 주세요.";
+     actionNode.textContent="설치 완료";actionNode.disabled=true;showInstallCompleteNotice(activeRelease.version);return;
     }
    }
    const saved=await native.getSavedDownload();
@@ -482,5 +504,5 @@
   if(appPlugin?.addListener)appPlugin.addListener("appStateChange",state=>{if(state?.isActive)handleAppResume();});
  }
  if(typeof document!=="undefined")document.addEventListener("DOMContentLoaded",init);
- if(typeof module!=="undefined"&&module.exports)module.exports={compareVersions,versionFromTag,validDigest,releaseAsset,savedDownloadMatches,savedDownloadRecoveryAction};
+ if(typeof module!=="undefined"&&module.exports)module.exports={compareVersions,versionFromTag,validDigest,releaseAsset,savedDownloadMatches,savedDownloadRecoveryAction,isInstallVersionActive};
 })();
