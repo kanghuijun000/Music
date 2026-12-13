@@ -112,6 +112,8 @@ assert.ok(nativeSource.includes('result.put("url", url)'), "saved download recov
 assert.ok(nativeSource.includes("KEY_INSTALL_VERSION"), "installer status must retain the pending release version across process restarts");
 assert.ok(nativeSource.includes("KEY_INSTALL_SHA256"), "installer status must retain the pending release digest across process restarts");
 assert.ok(updaterSource.includes("savedMatchesPending"), "cold-start recovery must not pair a pending session with a different APK");
+assert.ok(updaterSource.includes("failed-install download reconciliation failed"), "install validation failures must reconcile cleared or replaced download records");
+assert.ok(updaterSource.includes("activeDownloadId=null"), "cleared download records must not leave a stale ID blocking a fresh download");
 assert.ok(nativeSource.includes("KEY_INSTALL_STATUS, \"committing\""), "native bridge must record a pending commit instead of claiming the installer opened");
 assert.ok(updaterSource.includes("waitForInstallerStatus"), "JavaScript must wait for the PackageInstaller result callback");
 assert.ok(updaterSource.includes("native.getInstallStatus()"), "JavaScript must reconcile asynchronous installer results");
