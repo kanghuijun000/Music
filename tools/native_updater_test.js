@@ -100,7 +100,7 @@ const nativeSource = fs.readFileSync(path.join(__dirname, "..", "native", "andro
 const installHandler = updaterSource.slice(updaterSource.indexOf("async function startOrInstall()"), updaterSource.indexOf("async function resumeDownload("));
 assert.ok(installHandler.includes("native.installUpdate("), "install action must call the native SHA-256 verifier");
 assert.ok(!installHandler.includes("native.getDownloadStatus("), "DownloadManager status must not gate native APK verification");
-assert.ok(updaterSource.includes('getUpdateDiagnostics'), "updater UI must expose native diagnostics");
+assert.ok(!updaterSource.includes("musicUpdateDiagnostics") && !updaterSource.includes("getUpdateDiagnostics"), "the temporary updater diagnostics button and UI handler must stay removed");
 assert.ok(updaterSource.includes("restoreAfterExternalInstaller"), "updater must reconcile state after returning from Android installer");
 assert.ok(updaterSource.includes("showInstallCompleteNotice"), "updater must show a post-install completion notice");
 assert.ok(updaterSource.includes("manualUpdateCheckButton"), "settings must provide a permanent manual update-check entry point");
@@ -120,7 +120,7 @@ assert.ok(!installerWait.includes("showInstallCompleteNotice"), "completion noti
 assert.ok(updaterSource.includes("music_update_complete_notice_seen_"), "completion notice must not repeat after acknowledgement");
 assert.ok(updaterSource.includes('document.visibilityState==="visible")handleAppResume()'), "visibility resume must restore the updater dialog state");
 assert.ok(updaterSource.includes('appPlugin.addListener("appStateChange"'), "native app resume must restore the updater dialog state");
-assert.ok(updaterSource.includes('native.getDownloadStatus({downloadId:Number(d.savedDownloadId)})'), "diagnostics must probe the exact status bridge used by updater polling");
+assert.ok(!updaterSource.includes('native.getDownloadStatus({downloadId:Number(d.savedDownloadId)})'), "the removed diagnostics UI must not probe or expose a separate download-status report");
 assert.ok(nativeSource.includes("private long getLongArgument(PluginCall call, String key, long fallback)"), "native updater must normalize numeric bridge arguments");
 assert.ok(nativeSource.includes('getLongArgument(call, "downloadId", -1L)'), "download ID bridge methods must use normalized argument parsing");
 assert.ok(nativeSource.includes('다운로드 ID 불일치(requested='), "ID mismatch diagnostics must expose requested and saved values");
