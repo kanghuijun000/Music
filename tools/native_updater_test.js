@@ -111,6 +111,7 @@ assert.ok(updaterSource.includes("waitForInstallerStatus"), "JavaScript must wai
 assert.ok(updaterSource.includes("native.getInstallStatus()"), "JavaScript must reconcile asynchronous installer results");
 assert.ok(updaterSource.includes("pending_user_action_missing_intent"), "JavaScript must surface malformed installer callbacks instead of pretending success");
 assert.ok(updaterSource.includes('install.status==="committing"'), "app resume must preserve and display an in-progress installer session");
+assert.ok(updaterSource.includes("unfinished installer session must remain recoverable"), "dismissed update dialogs must not hide pending installer sessions on resume");
 assert.ok(updaterSource.includes('priorInstall.status==="success"'), "JavaScript must not start another session after a confirmed install");
 const workflowSource = fs.readFileSync(path.join(__dirname, "..", ".github", "workflows", "android-native-v194.yml"), "utf8");
 assert.ok(workflowSource.includes("MusicInstallStatusReceiver.java"), "Android build must compile the PackageInstaller callback receiver");
