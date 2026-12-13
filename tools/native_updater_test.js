@@ -188,3 +188,5 @@ assert.ok(!workflowSource.includes("MERGE_COMMIT_MESSAGE"), "release version sel
 assert.ok(!workflowSource.includes("updater.fileprovider"), "obsolete generic APK FileProvider route must be removed");
 assert.ok(nativeInstall.indexOf('actual.toString().equals(expected)') < nativeInstall.indexOf('new PackageInstaller.SessionParams'), "APK SHA-256 must be checked before creating an install session");
 console.log("Native updater verified-file install and diagnostic wiring tests passed.");
+
+// No-op release test: this comment intentionally changes no application or test behavior.
