@@ -1,6 +1,6 @@
 "use strict";
 const assert = require("node:assert/strict");
-const { compareVersions, versionFromTag, validDigest, releaseAsset, savedDownloadMatches, savedDownloadRecoveryAction, isInstallVersionActive } = require("../native-updater.js");
+const { compareVersions, versionFromTag, validDigest, releaseAsset, savedDownloadMatches, savedDownloadRecoveryAction, isInstallVersionActive, localizeReleaseNotes } = require("../native-updater.js");
 
 assert.equal(compareVersions("194.1", "194"), 1);
 assert.equal(compareVersions("194.10", "194.2"), 1);
@@ -13,6 +13,13 @@ assert.equal(isInstallVersionActive("194.8", {status:"success",version:"194.9"})
 assert.equal(isInstallVersionActive("194.9", {status:"failure",version:"194.9"}), false);
 assert.equal(isInstallVersionActive("194.10", {status:"success",version:"194.9"}), false);
 assert.equal(isInstallVersionActive("194.09", {status:"success",version:"194.9"}), false, "installed version must match exactly, not merely compare numerically");
+const koreanNotes = localizeReleaseNotes("## What's Changed\n* Complete native updater installation and recovery flow by @kanghuijun000 in https://github.com/kanghuijun000/Music/pull/70\n\n**Full Changelog**: https://github.com/kanghuijun000/Music/compare/v194.6...v194.9", "194.9");
+assert.match(koreanNotes, /주요 변경 사항/);
+assert.match(koreanNotes, /네이티브 앱의 업데이트 설치 및 복구 과정을 완성/);
+assert.match(koreanNotes, /전체 변경 이력은 여기에서 확인/);
+assert.doesNotMatch(koreanNotes, /What's Changed|Complete native updater|Full Changelog/);
+assert.match(localizeReleaseNotes("한국어로 작성된 변경 사항", "194.10"), /한국어로 작성된 변경 사항/);
+assert.match(localizeReleaseNotes("* Improve native updater reliability", "194.10"), /관련 기능을 개선/);
 
 assert.equal(versionFromTag("v194.1"), "194.1");
 assert.equal(versionFromTag("195"), "195");
@@ -70,6 +77,11 @@ assert.ok(!installHandler.includes("native.getDownloadStatus("), "DownloadManage
 assert.ok(updaterSource.includes('getUpdateDiagnostics'), "updater UI must expose native diagnostics");
 assert.ok(updaterSource.includes("restoreAfterExternalInstaller"), "updater must reconcile state after returning from Android installer");
 assert.ok(updaterSource.includes("showInstallCompleteNotice"), "updater must show a post-install completion notice");
+assert.ok(updaterSource.includes("manualUpdateCheckButton"), "settings must provide a permanent manual update-check entry point");
+assert.ok(updaterSource.includes("window.MusicUpdater={checkForUpdates:manualCheckForUpdates}"), "manual update action must be exposed for recovery");
+assert.ok(updaterSource.includes("deferUpdateVersion(activeRelease?.version)"), "Later must remember the deferred release version");
+assert.ok(updaterSource.includes('if(!force&&isUpdateDeferred(version))return "deferred"'), "deferred release must stay dismissed across app restarts until manually requested");
+assert.ok(updaterSource.includes("localizeReleaseNotes(release.body,version)"), "release notes must be localized before display");
 assert.ok(updaterSource.includes("isInstallVersionActive(current,install)"), "completion notice must require exact installed-version confirmation");
 const installerWait = updaterSource.slice(updaterSource.indexOf("async function waitForInstallerStatus"), updaterSource.indexOf("async function startOrInstall("));
 assert.ok(!installerWait.includes("showInstallCompleteNotice"), "completion notice must wait until app startup confirms the installed version");

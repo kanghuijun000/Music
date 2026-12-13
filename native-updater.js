@@ -5,7 +5,8 @@
  const PLUGIN_NAME="MusicUpdater";
  const EXPECTED_PACKAGE="com.kanghuijun.music.v194";
  const CHECK_INTERVAL=30*60*1000;
- let dismissedThisSession=false, activeDownloadId=null, activeRelease=null, pollHandle=null, dialog=null, lastCheckAt=0, checking=false, pollInFlight=false, pollGeneration=0, restoringAfterResume=false;
+ const DEFERRED_UPDATE_KEY="music_update_deferred_version_v1";
+ let dismissedThisSession=false, activeDownloadId=null, activeRelease=null, pollHandle=null, dialog=null, lastCheckAt=0, checking=false, manualCheckRequested=false, pollInFlight=false, pollGeneration=0, restoringAfterResume=false;
  let statusNode=null, progressNode=null, actionNode=null, installActionInProgress=false, completionDialog=null, completionNoticeShownVersion="";
  function plugin(){return window.Capacitor?.Plugins?.[PLUGIN_NAME]||null;}
  function compareVersions(a,b){
@@ -16,6 +17,35 @@
  function versionFromTag(tag){const m=String(tag||"").match(/^v?(\d+(?:\.\d+)*)$/i);return m?m[1]:null;}
  function validDigest(value){return /^[a-f0-9]{64}$/i.test(String(value||"").replace(/^sha256:/i,""));}
  function isInstallVersionActive(installedVersion,install){const installed=String(installedVersion||"").replace(/^v/i,"").trim(),expected=String(install?.version||"").replace(/^v/i,"").trim();return install?.status==="success"&&!!expected&&installed===expected;}
+ function localizeReleaseNotes(body,version){
+  const source=String(body||"").trim();
+  if(!source)return "이번 버전(v"+String(version||"")+")에는 Music의 개선 사항이 포함되어 있습니다.";
+  const lines=source.split(/\r?\n/),result=[];
+  for(const rawLine of lines){
+   const line=rawLine.trim();
+   if(!line)continue;
+   if(/^#{1,6}\s*what'?s changed\s*$/i.test(line)){result.push("주요 변경 사항");continue;}
+   if(/^\*\*full changelog\*\*:/i.test(line)){
+    const url=(line.match(/https?:\/\/\S+/i)||[])[0];
+    result.push(url?"전체 변경 이력은 여기에서 확인할 수 있어요: "+url:"전체 변경 이력");
+    continue;
+   }
+   if(/complete native updater installation and recovery flow/i.test(line)){
+    result.push("• 네이티브 앱의 업데이트 설치 및 복구 과정을 완성했어요.");continue;
+   }
+   if(/[가-힣]/u.test(line)){
+    result.push(line.replace(/\s+by\s+@[^\s]+(?:\s+in\s+https?:\/\/\S+)?/ig,"").replace(/^[-*]\s*/,"• "));
+    continue;
+   }
+   if(/^[-*]\s*/.test(line)){result.push("• 이번 버전에서 관련 기능을 개선했어요.");continue;}
+   if(/^https?:\/\//i.test(line)||/^[#>*_\s-]+$/.test(line))continue;
+   result.push("이번 버전에는 안정성과 사용성을 높이기 위한 개선 사항이 포함되어 있습니다.");
+  }
+  return result.length?result.join("\n"):"이번 버전에는 Music의 개선 사항이 포함되어 있습니다.";
+ }
+ function deferUpdateVersion(version){try{if(version)localStorage.setItem(DEFERRED_UPDATE_KEY,String(version));}catch(storageError){}}
+ function isUpdateDeferred(version){try{return String(localStorage.getItem(DEFERRED_UPDATE_KEY)||"")===String(version||"");}catch(storageError){return false;}}
+ function clearDeferredUpdate(version){try{if(!version||isUpdateDeferred(version))localStorage.removeItem(DEFERRED_UPDATE_KEY);}catch(storageError){}}
  function savedDownloadMatches(saved,version,sha){
   const id=Number(saved?.downloadId);
   return !!saved?.hasDownload&&Number.isSafeInteger(id)&&id>=0&&String(saved.version||"")===String(version||"")&&String(saved.sha256||"").toLowerCase()===String(sha||"").toLowerCase();
@@ -41,8 +71,8 @@
   dialog=document.createElement("dialog");dialog.id="musicUpdateDialog";
   dialog.innerHTML='<div class="mu-kicker">MUSIC UPDATE</div><h2>새로운 버전이 있어요</h2><p class="mu-copy">업데이트 파일을 내려받고 설치하면 새 버전을 사용할 수 있어요. 아래 안내대로 진행하면 됩니다.</p><div class="mu-version" id="musicUpdateVersion"></div><div class="mu-guide"><h3>업데이트 방법</h3><ol><li><strong>지금 업데이트</strong>를 누르면 APK 파일을 자동으로 다운로드하고 안전한 파일인지 자동 확인합니다.</li><li>다운로드가 끝나면 Android의 <strong>앱 설치 화면</strong>이 열립니다. 여기서 <strong>설치</strong>를 눌러 주세요. 이 화면은 Android가 설치를 위해 보여주는 정상적인 화면입니다.</li><li>설치가 끝나면 <strong>Music 업데이트 완료 알림</strong>을 눌러 Music을 다시 실행하세요. 알림이 보이지 않으면 홈 화면에서 Music을 직접 실행하면 됩니다.</li></ol><p class="mu-guide-note">처음 설치할 때 Android 설정 화면이 나타나면 ‘이 출처 허용’ 또는 ‘이 앱에서 허용’을 켜고 Music으로 돌아와 ‘설치 다시 시도’를 눌러 주세요. 이 권한은 Music에서 받은 업데이트 파일을 설치하기 위한 것입니다.</p><p class="mu-guide-note">설치를 취소하거나 ‘나중에’를 선택해도 현재 Music 앱과 저장된 모음곡·설정은 그대로 유지됩니다.</p></div><div class="mu-notes" id="musicUpdateNotes"></div><div class="mu-progress"><span id="musicUpdateProgress"></span></div><p class="mu-status" id="musicUpdateStatus" aria-live="polite"></p><div class="mu-actions"><button type="button" id="musicUpdateLater">나중에</button><button type="button" class="mu-primary" id="musicUpdateAction">지금 업데이트</button></div><button type="button" id="musicUpdateDiagnostics" style="width:100%;margin-top:9px">업데이트 진단 정보 확인</button>';
   document.body.append(dialog);statusNode=dialog.querySelector("#musicUpdateStatus");progressNode=dialog.querySelector("#musicUpdateProgress");actionNode=dialog.querySelector("#musicUpdateAction");
-  dialog.querySelector("#musicUpdateLater").addEventListener("click",()=>{dismissedThisSession=true;stopPolling();dialog.close();});
-  dialog.addEventListener("cancel",()=>{dismissedThisSession=true;stopPolling();});
+  dialog.querySelector("#musicUpdateLater").addEventListener("click",()=>{dismissedThisSession=true;deferUpdateVersion(activeRelease?.version);stopPolling();dialog.close();});
+  dialog.addEventListener("cancel",()=>{dismissedThisSession=true;deferUpdateVersion(activeRelease?.version);stopPolling();});
   actionNode.addEventListener("click",startOrInstall);
   dialog.querySelector("#musicUpdateDiagnostics").addEventListener("click",async()=>{
    const button=dialog.querySelector("#musicUpdateDiagnostics");button.disabled=true;
@@ -110,14 +140,14 @@
  function showDialog(release,version,asset){
   makeDialog();activeRelease={release,version,asset};
   dialog.querySelector("#musicUpdateVersion").textContent="현재 버전보다 새로운 v"+version+"이(가) 출시됐어요.";
-  dialog.querySelector("#musicUpdateNotes").textContent=String(release.body||"이번 버전의 개선 사항이 포함되어 있습니다.").trim();
+  dialog.querySelector("#musicUpdateNotes").textContent=localizeReleaseNotes(release.body,version);
   statusNode.textContent="‘지금 업데이트’를 누르면 다운로드가 시작됩니다. 완료 후 Android 설치 화면에서 ‘설치’를 눌러 주세요.";
   progressNode.style.width="0%";actionNode.textContent="지금 업데이트";actionNode.disabled=false;
   if(!dialog.open)dialog.showModal();
  }
  async function checkForUpdate(force){
   const native=plugin(),now=Date.now();
-  if(!native||dismissedThisSession||checking||(!force&&now-lastCheckAt<CHECK_INTERVAL))return;
+  if(!native||(!force&&dismissedThisSession)||checking||(!force&&now-lastCheckAt<CHECK_INTERVAL))return "checking";
   checking=true;lastCheckAt=now;
   try{
    const app=await native.getAppInfo();
@@ -181,17 +211,28 @@
    if(!response.ok)throw new Error("release lookup failed: "+response.status);
    const release=await response.json();
    const version=versionFromTag(release.tag_name);
-   if(!version||compareVersions(version,current)<=0)return;
-   const asset=releaseAsset(release,version);if(!asset)return;
+   if(!version||compareVersions(version,current)<=0)return "latest";
+   if(!force&&isUpdateDeferred(version))return "deferred";
+   const asset=releaseAsset(release,version);if(!asset)return "unavailable";
    if(saved?.hasDownload&&saved.version===version&&String(saved.sha256||"").toLowerCase()===asset.sha256){
     activeDownloadId=Number(saved.downloadId);
    }else if(saved?.hasDownload){
     await native.clearDownload({downloadId:saved.downloadId});activeDownloadId=null;
    }
+   clearDeferredUpdate(version);
    showDialog(release,version,asset);
    if(activeDownloadId!==null)await resumeDownload();
-  }catch(error){console.warn("Music update check unavailable:",error);}
-  finally{checking=false;}
+   return "update_available";
+  }catch(error){console.warn("Music update check unavailable:",error);return "unavailable";}
+  finally{checking=false;if(manualCheckRequested){manualCheckRequested=false;manualCheckForUpdates();}}
+ }
+ async function manualCheckForUpdates(){
+  dismissedThisSession=false;lastCheckAt=0;
+  if(checking){manualCheckRequested=true;return "checking";}
+  const result=await checkForUpdate(true);
+  if(result==="latest")window.alert("현재 Music은 최신 버전입니다.");
+  else if(result==="unavailable")window.alert("업데이트 정보를 확인하지 못했어요. 잠시 후 다시 시도해 주세요.");
+  return result;
  }
  async function waitForInstallerStatus(native,sessionId){
   for(let attempt=0;attempt<30;attempt++){
@@ -503,12 +544,16 @@
   if(!dismissedThisSession)checkForUpdate(false);
  }
  function init(){
+  const manualButton=document.getElementById("manualUpdateCheckButton");
   if(!plugin())return;
-  checkForUpdate(true);
+  if(manualButton)manualButton.style.display="";
+  window.MusicUpdater={checkForUpdates:manualCheckForUpdates};
+  manualButton?.addEventListener("click",()=>{if(dialog?.open)dialog.close();const settings=document.getElementById("settingsDialog");if(settings?.open)settings.close();manualCheckForUpdates();});
+  checkForUpdate(false);
   document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")handleAppResume();});
   const appPlugin=window.Capacitor?.Plugins?.App;
   if(appPlugin?.addListener)appPlugin.addListener("appStateChange",state=>{if(state?.isActive)handleAppResume();});
  }
  if(typeof document!=="undefined")document.addEventListener("DOMContentLoaded",init);
- if(typeof module!=="undefined"&&module.exports)module.exports={compareVersions,versionFromTag,validDigest,releaseAsset,savedDownloadMatches,savedDownloadRecoveryAction,isInstallVersionActive};
+ if(typeof module!=="undefined"&&module.exports)module.exports={compareVersions,versionFromTag,validDigest,releaseAsset,savedDownloadMatches,savedDownloadRecoveryAction,isInstallVersionActive,localizeReleaseNotes,isUpdateDeferred};
 })();
