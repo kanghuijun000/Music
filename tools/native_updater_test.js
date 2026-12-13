@@ -75,6 +75,14 @@ assert.ok(pluginAccessor.includes('capacitor.registerPlugin(PLUGIN_NAME)'), "Cap
 assert.ok(pluginAccessor.includes("if(updaterPlugin)return updaterPlugin"), "native updater plugin registration must be cached and performed only once");
 assert.ok(pluginAccessor.includes("Capacitor 7 does not populate Capacitor.Plugins"), "the Capacitor 7 registration requirement must remain documented beside the fix");
 
+const initSource = updaterSource.slice(updaterSource.indexOf(" function init()"), updaterSource.indexOf(' if(typeof document!=="undefined")'));
+const htmlSource = fs.readFileSync(path.join(__dirname, "..", "index.html"), "utf8");
+assert.ok(htmlSource.includes('<script src="native-updater.js" defer></script>'), "native updater must load as part of the native app document");
+assert.ok(updaterSource.includes('document.addEventListener("DOMContentLoaded",init)'), "automatic update initialization must be registered for document startup");
+assert.ok(initSource.includes("if(!plugin())return;"), "automatic update initialization must verify the native plugin before checking releases");
+assert.ok(initSource.includes("checkForUpdate(false);"), "app startup must automatically invoke the non-forced update check");
+
+
 const nativeSource = fs.readFileSync(path.join(__dirname, "..", "native", "android", "MusicUpdaterPlugin.java"), "utf8");
 const installHandler = updaterSource.slice(updaterSource.indexOf("async function startOrInstall()"), updaterSource.indexOf("async function resumeDownload("));
 assert.ok(installHandler.includes("native.installUpdate("), "install action must call the native SHA-256 verifier");
