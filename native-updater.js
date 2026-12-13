@@ -116,7 +116,7 @@
      actionNode.textContent="설치 다시 시도";actionNode.disabled=false;return;
     }
    }
-   if(install.status==="pending_user_action"||install.status==="committing"||install.status==="permission_required"){
+   if(install.status==="pending_user_action"||install.status==="committing"){
     const savedPending=await native.getSavedDownload();
     const pendingVersion=install.version||savedPending.version||"";
     const pendingSha=install.sha256||savedPending.sha256||"";
@@ -446,7 +446,7 @@
   if(native){
    try{
     const install=await native.getInstallStatus();
-    if(install.status==="pending_user_action"||install.status==="committing"){
+    if(install.status==="pending_user_action"||install.status==="committing"||install.status==="permission_required"){
      // An unfinished installer session must remain recoverable even if the user
      // previously dismissed the update dialog in this app session.
      dismissedThisSession=false;
