@@ -193,7 +193,7 @@ jobs:
           if "MusicInstallConfirmationActivity" not in xml:
               xml = xml.replace("</application>", confirmation_activity + "\n    </application>", 1)
           manifest.write_text(xml)
-          print("Registered MusicUpdater native plugin and secure APK FileProvider")
+          print("Registered MusicUpdater plugin, status receiver, and notification confirmation activity")
           PY
 
       - name: Synchronize bundled web assets
