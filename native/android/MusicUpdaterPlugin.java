@@ -31,7 +31,10 @@ public class MusicUpdaterPlugin extends Plugin {
     private static final String KEY_ID = "download_id";
     private static final String KEY_VERSION = "download_version";
     private static final String KEY_SHA256 = "download_sha256";
+    private static final String KEY_URL = "download_url";
     private static final String KEY_INSTALL_STATUS = "install_status";
+    private static final String KEY_INSTALL_VERSION = "install_version";
+    private static final String KEY_INSTALL_SHA256 = "install_sha256";
     private static final String KEY_INSTALL_SESSION = "install_session";
     private static final String KEY_INSTALL_MESSAGE = "install_message";
     private static final String KEY_CONFIRMATION_URI = "install_confirmation_uri";
@@ -70,7 +73,7 @@ public class MusicUpdaterPlugin extends Plugin {
         }
         File apk = apkFile();
         if (apk != null && apk.exists()) apk.delete();
-        prefs().edit().remove(KEY_ID).remove(KEY_VERSION).remove(KEY_SHA256).apply();
+        prefs().edit().remove(KEY_ID).remove(KEY_VERSION).remove(KEY_SHA256).remove(KEY_URL).apply();
     }
 
     private int downloadStatus(DownloadManager manager, long id, Cursor[] holder) {
@@ -192,6 +195,8 @@ public class MusicUpdaterPlugin extends Plugin {
         result.put("status", status);
         result.put("sessionId", prefs().getInt(KEY_INSTALL_SESSION, -1));
         result.put("message", prefs().getString(KEY_INSTALL_MESSAGE, ""));
+        result.put("version", prefs().getString(KEY_INSTALL_VERSION, ""));
+        result.put("sha256", prefs().getString(KEY_INSTALL_SHA256, ""));
         result.put("hasConfirmationIntent", !prefs().getString(KEY_CONFIRMATION_URI, "").isEmpty());
         result.put("confirmationLaunched", prefs().getBoolean(KEY_CONFIRMATION_LAUNCHED, false));
         call.resolve(result);
@@ -228,6 +233,7 @@ public class MusicUpdaterPlugin extends Plugin {
         long id = prefs().getLong(KEY_ID, -1L);
         String version = prefs().getString(KEY_VERSION, "");
         String sha = prefs().getString(KEY_SHA256, "");
+        String url = prefs().getString(KEY_URL, "");
         JSObject result = new JSObject();
         if (id < 0 || version.isEmpty() || sha.isEmpty()) {
             result.put("hasDownload", false);
@@ -249,6 +255,7 @@ public class MusicUpdaterPlugin extends Plugin {
                 result.put("downloadId", id);
                 result.put("version", version);
                 result.put("sha256", sha);
+                result.put("url", url);
                 result.put("status", "successful");
                 result.put("bytesDownloaded", apk.length());
                 result.put("totalBytes", apk.length());
@@ -258,6 +265,7 @@ public class MusicUpdaterPlugin extends Plugin {
                 result.put("downloadId", id);
                 result.put("version", version);
                 result.put("sha256", sha);
+                result.put("url", url);
                 result.put("status", "pending");
                 result.put("notFound", true);
                 result.put("bytesDownloaded", 0);
@@ -273,6 +281,7 @@ public class MusicUpdaterPlugin extends Plugin {
                 result.put("downloadId", id);
                 result.put("version", version);
                 result.put("sha256", sha);
+                result.put("url", url);
                 result.put("status", label);
                 result.put("bytesDownloaded", done);
                 result.put("totalBytes", total);
@@ -349,7 +358,8 @@ public class MusicUpdaterPlugin extends Plugin {
                     .setAllowedOverMetered(true)
                     .setAllowedOverRoaming(false);
             long id = manager.enqueue(request);
-            prefs().edit().putLong(KEY_ID, id).putString(KEY_VERSION, version).putString(KEY_SHA256, sha).apply();
+            prefs().edit().putLong(KEY_ID, id).putString(KEY_VERSION, version)
+                    .putString(KEY_SHA256, sha).putString(KEY_URL, raw).apply();
             JSObject result = new JSObject();
             result.put("downloadId", id);
             call.resolve(result);
@@ -534,6 +544,8 @@ public class MusicUpdaterPlugin extends Plugin {
                 prefs().edit()
                         .putString(KEY_INSTALL_STATUS, "committing")
                         .putInt(KEY_INSTALL_SESSION, sessionId)
+                        .putString(KEY_INSTALL_VERSION, prefs().getString(KEY_VERSION, ""))
+                        .putString(KEY_INSTALL_SHA256, expected)
                         .putString(KEY_INSTALL_MESSAGE, "")
                         .remove(KEY_CONFIRMATION_URI)
                         .putBoolean(KEY_CONFIRMATION_LAUNCHED, false)
