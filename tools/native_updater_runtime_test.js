@@ -152,6 +152,22 @@ async function testPersistentSuccessDoesNotBlockUpdate() {
   await h.waitFor(() => h.completionDialog()?.open, "queued install completion notice after update dialog closes");
   assert.equal(h.dialogs.filter(dialog => dialog.open).length, 1, "completion notice must open only after the update dialog closes");
 }
+async function testUpdateDialogWaitsForExistingCompletionDialog() {
+  const h = makeHarness({
+    currentVersion: "194.12",
+    installStatus: { status: "success", version: "194.12" },
+    fetchImpl: async count => responseFor(release(count === 1 ? "194.12" : "194.17"))
+  });
+  h.ready();
+  await h.waitFor(() => h.completionDialog()?.open, "initial completion notice");
+  const result = await h.window.MusicUpdater.checkForUpdates();
+  assert.equal(result, "update_available");
+  assert.equal(h.completionDialog().open, true, "the existing completion dialog must remain the only modal until closed");
+  assert.equal(h.updateDialog()?.open || false, false, "the update dialog must be queued behind an existing completion dialog");
+  h.completionDialog().close();
+  await h.waitFor(() => h.updateDialog()?.open, "queued update dialog after completion notice closes");
+  assert.equal(h.dialogs.filter(dialog => dialog.open).length, 1, "the queued update dialog must open without modal overlap");
+}
 async function testStaleSuccessVersionDoesNotBlockUpdate() {
   const h = makeHarness({ currentVersion: "194.12", installStatus: { status: "success", version: "194.11" }, latestVersion: "194.17" });
   h.ready();
@@ -208,12 +224,13 @@ async function testManualFailureGivesFeedback() {
 }
 (async () => {
   await testPersistentSuccessDoesNotBlockUpdate();
+  await testUpdateDialogWaitsForExistingCompletionDialog();
   await testStaleSuccessVersionDoesNotBlockUpdate();
   await testLatestVersionStillShowsCompletionNotice();
   await testManualCheckQueuesAfterStartupFailure();
   await testManualCheckOverridesDeferredRelease();
   await testManualFailureGivesFeedback();
-  console.log("Native updater runtime tests passed: persisted success, stale success, modal sequencing, latest release, queued manual check, deferred override, and manual failure feedback.");
+  console.log("Native updater runtime tests passed: persisted success, stale success, bidirectional modal sequencing, latest release, queued manual check, deferred override, and manual failure feedback.");
 })().catch(error => {
   console.error(error);
   process.exitCode = 1;
