@@ -393,7 +393,7 @@ jobs:
           fi
           export CHANGED_FILES SUBJECTS
           python3 - <<'PY'
-          import os, re, subprocess
+          import os, re
           from pathlib import Path
           files = os.environ.get("CHANGED_FILES", "").splitlines()
           subjects = os.environ.get("SUBJECTS", "").splitlines()
