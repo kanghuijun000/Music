@@ -1597,7 +1597,7 @@ function setLyricsDiagnostics(entries,summary){
 // Japanese lyric pronunciation is an optional display layer.
 // It never edits lyricState, provider data, or the existing synced-lyric cache.
 const JAPANESE_PRONUNCIATION_CACHE_KEY="music_jp_pronunciation_cache_v1";
-const JAPANESE_PRONUNCIATION_VERSION="kuromoji-0.1.2-ko-v13-track-context";
+const JAPANESE_PRONUNCIATION_VERSION="kuromoji-0.1.2-ko-v14-aishiteru-context";
 const japanesePronunciationCache=new Map();
 let japanesePronunciationCacheLoaded=false;
 function hasJapaneseKana(value){return /[ぁ-ゖァ-ヺーｦ-ﾟ]/u.test(String(value||"").normalize("NFKC"));}
@@ -1751,6 +1751,29 @@ function convertJapaneseLyricLine(tokenizer,line){
  }
  const tokens=tokenizer.tokenize(source);
  if(!Array.isArray(tokens)||!tokens.length)return null;
+ // 愛してる is the fixed verb phrase "あいしてる". Kuromoji may
+ // analyze 愛 as イトシ (from 愛しい), which is wrong in this conjugated phrase.
+ // Merge the phrase across tokenizer boundaries before converting readings.
+ const readingTokens=[];
+ let tokenOffset=0;
+ for(let i=0;i<tokens.length;i++){
+  const token=tokens[i],surface=String(token.surface_form||"");
+  if(source.startsWith("愛してる",tokenOffset)){
+   let consumed=0;
+   while(i<tokens.length&&consumed<4){
+    const part=String(tokens[i]?.surface_form||"");
+    if(!part)break;
+    consumed+=part.length;
+    i++;
+   }
+   i--;
+   readingTokens.push({surface_form:"愛してる",reading:"アイシテル",pos:"動詞",pos_detail_1:""});
+   tokenOffset+=consumed;
+   continue;
+  }
+  readingTokens.push(token);
+  tokenOffset+=surface.length;
+ }
  const hasPersonCounter=/[一二三四五六七八九十]+人(?!称)/u.test(source);
  const personCounterReadings=Object.freeze({
   "一人":"ヒトリ","二人":"フタリ","三人":"サンニン","四人":"ヨニン",
@@ -1763,9 +1786,9 @@ function convertJapaneseLyricLine(tokenizer,line){
  const hasAsuReading=/眩しい\s*明日/u.test(source);
  const hasKimiReading=/君(?:が|は|と|を|に|の|も|だけ|まで|へ|さえ|って|でも|なら)/u.test(source);
  let readingSequence="";
- for(let tokenIndex=0;tokenIndex<tokens.length;tokenIndex++){
-  const token=tokens[tokenIndex],surface=String(token.surface_form||""),reading=String(token.reading||"");
-  const nextSurface=String(tokens[tokenIndex+1]?.surface_form||"");
+ for(let tokenIndex=0;tokenIndex<readingTokens.length;tokenIndex++){
+  const token=readingTokens[tokenIndex],surface=String(token.surface_form||""),reading=String(token.reading||"");
+  const nextSurface=String(readingTokens[tokenIndex+1]?.surface_form||"");
   if(!surface)continue;
   // Contextual lyric readings are applied to the complete lexical token,
   // independent of whether Kuromoji emits a compound or split tokens.
@@ -1773,7 +1796,7 @@ function convertJapaneseLyricLine(tokenizer,line){
    readingSequence+=surface==="今隣"?"イマトナリ":"イマ";
    continue;
   }
-  if(hasImaTonari&&surface==="隣"&&String(tokens[tokenIndex-1]?.surface_form||"")==="今"){
+  if(hasImaTonari&&surface==="隣"&&String(readingTokens[tokenIndex-1]?.surface_form||"")==="今"){
    readingSequence+="トナリ";
    continue;
   }

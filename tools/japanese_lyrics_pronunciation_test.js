@@ -41,6 +41,25 @@ assert.equal(context.convertJapaneseLyricLine(null,"そう"),"소오","Japanese 
 assert.equal(context.convertJapaneseLyricLine(null,"きょう"),"쿄오","Japanese よう long vowels must be rendered with a long o");
 assert.equal(context.convertJapaneseLyricLine(null,"夜に駆ける"),null,"Kanji must not be guessed without a dictionary");
 
+const aishiteruCombined={tokenize(){return [
+ {surface_form:"愛してる",reading:"イトシテル",pos:"動詞"},
+ {surface_form:"を",reading:"ヲ",pos:"助詞"},
+ {surface_form:"並べて",reading:"ナラベテ",pos:"動詞"},
+ {surface_form:"みて",reading:"ミテ",pos:"動詞"}
+];}};
+const aishiteruSplit={tokenize(){return [
+ {surface_form:"愛し",reading:"イトシ",pos:"動詞"},
+ {surface_form:"てる",reading:"テル",pos:"助動詞"},
+ {surface_form:"を",reading:"ヲ",pos:"助詞"},
+ {surface_form:"並べて",reading:"ナラベテ",pos:"動詞"},
+ {surface_form:"みて",reading:"ミテ",pos:"動詞"}
+];}};
+assert.equal(context.convertJapaneseLyricLine(aishiteruCombined,"愛してるを並べてみて"),"아이시테루오나라베테미테",
+ "愛してる must use the verb reading あいしてる, not the adjective-derived いとし reading");
+assert.equal(context.convertJapaneseLyricLine(aishiteruSplit,"愛してるを並べてみて"),"아이시테루오나라베테미테",
+ "愛してる reading override must work when Kuromoji splits the phrase");
+
+
 // YOASOBI 夜に駆ける: contextual readings must survive combined and split tokens.
 const yoruCombined={tokenize(){return [
  {surface_form:"二人",reading:"ニニン",pos:"名詞"},{surface_form:"今",reading:"コン",pos:"名詞"},
@@ -220,6 +239,7 @@ async function verifyRealKuromoji(){
   "the generic human-counter rule must render 一人 without a song-specific exception");
  console.log("YOASOBI_REAL_KUROMOJI_TOKENS",JSON.stringify(tokenizer.tokenize("二人今夜に駆け出していく").map(token=>({surface:token.surface_form,reading:token.reading,pos:token.pos}))));
  const cases=[
+  ["愛してるを並べてみて","아이시테루오나라베테미테"],
   ["雪が降る","유키가후루"],
   ["毎日","마이니치"],
   ["殆ど","호톤도"],
@@ -254,5 +274,5 @@ assert.ok(nativeWorkerSource.includes("./vendor/kuromoji.js")&&nativeWorkerSourc
  "native worker must keep its bundled Kuromoji assets ahead of CDN fallback");
 assert.ok(source.includes("lyricState.lines[i-1]?.text")&&source.includes("lyricState.lines[i+1]?.text"),
  "native timed lyrics must pass adjacent lyric context");
-assert.ok(source.includes("kuromoji-0.1.2-ko-v13-track-context"),
+assert.ok(source.includes("kuromoji-0.1.2-ko-v14-aishiteru-context"),
  "native pronunciation cache must invalidate isolated-line readings");
