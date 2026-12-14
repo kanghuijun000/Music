@@ -29,6 +29,6 @@ assert.match(source, /saveMusicPlaylists\(\);renderPlaylistDetail\(\)/, "The exi
 
 const css = fs.readFileSync("style.css", "utf8");
 assert.match(css, /html\[data-theme="light"\] \.developer-switch input:checked\+span\s*\{[\s\S]*?background:var\(--accent\)/, "The light-theme enabled admin switch must retain its accent color.");
-assert.match(css, /#settingsDialog > \.dialog-close-row\s*\{[\s\S]*?position:sticky/, "The settings close bar must remain sticky.");
+assert.match(css, /#settingsDialog > \.dialog-close-row\s*\{[\s\S]*?position:sticky;\s*top:0;/, "The settings close bar must remain pinned to the top edge.");
 
 console.log("PASS: playlist drag auto-scroll direction, smooth edge acceleration, speed limits, stop behavior, persistence path, and PR #90 styling.");
