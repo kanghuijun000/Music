@@ -79,6 +79,7 @@ jobs:
           node --check native-updater.js
           node tools/native_updater_test.js
           node tools/native_updater_runtime_test.js
+          node tools/native_permission_gate_test.js
           node tools/playlist_lyrics_metadata_test.js
           node tools/playlist_shuffle_test.js
           node tools/repeat_one_test.js
@@ -165,17 +166,7 @@ jobs:
           activity_files = list(Path("android/app/src/main").rglob("MainActivity.java"))
           if len(activity_files) != 1:
               raise SystemExit(f"Expected one generated MainActivity.java, found {len(activity_files)}")
-          activity_template = '''package __PACKAGE__;
-          import android.os.Bundle;
-          import com.getcapacitor.BridgeActivity;
-          public class MainActivity extends BridgeActivity {
-              @Override
-              public void onCreate(Bundle savedInstanceState) {
-                  registerPlugin(MusicUpdaterPlugin.class);
-                  super.onCreate(savedInstanceState);
-              }
-          }
-          '''
+          activity_template = Path("native/android/MainActivity.java").read_text()
           activity_files[0].write_text(activity_template.replace("__PACKAGE__", package))
           manifest = Path("android/app/src/main/AndroidManifest.xml")
           xml = manifest.read_text()
