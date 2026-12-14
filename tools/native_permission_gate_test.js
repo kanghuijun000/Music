@@ -31,3 +31,5 @@ assert.ok(
   "Notification permission must be handled before unknown-source installation permission."
 );
 console.log("Native first-launch permission gate checks passed.");
+
+// Keep this focused permission-gate regression test in the PR CI change set.
