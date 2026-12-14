@@ -858,7 +858,7 @@ html[data-theme="light"] .developer-switch input:checked+span:after{
 /* Keep the settings dialog close control visible while its content scrolls. */
 #settingsDialog > .dialog-close-row{
  position:sticky;
- top:-25px;
+ top:0;
  z-index:10;
  margin:-25px -25px 0;
  padding:14px 25px;
