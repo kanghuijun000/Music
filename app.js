@@ -1,6 +1,7 @@
 const API_BASE="https://www.googleapis.com/youtube/v3";
 const STORAGE_KEY="musiq_youtube_api_key_v1";
 const DEVELOPER_MODE_KEY="music_developer_mode_v1";
+const THEME_STORAGE_KEY="music_theme_preference_v1";
 const SONG_LYRIC_MANUAL_OFFSETS_KEY="music_song_lyric_manual_offsets_v1";
 const LYRIC_API="https://lrclib.net/api";
 const lyricState={lines:[],plain:"",lastIndex:-1,lastWordIndex:-1,wordSynced:false,loading:false};
@@ -1157,7 +1158,7 @@ function videoLyricCacheMatches(cached,video){
  return true;
 }
 
-const ids=["searchForm","searchInput","searchButton","coverImage","resultsTitle","resultCount","resultsList","messageState","playerFrame","nowTitle","nowChannel","connectionStatus","settingsButton","settingsDialog","apiKeyInput","apiKeyError","saveKeyButton","removeKeyButton","progressBar","currentTime","totalTime","playPauseButton","playbackState","repeatOneButton","lyricsView","lyricsStatus","lyricsDiagnostics","lyricsDiagnosticsContent","lyricsAttribution","auditStartButton","auditMarkButton","auditCopyButton","auditStatus","developerModeToggle","manualLyricOffsetInput","manualLyricOffsetApplyButton","manualLyricOffsetStatus"];
+const ids=["searchForm","searchInput","searchButton","coverImage","resultsTitle","resultCount","resultsList","messageState","playerFrame","nowTitle","nowChannel","connectionStatus","settingsButton","settingsDialog","apiKeyInput","apiKeyError","saveKeyButton","removeKeyButton","progressBar","currentTime","totalTime","playPauseButton","playbackState","repeatOneButton","lyricsView","lyricsStatus","lyricsDiagnostics","lyricsDiagnosticsContent","lyricsAttribution","auditStartButton","auditMarkButton","auditCopyButton","auditStatus","developerModeToggle","themeDarkRadio","themeLightRadio","manualLyricOffsetInput","manualLyricOffsetApplyButton","manualLyricOffsetStatus"];
 const el=Object.fromEntries(ids.map(id=>[id,document.getElementById(id)]));
 const REPEAT_ONE_STORAGE_KEY="music_repeat_one_v1";
 let repeatOneEnabled=localStorage.getItem(REPEAT_ONE_STORAGE_KEY)==="1";
@@ -1165,6 +1166,16 @@ let apiKey=localStorage.getItem(STORAGE_KEY)||"",currentVideoId="",lastResults=[
 let currentIdentifiedTrack=null,currentLyricsTrack=null,currentVideoMetadata=null;
 
 function isDeveloperModeEnabled(){try{return localStorage.getItem(DEVELOPER_MODE_KEY)==="1";}catch(_){return false;}}
+function getSavedTheme(){try{return localStorage.getItem(THEME_STORAGE_KEY)==="light"?"light":"dark";}catch(_){return "dark";}}
+function setTheme(theme,persist=true){
+ const selected=theme==="light"?"light":"dark";
+ document.documentElement.dataset.theme=selected;
+ if(el.themeDarkRadio)el.themeDarkRadio.checked=selected==="dark";
+ if(el.themeLightRadio)el.themeLightRadio.checked=selected==="light";
+ const themeColor=document.querySelector('meta[name="theme-color"]');
+ if(themeColor)themeColor.setAttribute("content",selected==="light"?"#f4f5f7":"#09090c");
+ if(persist){try{localStorage.setItem(THEME_STORAGE_KEY,selected);}catch(_){}}
+}
 function setDeveloperMode(enabled){
  const active=Boolean(enabled);
  document.body.classList.toggle("developer-mode",active);
@@ -3582,6 +3593,9 @@ el.saveKeyButton.addEventListener("click",()=>{const value=el.apiKeyInput.value.
 el.removeKeyButton.addEventListener("click",()=>{apiKey="";localStorage.removeItem(STORAGE_KEY);el.apiKeyInput.value="";updateConnectionStatus();el.settingsDialog.close();showToast("저장된 API 키를 삭제했어요.");});
 el.settingsDialog.addEventListener("click",event=>{if(event.target===el.settingsDialog)el.settingsDialog.close();});
 el.developerModeToggle?.addEventListener("change",()=>setDeveloperMode(el.developerModeToggle.checked));
+el.themeDarkRadio?.addEventListener("change",()=>{if(el.themeDarkRadio.checked)setTheme("dark");});
+el.themeLightRadio?.addEventListener("change",()=>{if(el.themeLightRadio.checked)setTheme("light");});
+setTheme(getSavedTheme(),false);
 el.manualLyricOffsetApplyButton?.addEventListener("click",applySongManualLyricOffset);
 setDeveloperMode(isDeveloperModeEnabled());
 el.playPauseButton.addEventListener("click",()=>{if(!ytPlayer)return;if(ytPlayer.getPlayerState()===YT.PlayerState.PLAYING)ytPlayer.pauseVideo();else ytPlayer.playVideo();});

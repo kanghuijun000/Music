@@ -388,3 +388,196 @@ dialog[open]{
 .system-setting-row{margin-top:18px;padding:17px 0 0;border-top:1px solid var(--line)}
 .system-setting-row .primary-button{min-width:112px;min-height:42px;white-space:normal}
 @media(max-width:520px){.settings-tabs{margin:15px 0 18px}.settings-tab{font-size:11px}.system-setting-row{align-items:center}}
+
+
+/* Light theme: a carefully tuned companion palette. The original dark theme remains untouched. */
+html[data-theme="light"]{
+ color-scheme:light;
+ --bg:#f4f5f7;
+ --panel:#ffffff;
+ --line:rgba(31,36,46,.11);
+ --muted:#707783;
+ --text:#242630;
+ --accent:#d92f53;
+ --accent2:#ec4968;
+}
+html[data-theme="light"]{background:var(--bg)}
+html[data-theme="light"] body{
+ background:radial-gradient(ellipse at 50% -22%,rgba(217,47,83,.075),transparent 42%),var(--bg);
+ color:var(--text);
+}
+html[data-theme="light"] .topbar{border-color:var(--line)}
+html[data-theme="light"] .brand{color:var(--text)}
+html[data-theme="light"] .icon-button{
+ background:#fff;border-color:#e5e7ec;color:#4c515c;box-shadow:0 2px 8px rgba(25,30,40,.04);
+}
+html[data-theme="light"] .search-form{
+ background:#fff;border-color:#e1e4e9;box-shadow:0 12px 34px rgba(32,38,48,.07);
+}
+html[data-theme="light"] .search-form>svg{color:#858b96}
+html[data-theme="light"] .search-form input{color:var(--text)}
+html[data-theme="light"] .search-form input::placeholder{color:#9298a2}
+html[data-theme="light"] .quick-searches{color:#747b86}
+html[data-theme="light"] .quick-searches button{background:#fff;color:#626975;border-color:#e2e5e9}
+html[data-theme="light"] .results-panel,
+html[data-theme="light"] .player-panel{
+ background:#fff;border-color:#e6e8ed;box-shadow:0 10px 34px rgba(30,36,46,.045);
+}
+html[data-theme="light"] .message-state h3,
+html[data-theme="light"] .section-heading h2,
+html[data-theme="light"] .now-title,
+html[data-theme="light"] .track-title{color:var(--text)}
+html[data-theme="light"] .empty-art{
+ background:radial-gradient(circle,#ffe8ed,#fff1f4 66%,#fff);border-color:#f5d5dd;
+}
+html[data-theme="light"] .disc{background:repeating-radial-gradient(circle,#f8dfe5 0 2px,#eac4cf 3px 4px);border-color:#e8b7c4}
+html[data-theme="light"] .disc-hole{background:var(--accent);border-color:#f9e3e8}
+html[data-theme="light"] .track{background:#fff}
+html[data-theme="light"] .track:hover{background:#fafbfc;border-color:#e5e7ec}
+html[data-theme="light"] .track.active{background:#fff1f4;border-color:#f0bdca}
+html[data-theme="light"] .track-thumb{background:#eceef2}
+html[data-theme="light"] .play-track{background:#f7f8fa;color:#555b66;border-color:#e4e6eb}
+html[data-theme="light"] .track.active .play-track{background:var(--accent);color:#fff}
+html[data-theme="light"] .player-placeholder{color:#747b86}
+html[data-theme="light"] .placeholder-disc{background:repeating-radial-gradient(circle,#e4e6ea 0 3px,#f5f6f8 4px 5px);border-color:#dfe2e7}
+html[data-theme="light"] .placeholder-disc span{border-color:#f7dce3}
+html[data-theme="light"] .player-note{color:#737a85}
+html[data-theme="light"] .player-note svg{color:#747b86}
+html[data-theme="light"] .progress-row{color:#737985}
+html[data-theme="light"] .control-buttons .repeat-one-button{background:#f7f8fa;color:#5e6570;border-color:#e1e4e9}
+html[data-theme="light"] .control-buttons .repeat-one-button.is-active{background:#fff0f3;color:var(--accent);border-color:#efb9c7}
+html[data-theme="light"] .lyrics-card{
+ background:radial-gradient(ellipse at 50% 0%,#fff0f3,transparent 64%),#fff;
+ border-color:#e8e9ee;
+}
+html[data-theme="light"] .lyrics-card-head{color:#737985}
+html[data-theme="light"] .lyrics-placeholder{color:#777e89}
+html[data-theme="light"] .lyric-line{color:#8a909a}
+html[data-theme="light"] .lyric-line.past{color:#a0a5ad}
+html[data-theme="light"] .lyric-line.current{color:#c9274b;text-shadow:0 2px 14px rgba(217,47,83,.12)}
+html[data-theme="light"] .lyric-line.plain{color:#555c67}
+html[data-theme="light"] .lyric-word.active{color:#b92345;text-shadow:0 1px 8px rgba(217,47,83,.22)}
+html[data-theme="light"] .lyric-word.upcoming{color:#777e89}
+html[data-theme="light"] .lyric-line.current .lyric-pronunciation{color:#8e2944}
+html[data-theme="light"] .cover-art .lyrics-card{
+ background:rgba(250,250,252,.91);backdrop-filter:blur(13px);-webkit-backdrop-filter:blur(13px);
+}
+html[data-theme="light"] .cover-art .lyrics-card-head{color:#5f6570;text-shadow:none}
+html[data-theme="light"] .cover-art .lyrics-card-head span:last-child{color:#a92748}
+html[data-theme="light"] .cover-art .lyrics-placeholder{color:#414752;text-shadow:none}
+html[data-theme="light"] .cover-art .lyric-line{color:#737985;text-shadow:none}
+html[data-theme="light"] .cover-art .lyric-line.past{color:#8e949e}
+html[data-theme="light"] .cover-art .lyric-line.current{color:#b92345;text-shadow:none}
+html[data-theme="light"] .cover-art .lyric-line.current .lyric-pronunciation{color:#8e2944;text-shadow:none}
+html[data-theme="light"] .recent-searches{
+ background:#fff;border-color:#e3e6eb;box-shadow:0 18px 42px rgba(30,36,46,.14);
+}
+html[data-theme="light"] .recent-heading{color:#555d68}
+html[data-theme="light"] .recent-query{color:#303540}
+html[data-theme="light"] .recent-clock,
+html[data-theme="light"] .recent-remove{color:#7a818c}
+html[data-theme="light"] .recent-row:hover{background:#f5f6f8}
+html[data-theme="light"] .bottom-nav{
+ background:rgba(255,255,255,.94);border-color:#e5e7ec;box-shadow:0 -5px 22px rgba(30,36,46,.055);
+}
+html[data-theme="light"] .bottom-nav-item{color:#777e89}
+html[data-theme="light"] .bottom-nav-item.active{background:#fff0f3;color:#c9274b}
+html[data-theme="light"] footer{color:#747b86;border-color:#e5e7ec}
+html[data-theme="light"] .footer-brand{color:#4c525d}
+html[data-theme="light"] footer a{color:#656d78}
+html[data-theme="light"] .playlist-card,
+html[data-theme="light"] .playlist-song{
+ background:#fff;border-color:#e5e7ec;box-shadow:0 5px 18px rgba(30,36,46,.035);
+}
+html[data-theme="light"] .playlist-card-play{background:#fff3f5;color:#c9274b;border-color:#f1c4ce}
+html[data-theme="light"] .playlist-empty{color:#747b86}
+html[data-theme="light"] .playlist-empty h3{color:var(--text)}
+html[data-theme="light"] .playlist-empty-icon{background:#fff0f3;color:#c9274b}
+html[data-theme="light"] .playlist-back-button,
+html[data-theme="light"] .playlist-menu-button{color:#c9274b}
+html[data-theme="light"] .playlist-delete-button{color:#737985}
+html[data-theme="light"] .playlist-stop-button{background:#fff6f7;color:#b34b61;border-color:#f0d6dc}
+html[data-theme="light"] .playlist-shuffle-button{background:#f5f8ef;color:#668b34;border-color:#dce8cb}
+html[data-theme="light"] .playlist-song-thumb,
+html[data-theme="light"] .playlist-search-result img{background:#eceef2}
+html[data-theme="light"] .playlist-song-tools button,
+html[data-theme="light"] .playlist-song-remove{color:#737985}
+html[data-theme="light"] .playlist-song.is-playing{background:#fff2f5;border-color:#efbdca}
+html[data-theme="light"] .playlist-create-dialog,
+html[data-theme="light"] .playlist-search-dialog,
+html[data-theme="light"] .settings-dialog{
+ background:#fff;color:var(--text);border-color:#e4e6eb;box-shadow:0 24px 80px rgba(25,30,40,.18);
+}
+html[data-theme="light"] .settings-dialog::backdrop,
+html[data-theme="light"] .playlist-create-dialog::backdrop,
+html[data-theme="light"] .playlist-search-dialog::backdrop{background:rgba(31,36,46,.34)}
+html[data-theme="light"] .api-key-input,
+html[data-theme="light"] .playlist-create-dialog input,
+html[data-theme="light"] .playlist-search-form input,
+html[data-theme="light"] .song-manual-offset-controls input{
+ background:#f8f9fb;color:var(--text);border-color:#e1e4e9;
+}
+html[data-theme="light"] .settings-tabs{background:#f2f3f6;border-color:#e2e5e9}
+html[data-theme="light"] .settings-tab{color:#737985}
+html[data-theme="light"] .settings-tab.active{background:#fff0f3;color:#c9274b;box-shadow:inset 0 0 0 1px #f0c3ce}
+html[data-theme="light"] .settings-description,
+html[data-theme="light"] .key-help p,
+html[data-theme="light"] .privacy-note{color:#737985}
+html[data-theme="light"] .text-button{color:#626975}
+html[data-theme="light"] .settings-icon{background:#fff0f3;color:#c9274b}
+html[data-theme="light"] .api-guide-open{color:#bd294a}
+html[data-theme="light"] .api-guide-step,
+html[data-theme="light"] .api-guide-notice{background:#f8f9fb;border-color:#e5e7ec;color:#343a45}
+html[data-theme="light"] .api-guide-step p,
+html[data-theme="light"] .api-guide-notice p{color:#626975}
+html[data-theme="light"] .api-origin-copy button{background:#f1f3f6;color:#424955}
+html[data-theme="light"] .developer-mode-setting{border-color:#e5e7ec}
+html[data-theme="light"] .developer-switch span{background:#e3e6eb;border-color:#d4d8df}
+html[data-theme="light"] .developer-switch span:after{background:#fff}
+html[data-theme="light"] .developer-switch input:checked+span:after{background:#fff}
+html[data-theme="light"] .playback-audit,
+html[data-theme="light"] .lyrics-diagnostics,
+html[data-theme="light"] .song-manual-offset{
+ background:#f8f9fb;color:#454c57;border-color:#e3e6eb;
+}
+html[data-theme="light"] .playback-audit-actions button{background:#fff;color:#424955;border-color:#e0e3e8}
+html[data-theme="light"] .playback-audit-actions button:first-child{background:var(--accent);color:#fff;border-color:var(--accent)}
+html[data-theme="light"] .diagnostic-summary,
+html[data-theme="light"] .diagnostic-row,
+html[data-theme="light"] .lyrics-diagnostics pre{color:#535b67}
+html[data-theme="light"] .diagnostic-code{background:#fff0f3;border-color:#f0c3ce;color:#bd294a}
+html[data-theme="light"] .audit-note,
+html[data-theme="light"] #auditStatus,
+html[data-theme="light"] .song-manual-offset>small{color:#6f7782}
+html[data-theme="light"] .song-manual-offset-controls button{color:#fff}
+html[data-theme="light"] .toast{background:#282c35;color:#fff;border-color:#3a404b}
+html[data-theme="light"] .theme-setting-section{border-color:#e5e7ec}
+html[data-theme="light"] .theme-setting-note{color:#737985}
+
+/* Theme selection and side-by-side miniature previews in System settings. */
+.theme-setting-heading strong{display:block;font-size:12px}
+.theme-setting-heading p{margin:5px 0 0;color:var(--muted);font-size:10px;line-height:1.6}
+.theme-choice-list{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin-top:14px}
+.theme-choice{display:flex;align-items:center;gap:8px;min-height:42px;padding:0 11px;border:1px solid var(--line);border-radius:10px;background:var(--panel);color:var(--text);font-size:11px;font-weight:700;cursor:pointer}
+.theme-choice input{width:16px;height:16px;margin:0;accent-color:var(--accent)}
+.theme-choice:has(input:checked){border-color:var(--accent);background:color-mix(in srgb,var(--accent) 8%,var(--panel))}
+.theme-preview-grid{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin-top:13px}
+.theme-preview{min-width:0;overflow:hidden;padding:11px;border:1px solid;border-radius:12px;font-family:inherit}
+.theme-preview-dark{background:#17181f;border-color:#30323b;color:#f4f5f8}
+.theme-preview-light{background:#f4f5f7;border-color:#e3e5e9;color:#242630}
+.theme-preview-top{display:flex;align-items:center;justify-content:space-between;gap:4px}
+.theme-preview-brand{display:flex;align-items:center;gap:5px;font-size:10px;font-weight:800;letter-spacing:.5px}
+.theme-preview-brand i{width:16px;height:16px;display:grid;place-items:center;border-radius:5px;background:linear-gradient(145deg,#ff536f,#e91e48);color:#fff;font-size:10px;font-style:normal}
+.theme-preview-status{font-size:6px;letter-spacing:.7px;opacity:.65}
+.theme-preview-heading{margin-top:13px;font-size:12px;font-weight:800;letter-spacing:-.3px}
+.theme-preview-subtitle{font-size:8px;opacity:.65}
+.theme-preview-song{display:flex;align-items:center;gap:7px;margin-top:11px;padding:7px;border:1px solid rgba(128,128,128,.2);border-radius:8px}
+.theme-preview-disc{width:24px;height:24px;display:grid;place-items:center;border-radius:7px;background:#fa2d55;color:#fff;font-size:12px}
+.theme-preview-song b,.theme-preview-song small{display:block;font-size:7px;line-height:1.5}
+.theme-preview-song small{opacity:.65}
+.theme-preview-lyrics{display:flex;flex-direction:column;gap:5px;margin-top:8px;padding:8px;border-radius:8px;background:rgba(128,128,128,.09)}
+.theme-preview-lyrics small{font-size:6px;letter-spacing:.7px;opacity:.6}
+.theme-preview-lyrics b{font-size:8px;color:#fa2d55}
+.theme-preview-lyrics span{font-size:7px;opacity:.62}
+.theme-setting-note{margin:10px 0 0;color:var(--muted);font-size:9px;line-height:1.6}
+@media(max-width:380px){.theme-preview-grid{gap:6px}.theme-preview{padding:8px}.theme-preview-song{padding:5px}}
