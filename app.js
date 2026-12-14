@@ -1392,7 +1392,7 @@ function updateConnectionStatus(){const ready=Boolean(apiKey);el.connectionStatu
 function showToast(message){let toast=document.querySelector(".toast");if(!toast){toast=document.createElement("div");toast.className="toast";toast.setAttribute("role","status");document.body.appendChild(toast);}toast.textContent=message;toast.classList.add("show");clearTimeout(toastTimer);toastTimer=setTimeout(()=>toast.classList.remove("show"),2600);}
 function setApiKeyError(message=""){const text=typeof message==="string"?message:"";el.apiKeyError.textContent=text;el.apiKeyError.hidden=!text;el.apiKeyInput.setAttribute("aria-invalid",text?"true":"false");}
 function getApiKeyProblemMessage(error){if(!error?.apiKeyProblem)return "";const message=String(error?.message||"");if(/keyInvalid|keyExpired/i.test(message))return "잘못된 API 키입니다.";if(/accessNotConfigured/i.test(message))return "YouTube Data API v3가 활성화되어 있지 않습니다. Google Cloud에서 API를 사용 설정해 주세요.";if(/referer|referrer|API_KEY_HTTP_REFERRER_BLOCKED/i.test(message))return "이 API 키에는 현재 Music 사이트 주소가 허용되지 않았습니다. Google Cloud의 웹사이트 제한에 https://kanghuijun000.github.io/* 를 추가해 주세요.";return "YouTube API 키를 확인해 주세요."; }
-function openSettings(errorMessage=""){el.apiKeyInput.value=apiKey;setApiKeyError(typeof errorMessage==="string"?errorMessage:"");if(!el.settingsDialog.open)el.settingsDialog.showModal();}
+function openSettings(errorMessage=""){setSettingsTab("connection");el.apiKeyInput.value=apiKey;setApiKeyError(typeof errorMessage==="string"?errorMessage:"");if(!el.settingsDialog.open)el.settingsDialog.showModal();}
 function setLoading(loading){el.searchButton.disabled=loading;el.searchButton.innerHTML=loading?'<span>검색 중…</span>':'<span>검색</span><svg viewBox="0 0 24 24"><path d="M5 12h14m-6-6 6 6-6 6"/></svg>';}
 function showMessage(title,description,kind="empty"){el.resultsList.replaceChildren();el.messageState.hidden=false;el.messageState.replaceChildren();const heading=document.createElement("h3"),paragraph=document.createElement("p"),art=document.createElement("div");heading.textContent=title;paragraph.textContent=description;art.className="empty-art";art.innerHTML=kind==="empty"?'<span class="disc"></span><span class="disc-hole"></span><span class="note">♪</span>':'<span class="note">!</span>';el.messageState.append(art,heading,paragraph);}
 function formatTime(seconds){if(!Number.isFinite(seconds)||seconds<0)return"0:00";const n=Math.floor(seconds);return Math.floor(n/60)+":"+String(n%60).padStart(2,"0");}
@@ -3553,7 +3553,18 @@ el.searchInput.addEventListener("keydown",event=>{if(event.key==="Escape"){hideR
 document.addEventListener("click",event=>{if(!event.target.closest(".search-area"))hideRecentSearches();});
 renderRecentSearches();
 document.querySelectorAll("[data-query]").forEach(button=>button.addEventListener("click",()=>{el.searchInput.value=button.dataset.query;searchMusic(button.dataset.query);}));
-el.settingsButton.addEventListener("click",()=>openSettings());
+el.settingsButton.addEventListener("click",()=>{setSettingsTab("connection");openSettings();});
+ function setSettingsTab(tab){
+  const connection=tab!=="system";
+  const connectionButton=document.getElementById("connectionSettingsTabButton"),systemButton=document.getElementById("systemSettingsTabButton");
+  const connectionPanel=document.getElementById("connectionSettingsPanel"),systemPanel=document.getElementById("systemSettingsPanel");
+  if(!connectionButton||!systemButton||!connectionPanel||!systemPanel)return;
+  connectionPanel.hidden=!connection;systemPanel.hidden=connection;
+  connectionButton.classList.toggle("active",connection);systemButton.classList.toggle("active",!connection);
+  connectionButton.setAttribute("aria-selected",connection?"true":"false");systemButton.setAttribute("aria-selected",connection?"false":"true");
+ }
+ document.getElementById("connectionSettingsTabButton")?.addEventListener("click",()=>setSettingsTab("connection"));
+ document.getElementById("systemSettingsTabButton")?.addEventListener("click",()=>setSettingsTab("system"));
 const apiGuideDialog=document.getElementById("apiGuideDialog");
 document.getElementById("apiGuideOpenButton").addEventListener("click",()=>apiGuideDialog.showModal());
 document.getElementById("copyApiOriginButton").addEventListener("click",async()=>{
@@ -3563,7 +3574,7 @@ document.getElementById("copyApiOriginButton").addEventListener("click",async()=
  setTimeout(()=>{button.textContent="주소 복사";},1800);
 });
 document.getElementById("apiGuideFinishButton").addEventListener("click",()=>{
- apiGuideDialog.close();el.settingsDialog.showModal();el.apiKeyInput.focus();
+ apiGuideDialog.close();setSettingsTab("connection");el.settingsDialog.showModal();el.apiKeyInput.focus();
 });
 apiGuideDialog.addEventListener("click",event=>{if(event.target===apiGuideDialog)apiGuideDialog.close();});
 el.apiKeyInput.addEventListener("input",()=>{if(el.apiKeyInput.value.trim())setApiKeyError("");});

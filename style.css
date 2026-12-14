@@ -378,3 +378,13 @@ dialog[open]{
  overscroll-behavior:contain;
  -webkit-overflow-scrolling:touch;
 }
+
+/* Settings are separated into connection and system tabs without changing stored settings. */
+.settings-tabs{display:flex;gap:8px;margin:18px 0 20px;padding:4px;border:1px solid var(--line);border-radius:12px;background:#0d0f16}
+.settings-tab{flex:1;min-height:40px;border:0;border-radius:9px;background:transparent;color:var(--muted);font-size:12px;font-weight:750}
+.settings-tab.active{background:#fa2d551a;color:#ff7189;box-shadow:inset 0 0 0 1px #fa2d5540}
+.settings-tab-panel[hidden]{display:none!important}
+.settings-tab-panel .settings-icon{margin-top:0}
+.system-setting-row{margin-top:18px;padding:17px 0 0;border-top:1px solid var(--line)}
+.system-setting-row .primary-button{min-width:112px;min-height:42px;white-space:normal}
+@media(max-width:520px){.settings-tabs{margin:15px 0 18px}.settings-tab{font-size:11px}.system-setting-row{align-items:center}}
