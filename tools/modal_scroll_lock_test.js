@@ -1,0 +1,16 @@
+"use strict";
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const css = fs.readFileSync("style.css", "utf8");
+const updater = fs.readFileSync("native-updater.js", "utf8");
+const app = fs.readFileSync("app.js", "utf8");
+assert.match(css, /html:has\(dialog\[open\]\)/, "open dialogs must lock document scrolling");
+assert.match(css, /body:has\(dialog\[open\]\)/, "open dialogs must lock body scrolling");
+assert.match(css, /overscroll-behavior:none!important/, "background scroll chaining must be disabled");
+assert.match(css, /dialog\[open\][\s\S]*?overscroll-behavior:contain/, "dialog content must retain contained scrolling");
+assert.match(updater, /dialog\.showModal\(\)/, "update prompt must use the modal top layer");
+assert.match(updater, /completionDialog\.showModal\(\)/, "completion notice must use the modal top layer");
+assert.match(app, /settingsDialog\.showModal\(\)/, "settings prompt must use the modal top layer");
+assert.match(app, /apiGuideDialog\.showModal\(\)/, "settings guide must use the modal top layer");
+assert.match(app, /playlistEl\.searchDialog\.showModal\(\)/, "playlist search dialog must use the modal top layer");
+console.log("Modal scroll-lock regression checks passed.");

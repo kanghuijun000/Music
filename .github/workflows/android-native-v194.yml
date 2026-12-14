@@ -77,6 +77,7 @@ jobs:
         run: |
           node --check app.js
           node --check native-updater.js
+          node tools/modal_scroll_lock_test.js
           node tools/native_updater_test.js
           node tools/native_updater_runtime_test.js
           node tools/native_permission_gate_test.js

@@ -367,3 +367,14 @@ body.developer-mode .developer-only[hidden]{display:none!important}
 .lyric-line.current .lyric-pronunciation{font-size:.62em;font-weight:650;color:#d8f0b8}
 .lyric-line.past .lyric-pronunciation{font-size:.72em;opacity:.68}
 .cover-art .lyric-line.current .lyric-pronunciation{color:#e4f6d0;text-shadow:0 1px 5px #0009}
+
+/* v194 modal behavior: lock the page behind every open dialog while keeping the dialog itself scrollable. */
+html:has(dialog[open]),
+body:has(dialog[open]){
+ overflow:hidden!important;
+ overscroll-behavior:none!important;
+}
+dialog[open]{
+ overscroll-behavior:contain;
+ -webkit-overflow-scrolling:touch;
+}
