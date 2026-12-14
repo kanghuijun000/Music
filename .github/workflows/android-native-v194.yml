@@ -262,7 +262,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          if [[ "$GITHUB_EVENT_NAME" == "push" && "$GITHUB_REF" == "refs/heads/fix/native-contextual-pronunciation-v194" ]]; then
+          if [[ ("$GITHUB_EVENT_NAME" == "push" && "$GITHUB_REF" == "refs/heads/fix/native-contextual-pronunciation-v194") || ("$GITHUB_EVENT_NAME" == "pull_request" && "$GITHUB_BASE_REF" == "fix/native-contextual-pronunciation-v194") ]]; then
             existing_patches="$(gh api --paginate "repos/${GITHUB_REPOSITORY}/git/matching-refs/tags/v194." --jq '.[].ref | select(test("^refs/tags/v194\\.[0-9]+$")) | sub("^refs/tags/v194\\."; "")')"
             latest_patch="$(printf '%s\n' "$existing_patches" | sort -n | tail -1)"
             latest_patch="${latest_patch:-8}"
