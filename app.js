@@ -3554,6 +3554,17 @@ document.addEventListener("click",event=>{if(!event.target.closest(".search-area
 renderRecentSearches();
 document.querySelectorAll("[data-query]").forEach(button=>button.addEventListener("click",()=>{el.searchInput.value=button.dataset.query;searchMusic(button.dataset.query);}));
 el.settingsButton.addEventListener("click",()=>openSettings());
+ function setSettingsTab(tab){
+  const connection=tab!=="system";
+  const connectionButton=document.getElementById("connectionSettingsTabButton"),systemButton=document.getElementById("systemSettingsTabButton");
+  const connectionPanel=document.getElementById("connectionSettingsPanel"),systemPanel=document.getElementById("systemSettingsPanel");
+  if(!connectionButton||!systemButton||!connectionPanel||!systemPanel)return;
+  connectionPanel.hidden=!connection;systemPanel.hidden=connection;
+  connectionButton.classList.toggle("active",connection);systemButton.classList.toggle("active",!connection);
+  connectionButton.setAttribute("aria-selected",connection?"true":"false");systemButton.setAttribute("aria-selected",connection?"false":"true");
+ }
+ document.getElementById("connectionSettingsTabButton")?.addEventListener("click",()=>setSettingsTab("connection"));
+ document.getElementById("systemSettingsTabButton")?.addEventListener("click",()=>setSettingsTab("system"));
 const apiGuideDialog=document.getElementById("apiGuideDialog");
 document.getElementById("apiGuideOpenButton").addEventListener("click",()=>apiGuideDialog.showModal());
 document.getElementById("copyApiOriginButton").addEventListener("click",async()=>{
@@ -3563,7 +3574,7 @@ document.getElementById("copyApiOriginButton").addEventListener("click",async()=
  setTimeout(()=>{button.textContent="주소 복사";},1800);
 });
 document.getElementById("apiGuideFinishButton").addEventListener("click",()=>{
- apiGuideDialog.close();el.settingsDialog.showModal();el.apiKeyInput.focus();
+ apiGuideDialog.close();setSettingsTab("connection");el.settingsDialog.showModal();el.apiKeyInput.focus();
 });
 apiGuideDialog.addEventListener("click",event=>{if(event.target===apiGuideDialog)apiGuideDialog.close();});
 el.apiKeyInput.addEventListener("input",()=>{if(el.apiKeyInput.value.trim())setApiKeyError("");});
