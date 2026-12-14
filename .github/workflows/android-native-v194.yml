@@ -3,16 +3,30 @@ name: Music v194 Android APK
 
 on:
   workflow_dispatch:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+    branches:
+      - fix/native-contextual-pronunciation-v194
   push:
     branches:
       - native-v194
+      - fix/native-contextual-pronunciation-v194
+      - fix/updater-device-diagnostics
+      - feature/native-auto-update-v194
+      - feature/native-auto-update-v194-retry
+    tags:
+      - 'v*'
     paths:
       - 'app.js'
+      - 'native-updater.js'
+      - 'native/android/**'
       - 'japanese-pronunciation-worker.js'
       - 'tools/japanese_lyrics_pronunciation_test.js'
       - 'tools/playlist_lyrics_metadata_test.js'
       - 'tools/playlist_shuffle_test.js'
       - 'tools/repeat_one_test.js'
+      - 'tools/native_updater_test.js'
+      - 'tools/native_updater_runtime_test.js'
       - 'index.html'
       - 'style.css'
       - 'manifest.json'
@@ -24,7 +38,7 @@ on:
       - '.github/workflows/android-native-v194.yml'
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   build-android:
@@ -38,7 +52,8 @@ jobs:
       - name: Check out v194 branch only
         uses: actions/checkout@v4
         with:
-          ref: native-v194
+          ref: ${{ github.ref }}
+          fetch-depth: 0
 
       - name: Validate signing secrets
         shell: bash
@@ -61,6 +76,11 @@ jobs:
       - name: Validate playlist lyric metadata preservation
         run: |
           node --check app.js
+          node --check native-updater.js
+          node tools/modal_scroll_lock_test.js
+          node tools/native_updater_test.js
+          node tools/native_updater_runtime_test.js
+          node tools/native_permission_gate_test.js
           node tools/playlist_lyrics_metadata_test.js
           node tools/playlist_shuffle_test.js
           node tools/repeat_one_test.js
@@ -83,7 +103,7 @@ jobs:
       - name: Stage the current Music web app and local Japanese dictionary
         run: |
           mkdir -p www/icons www/vendor/kuromoji-dict
-          cp index.html app.js style.css manifest.json sw.js install.html japanese-pronunciation-worker.js www/
+          cp index.html app.js native-updater.js style.css manifest.json sw.js install.html japanese-pronunciation-worker.js www/
           cp icons/* www/icons/
           cp node_modules/kuromoji/build/kuromoji.js www/vendor/kuromoji.js
           python3 - <<'PY'
@@ -128,8 +148,56 @@ jobs:
       - name: Generate Android project
         run: npx cap add android
 
+      - name: Add native update installer bridge
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import json
+          config = json.loads(Path("capacitor.config.json").read_text())
+          package = config["appId"]
+          package_path = Path("android/app/src/main/java") / Path(*package.split("."))
+          package_path.mkdir(parents=True, exist_ok=True)
+          source = Path("native/android/MusicUpdaterPlugin.java").read_text()
+          (package_path / "MusicUpdaterPlugin.java").write_text(source.replace("__PACKAGE__", package))
+          receiver_source = Path("native/android/MusicInstallStatusReceiver.java").read_text()
+          (package_path / "MusicInstallStatusReceiver.java").write_text(receiver_source.replace("__PACKAGE__", package))
+          confirmation_source = Path("native/android/MusicInstallConfirmationActivity.java").read_text()
+          (package_path / "MusicInstallConfirmationActivity.java").write_text(confirmation_source.replace("__PACKAGE__", package))
+          activity_files = list(Path("android/app/src/main").rglob("MainActivity.java"))
+          if len(activity_files) != 1:
+              raise SystemExit(f"Expected one generated MainActivity.java, found {len(activity_files)}")
+          activity_template = Path("native/android/MainActivity.java").read_text()
+          activity_files[0].write_text(activity_template.replace("__PACKAGE__", package))
+          manifest = Path("android/app/src/main/AndroidManifest.xml")
+          xml = manifest.read_text()
+          permission = '<uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />'
+          if permission not in xml:
+              xml = xml.replace("<application", permission + "\n    <application", 1)
+          notification_permission = '<uses-permission android:name="android.permission.POST_NOTIFICATIONS" />'
+          if notification_permission not in xml:
+              xml = xml.replace("<application", notification_permission + "\n    <application", 1)
+          receiver = '<receiver android:name="' + package + '.MusicInstallStatusReceiver" android:enabled="true" android:exported="false" />'
+          if "MusicInstallStatusReceiver" not in xml:
+              xml = xml.replace("</application>", receiver + "\n    </application>", 1)
+          confirmation_activity = f'''<activity
+              android:name="{package}.MusicInstallConfirmationActivity"
+              android:enabled="true"
+              android:exported="false"
+              android:excludeFromRecents="true"
+              android:noHistory="true"
+              android:theme="@android:style/Theme.Translucent.NoTitleBar" />'''
+          if "MusicInstallConfirmationActivity" not in xml:
+              xml = xml.replace("</application>", confirmation_activity + "\n    </application>", 1)
+          manifest.write_text(xml)
+          print("Registered MusicUpdater plugin, status receiver, and notification confirmation activity")
+          PY
+
       - name: Synchronize bundled web assets
-        run: npx cap sync android
+        run: |
+          npx cap sync android
+          cmp native-updater.js android/app/src/main/assets/public/native-updater.js
+          grep -F '<script src="native-updater.js" defer></script>' android/app/src/main/assets/public/index.html
 
       - name: Verify native Japanese tokenizer assets
         run: |
@@ -189,6 +257,32 @@ jobs:
           print("Verified all default Android launcher foreground vectors were removed")
           PY
 
+      - name: Select release version for merged native updates
+        id: version
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [[ "$GITHUB_EVENT_NAME" == "push" && "$GITHUB_REF" == "refs/heads/fix/native-contextual-pronunciation-v194" ]]; then
+            existing_patches="$(gh api --paginate "repos/${GITHUB_REPOSITORY}/git/matching-refs/tags/v194." --jq '.[].ref | select(test("^refs/tags/v194\\.[0-9]+$")) | sub("^refs/tags/v194\\."; "")')"
+            latest_patch="$(printf '%s\n' "$existing_patches" | sort -n | tail -1)"
+            latest_patch="${latest_patch:-8}"
+            next_patch="$((latest_patch + 1))"
+            echo "MUSIC_VERSION=194.$next_patch" >> "$GITHUB_ENV"
+            echo "Selected automatic release version: 194.$next_patch"
+          elif [[ "$GITHUB_EVENT_NAME" == "pull_request" && "$GITHUB_BASE_REF" == "fix/native-contextual-pronunciation-v194" ]]; then
+            existing_patches="$(gh api --paginate "repos/${GITHUB_REPOSITORY}/git/matching-refs/tags/v194." --jq '.[].ref | select(test("^refs/tags/v194\\.[0-9]+$")) | sub("^refs/tags/v194\\."; "")')"
+            latest_patch="$(printf '%s\n' "$existing_patches" | sort -n | tail -1)"
+            latest_patch="${latest_patch:-8}"
+            next_patch="$((latest_patch + 1))"
+            echo "MUSIC_VERSION=194.$next_patch" >> "$GITHUB_ENV"
+            echo "Selected PR verification version: 194.$next_patch"
+          elif [[ "$GITHUB_REF" == refs/tags/v* ]]; then
+            echo "MUSIC_VERSION=${GITHUB_REF_NAME#v}" >> "$GITHUB_ENV"
+          else
+            echo "MUSIC_VERSION=194" >> "$GITHUB_ENV"
+          fi
+
       - name: Configure stable v194 signing and version
         run: |
           echo "$MUSIC_V194_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/music-v194-release.keystore"
@@ -198,9 +292,15 @@ jobs:
           import os, re
           p = Path("android/app/build.gradle")
           s = p.read_text()
-          version_code = 194000 + int(os.environ["GITHUB_RUN_NUMBER"])
+          version_name = os.environ.get("MUSIC_VERSION", "194")
+          match = re.fullmatch(r"v?(\d+(?:\.\d+)*)", version_name)
+          if not match:
+              version_name = "194"
+              match = re.fullmatch(r"(\d+)", version_name)
+          major_version = int(match.group(1).split(".")[0])
+          version_code = major_version * 1000000 + int(os.environ["GITHUB_RUN_NUMBER"])
           s, code_count = re.subn(r'versionCode\s+\d+', 'versionCode ' + str(version_code), s, count=1)
-          s, name_count = re.subn(r'versionName\s+"[^"]+"', 'versionName "194"', s, count=1)
+          s, name_count = re.subn(r'versionName\s+"[^"]+"', 'versionName "' + version_name.lstrip("v") + '"', s, count=1)
           signing = """
               signingConfigs {
                   release {
@@ -237,6 +337,20 @@ jobs:
         run: |
           apk="android/app/build/outputs/apk/release/app-release.apk"
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose "$apk"
+          SOURCE_UPDATER_SHA="$(sha256sum native-updater.js | awk '{print $1}')"
+          APK_UPDATER_SHA="$(unzip -p "$apk" assets/public/native-updater.js | sha256sum | awk '{print $1}')"
+          test -n "$APK_UPDATER_SHA" && test "$APK_UPDATER_SHA" = "$SOURCE_UPDATER_SHA" || { echo "APK does not contain the exact validated native-updater.js source"; exit 1; }
+          AAPT="$ANDROID_HOME/build-tools/35.0.0/aapt"
+          "$AAPT" dump permissions "$apk" | grep -F 'android.permission.REQUEST_INSTALL_PACKAGES'
+          MANIFEST_TREE="$("$AAPT" dump xmltree "$apk" AndroidManifest.xml)"
+          printf '%s\n' "$MANIFEST_TREE" | grep -F 'com.kanghuijun.music.v194.fileprovider"'
+          printf '%s\n' "$MANIFEST_TREE" | grep -F 'com.kanghuijun.music.v194.MusicInstallStatusReceiver"'
+          printf '%s\n' "$MANIFEST_TREE" | grep -F 'com.kanghuijun.music.v194.MusicInstallConfirmationActivity"'
+          printf '%s\n' "$MANIFEST_TREE" | grep -F 'android.permission.POST_NOTIFICATIONS'
+          unzip -p "$apk" classes.dex | strings | grep -F 'MusicUpdaterPlugin'
+          unzip -p "$apk" classes.dex | strings | grep -F 'MusicInstallStatusReceiver'
+          CERT_SHA="$("$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --print-certs "$apk" | sed -n 's/.*certificate SHA-256 digest: //p' | head -1 | tr -d ':[:space:]' | tr '[:upper:]' '[:lower:]')"
+          test "$CERT_SHA" = "be8d42923e341111e3db6322eb620ec8e2063586f321f7b4b6fcf0bda986c1c5" || { echo "APK signer certificate does not match the installed v194 app"; exit 1; }
           python3 - <<'PY'
           from zipfile import ZipFile
           apk = "android/app/build/outputs/apk/release/app-release.apk"
@@ -256,12 +370,100 @@ jobs:
           print("Verified all 12 raw Kuromoji dictionary files retain their .dat paths in the APK")
           PY
 
-      - name: Publish v194 APK
+      - name: Prepare versioned APK filename
+        shell: bash
+        run: |
+          VERSION="$(grep -oE 'versionName "[^"]+"' android/app/build.gradle | head -1 | cut -d '"' -f2)"
+          test -n "$VERSION"
+          cp android/app/build/outputs/apk/release/app-release.apk "Music-v${VERSION}.apk"
+          cp "Music-v${VERSION}.apk" "Music-latest.apk"
+          VERSIONED_SHA="$(sha256sum "Music-v${VERSION}.apk" | awk '{print $1}')"
+          LATEST_SHA="$(sha256sum Music-latest.apk | awk '{print $1}')"
+          test "$VERSIONED_SHA" = "$LATEST_SHA"
+          echo "MUSIC_VERSION=$VERSION" >> "$GITHUB_ENV"
+
+      - name: Prepare concise Korean release notes
+        id: release_notes
+        if: "${{ startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'push' && github.ref == 'refs/heads/fix/native-contextual-pronunciation-v194') }}"
+        shell: bash
+        run: |
+          git fetch --tags --force
+          PREVIOUS_TAG="$(git tag --list 'v194.*' --sort=-v:refname | grep -vx "v${MUSIC_VERSION}" | head -1)"
+          if [[ -n "$PREVIOUS_TAG" ]]; then
+            CHANGED_FILES="$(git diff --name-only "$PREVIOUS_TAG"...HEAD)"
+            SUBJECTS="$(git log --format=%s "$PREVIOUS_TAG"..HEAD)"
+          else
+            CHANGED_FILES="$(git diff-tree --no-commit-id --name-only -r HEAD)"
+            SUBJECTS="$(git log -1 --format=%s HEAD)"
+          fi
+          export CHANGED_FILES SUBJECTS
+          python3 - <<'PY'
+          import os, re
+          from pathlib import Path
+          files = os.environ.get("CHANGED_FILES", "").splitlines()
+          subjects = os.environ.get("SUBJECTS", "").splitlines()
+          app_files = [p for p in files if p and not p.startswith(("native/android/release-tests/", ".github/"))]
+          is_test_release = any(p.startswith("native/android/release-tests/") for p in files)
+          with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as output:
+              output.write("publish_release=" + ("true" if app_files or is_test_release else "false") + "\n")
+          if not app_files:
+              notes = ["- 업데이트 알림 및 설치 과정 테스트", "- 앱 기능 변경사항 없음"]
+          else:
+              labels = []
+              for subject in subjects:
+                  s = subject.strip()
+                  if not s or re.match(r"^(chore|test|docs|ci)(\([^)]*\))?:", s, re.I):
+                      continue
+                  low = s.lower()
+                  if any(k in low for k in ("japanese", "pronunciation", "발음", "일본어", "가사")):
+                      label = "일본 노래 가사 및 한국어 발음 표시 개선"
+                  elif any(k in low for k in ("playlist", "모음곡", "collection")):
+                      label = "모음곡 기능 및 관련 오류 수정"
+                  elif any(k in low for k in ("updater", "update", "업데이트")):
+                      label = "업데이트 확인 및 설치 과정 개선"
+                  elif any(k in low for k in ("playback", "player", "재생")):
+                      label = "음악 재생 안정성 개선"
+                  elif re.search(r"[가-힣]", s):
+                      label = re.sub(r"^(fix|feat|refactor)(\([^)]*\))?:\s*", "", s, flags=re.I)
+                      label = label.strip(" .")
+                  elif s.lower().startswith("fix:"):
+                      label = "기능 오류 수정 및 안정성 개선"
+                  elif s.lower().startswith("feat:"):
+                      label = "새로운 기능 및 사용성 개선"
+                  else:
+                      label = "앱 기능 및 안정성 개선"
+                  if label and label not in labels:
+                      labels.append(label)
+              notes = ["- " + item for item in labels]
+              if not notes:
+                  notes = ["- 앱 내부 개선 및 안정성 점검"]
+          Path("release-notes.md").write_text("\n".join(notes) + "\n", encoding="utf-8")
+          print("\n".join(notes))
+          PY
+      - name: Publish signed APK build artifact
         uses: actions/upload-artifact@v4
         with:
-          name: Music-v194-signed-release
-          path: android/app/build/outputs/apk/release/app-release.apk
+          name: Music-${{ env.MUSIC_VERSION }}-signed-release
+          path: |
+            Music-v${{ env.MUSIC_VERSION }}.apk
+            Music-latest.apk
           if-no-files-found: error
           retention-days: 30
 
+      - name: Publish versioned GitHub Release
+        if: "${{ startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'push' && github.ref == 'refs/heads/fix/native-contextual-pronunciation-v194' && steps.release_notes.outputs.publish_release == 'true') }}"
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v${{ env.MUSIC_VERSION }}
+          target_commitish: ${{ github.sha }}
+          name: Music v${{ env.MUSIC_VERSION }}
+          files: |
+            Music-v${{ env.MUSIC_VERSION }}.apk
+            Music-latest.apk
+          fail_on_unmatched_files: true
+          body_path: release-notes.md
+          generate_release_notes: false
+
 # Rebuild trigger: include native-v194 playlist shuffle and its regression checks in the signed APK.
+# Staged release: verify the fixed v194.17 updater discovers the next signed APK on-device.
+# Repeat release: validate the updater again from an installed v194.18 build.

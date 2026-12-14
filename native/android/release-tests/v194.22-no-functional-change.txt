@@ -1,0 +1,3 @@
+Music v194.22 no-functional-change release test.
+
+This marker exists only to trigger the signed native APK release workflow and to identify this release as an updater test. It is not referenced by the app, is not copied into the Android web assets, and does not change app functionality, UI, playback, lyrics, playlists, settings, API keys, or updater behavior.
