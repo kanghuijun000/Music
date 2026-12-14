@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#090a0f"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="mobile-web-app-capable" content="yes"><link rel="manifest" href="manifest.json"><link rel="icon" type="image/svg+xml" href="icons/music-icon.svg"><link rel="apple-touch-icon" href="icons/icon-192.svg"><meta name="description" content="음악 카테고리 영상만 검색하고 YouTube 공식 플레이어로 재생하는 Music"><title>Music — Music search</title><link rel="preconnect" href="https://www.youtube.com"><link rel="preconnect" href="https://i.ytimg.com"><link rel="stylesheet" href="style.css"><script src="app.js?v=settings-system-tabs-20261215-1" defer></script><script src="native-updater.js" defer></script></head>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#090a0f"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="mobile-web-app-capable" content="yes"><link rel="manifest" href="manifest.json"><link rel="icon" type="image/svg+xml" href="icons/music-icon.svg"><link rel="apple-touch-icon" href="icons/icon-192.svg"><meta name="description" content="음악 카테고리 영상만 검색하고 YouTube 공식 플레이어로 재생하는 Music"><title>Music — Music search</title><link rel="preconnect" href="https://www.youtube.com"><link rel="preconnect" href="https://i.ytimg.com"><script>try{document.documentElement.dataset.theme=localStorage.getItem("music_theme_preference_v1")==="light"?"light":"dark";}catch(_){document.documentElement.dataset.theme="dark";}</script><link rel="stylesheet" href="style.css"><script src="app.js?v=music-light-theme-v194-20261215-1" defer></script><script src="native-updater.js" defer></script></head>
 <body><div class="app-shell">
 <header class="topbar"><a class="brand" href="#" aria-label="Music 홈"><span class="brand-mark">M</span><span>Music</span></a><div class="top-actions"><span class="connection" id="connectionStatus"><i></i> API 미설정</span><button class="icon-button" id="settingsButton" aria-label="설정 열기" title="설정"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3.25"/><path d="M12 2.75v2.1M12 19.15v2.1M2.75 12h2.1M19.15 12h2.1M5.46 5.46l1.49 1.49m10.1 10.1 1.49 1.49m0-13.08-1.49 1.49m-10.1 10.1-1.49 1.49"/><circle cx="12" cy="12" r="8.25"/></svg></button></div></header>
 <main><section class="hero"><div class="eyebrow"><span></span> MUSIC, WITHOUT THE NOISE</div><h1>오늘의 음악을<br><em>가사와 함께.</em></h1><p class="hero-copy">좋아하는 곡을 찾고, 흐르는 가사를 따라가 보세요.</p>
@@ -41,6 +41,28 @@
 <div class="settings-icon">⚙</div><h2>시스템</h2><p class="settings-description">Music 앱의 관리 기능과 업데이트를 설정합니다.</p>
 <div class="developer-mode-setting system-setting-row"><div><strong>관리자 기능</strong><p>재생·가사 검증과 곡별 싱크 조정 도구를 표시합니다.</p></div><label class="developer-switch"><input type="checkbox" id="developerModeToggle"><span></span></label></div>
 <div class="developer-mode-setting system-setting-row"><div><strong>앱 업데이트</strong><p>업데이트를 나중에 하기로 했다면 여기서 다시 확인할 수 있어요.</p></div><button type="button" class="primary-button" id="manualUpdateCheckButton" style="display:none">업데이트 확인</button></div>
+<div class="theme-setting-section system-setting-row" aria-labelledby="themeSettingTitle">
+ <div class="theme-setting-heading"><strong id="themeSettingTitle">화면 테마</strong><p>원하는 화면 분위기를 선택하세요. 선택 즉시 적용됩니다.</p></div>
+ <div class="theme-choice-list" role="radiogroup" aria-label="화면 테마">
+  <label class="theme-choice" for="themeDarkRadio"><input type="radio" name="musicTheme" id="themeDarkRadio" value="dark"><span>다크모드</span></label>
+  <label class="theme-choice" for="themeLightRadio"><input type="radio" name="musicTheme" id="themeLightRadio" value="light"><span>화이트모드</span></label>
+ </div>
+ <div class="theme-preview-grid" aria-label="테마 예시 화면">
+  <div class="theme-preview theme-preview-dark">
+   <div class="theme-preview-top"><span class="theme-preview-brand"><i>M</i> Music</span><span class="theme-preview-status">NOW PLAYING</span></div>
+   <div class="theme-preview-heading">오늘의 음악</div><div class="theme-preview-subtitle">가사와 함께.</div>
+   <div class="theme-preview-song"><span class="theme-preview-disc">♫</span><span><b>좋아하는 노래</b><small>아티스트 이름</small></span></div>
+   <div class="theme-preview-lyrics"><small>LIVE LYRICS</small><b>지금 이 순간의 노래</b><span>다음 소절이 이어집니다</span></div>
+  </div>
+  <div class="theme-preview theme-preview-light">
+   <div class="theme-preview-top"><span class="theme-preview-brand"><i>M</i> Music</span><span class="theme-preview-status">NOW PLAYING</span></div>
+   <div class="theme-preview-heading">오늘의 음악</div><div class="theme-preview-subtitle">가사와 함께.</div>
+   <div class="theme-preview-song"><span class="theme-preview-disc">♫</span><span><b>좋아하는 노래</b><small>아티스트 이름</small></span></div>
+   <div class="theme-preview-lyrics"><small>LIVE LYRICS</small><b>지금 이 순간의 노래</b><span>다음 소절이 이어집니다</span></div>
+  </div>
+ </div>
+ <p class="theme-setting-note">테마 선택은 이 기기에 저장되며 앱을 다시 실행해도 유지됩니다.</p>
+</div>
 </section>
 </dialog>
 <dialog class="settings-dialog api-guide-dialog" id="apiGuideDialog">
