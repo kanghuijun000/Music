@@ -705,7 +705,7 @@ html[data-theme="light"] .cover-art[data-artwork-state="default"]{
 html[data-theme="light"] .cover-art[data-artwork-state="default"]:after{
  background:linear-gradient(180deg,rgba(255,255,255,.16),rgba(255,255,255,.42));
 }
-html[data-theme="light"] .lyrics-card:not(.cover-art .lyrics-card){
+html[data-theme="light"] .lyrics-card{
  background:linear-gradient(145deg,#fffefd,#fff8f8);
  border-color:#e9e0e1;
  box-shadow:inset 0 1px 0 #fff,0 5px 16px rgba(48,34,39,.035);
