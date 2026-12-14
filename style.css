@@ -853,3 +853,18 @@ html[data-theme="light"] .developer-switch input:checked+span{
 html[data-theme="light"] .developer-switch input:checked+span:after{
  background:#fff;
 }
+
+
+/* Keep the settings dialog close control visible while its content scrolls. */
+#settingsDialog > .dialog-close-row{
+ position:sticky;
+ top:-25px;
+ z-index:10;
+ margin:-25px -25px 0;
+ padding:14px 25px;
+ background:var(--settings-dialog-surface,#151721);
+ border-radius:19px 19px 0 0;
+}
+html[data-theme="light"] #settingsDialog > .dialog-close-row{
+ --settings-dialog-surface:#fffefd;
+}
