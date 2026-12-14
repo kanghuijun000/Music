@@ -1597,7 +1597,7 @@ function setLyricsDiagnostics(entries,summary){
 // Japanese lyric pronunciation is an optional display layer.
 // It never edits lyricState, provider data, or the existing synced-lyric cache.
 const JAPANESE_PRONUNCIATION_CACHE_KEY="music_jp_pronunciation_cache_v1";
-const JAPANESE_PRONUNCIATION_VERSION="kuromoji-0.1.2-ko-v14-aishiteru-context";
+const JAPANESE_PRONUNCIATION_VERSION="kuromoji-0.1.2-ko-v15-contextual-kanji-readings";
 const japanesePronunciationCache=new Map();
 let japanesePronunciationCacheLoaded=false;
 function hasJapaneseKana(value){return /[ぁ-ゖァ-ヺーｦ-ﾟ]/u.test(String(value||"").normalize("NFKC"));}
@@ -1784,7 +1784,8 @@ function convertJapaneseLyricLine(tokenizer,line){
  const hasFutariImaReading=/二人\s*今/u.test(source);
  const hasYoruNiKakedashiteReading=/今[、，,]?\s*夜に駆け出していく/u.test(source);
  const hasAsuReading=/眩しい\s*明日/u.test(source);
- const hasKimiReading=/君(?:が|は|と|を|に|の|も|だけ|まで|へ|さえ|って|でも|なら)/u.test(source);
+ const hasKimiReading=/君(?:が|は|と|を|に|の|も|だけ|まで|へ|さえ|って|でも|なら|一人)/u.test(source);
+ const hasSobaReading=/傍(?:に|で|へ|から|の|を|まで|だけ)/u.test(source);
  let readingSequence="";
  for(let tokenIndex=0;tokenIndex<readingTokens.length;tokenIndex++){
   const token=readingTokens[tokenIndex],surface=String(token.surface_form||""),reading=String(token.reading||"");
@@ -1817,6 +1818,11 @@ function convertJapaneseLyricLine(tokenizer,line){
   }
   if(hasKimiReading&&surface==="君"){
    readingSequence+="キミ";continue;
+  }
+  // 傍 is read そば in common locative constructions such as 傍に居る.
+  // Do not override other compounds (for example 傍ら), whose reading differs.
+  if(hasSobaReading&&surface==="傍"){
+   readingSequence+="ソバ";continue;
   }
   if(token.pos==="助詞"&&surface==="は"){readingSequence+="ワ";continue;}
   if(token.pos==="助詞"&&surface==="へ"){readingSequence+="エ";continue;}
