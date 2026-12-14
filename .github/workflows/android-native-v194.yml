@@ -84,6 +84,7 @@ jobs:
           node tools/native_permission_gate_test.js
           node tools/playlist_lyrics_metadata_test.js
           node tools/playlist_shuffle_test.js
+          node tools/playlist_drag_autoscroll_test.js
           node tools/repeat_one_test.js
           node tools/japanese_lyrics_pronunciation_test.js
 
