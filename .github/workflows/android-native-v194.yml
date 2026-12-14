@@ -79,6 +79,7 @@ jobs:
           node --check native-updater.js
           node tools/native_updater_test.js
           node tools/native_updater_runtime_test.js
+          node tools/native_permission_gate_test.js
           node tools/playlist_lyrics_metadata_test.js
           node tools/playlist_shuffle_test.js
           node tools/repeat_one_test.js
@@ -165,17 +166,7 @@ jobs:
           activity_files = list(Path("android/app/src/main").rglob("MainActivity.java"))
           if len(activity_files) != 1:
               raise SystemExit(f"Expected one generated MainActivity.java, found {len(activity_files)}")
-          activity_template = '''package __PACKAGE__;
-          import android.os.Bundle;
-          import com.getcapacitor.BridgeActivity;
-          public class MainActivity extends BridgeActivity {
-              @Override
-              public void onCreate(Bundle savedInstanceState) {
-                  registerPlugin(MusicUpdaterPlugin.class);
-                  super.onCreate(savedInstanceState);
-              }
-          }
-          '''
+          activity_template = Path("native/android/MainActivity.java").read_text()
           activity_files[0].write_text(activity_template.replace("__PACKAGE__", package))
           manifest = Path("android/app/src/main/AndroidManifest.xml")
           xml = manifest.read_text()
@@ -278,6 +269,13 @@ jobs:
             next_patch="$((latest_patch + 1))"
             echo "MUSIC_VERSION=194.$next_patch" >> "$GITHUB_ENV"
             echo "Selected automatic release version: 194.$next_patch"
+          elif [[ "$GITHUB_EVENT_NAME" == "pull_request" && "$GITHUB_BASE_REF" == "fix/native-contextual-pronunciation-v194" ]]; then
+            existing_patches="$(gh api --paginate "repos/${GITHUB_REPOSITORY}/git/matching-refs/tags/v194." --jq '.[].ref | select(test("^refs/tags/v194\\.[0-9]+$")) | sub("^refs/tags/v194\\."; "")')"
+            latest_patch="$(printf '%s\n' "$existing_patches" | sort -n | tail -1)"
+            latest_patch="${latest_patch:-8}"
+            next_patch="$((latest_patch + 1))"
+            echo "MUSIC_VERSION=194.$next_patch" >> "$GITHUB_ENV"
+            echo "Selected PR verification version: 194.$next_patch"
           elif [[ "$GITHUB_REF" == refs/tags/v* ]]; then
             echo "MUSIC_VERSION=${GITHUB_REF_NAME#v}" >> "$GITHUB_ENV"
           else
