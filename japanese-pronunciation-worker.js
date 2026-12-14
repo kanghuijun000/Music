@@ -32,15 +32,44 @@ function buildTokenizer(){
  return tokenizerPromise;
 }
 self.onmessage=async event=>{
- const {id,line}=event.data||{};
+ const {id,line,contextBefore="",contextAfter=""}=event.data||{};
  if(!id)return;
  try{
   const tokenizer=await buildTokenizer();
-  const tokens=tokenizer.tokenize(normalizeJapaneseTokenizerInput(line)).map(token=>({
-   surface_form:String(token.surface_form||""),
-   reading:String(token.reading||""),
-   pos:String(token.pos||"")
-  }));
-  self.postMessage({id,tokens});
+  const target=normalizeJapaneseTokenizerInput(line);
+  const before=normalizeJapaneseTokenizerInput(contextBefore);
+  const after=normalizeJapaneseTokenizerInput(contextAfter);
+  // Tokenize a bounded three-line lyric window so Kuromoji can use neighboring
+  // words when selecting lexical boundaries and inflection analyses. Return
+  // only tokens whose source positions overlap the requested lyric line.
+  const separator="\n";
+  const input=before+separator+target+separator+after;
+  const targetStart=before.length+separator.length+1;
+  const targetEnd=targetStart+target.length;
+  const tokens=tokenizer.tokenize(input).flatMap(token=>{
+   const start=Number(token.word_position);
+   if(!Number.isFinite(start)||start<1)return [];
+   const tokenStart=start-1,tokenEnd=tokenStart+String(token.surface_form||"").length;
+   if(tokenEnd<=targetStart-1||tokenStart>=targetEnd-1)return [];
+   const overlapsBoundary=tokenStart<targetStart-1||tokenEnd>targetEnd-1;
+   const surface=overlapsBoundary
+    ?input.slice(Math.max(tokenStart,targetStart-1),Math.min(tokenEnd,targetEnd-1))
+    :String(token.surface_form||"");
+   // A dictionary reading for a token that crosses a lyric-row boundary
+   // cannot safely be assigned to only part of that word. Mark only the
+   // overlapping fragment unresolved so the UI keeps the Japanese source
+   // instead of displaying a fabricated partial pronunciation.
+   return [{
+    surface_form:surface,
+    reading:overlapsBoundary?"*":String(token.reading||""),
+    pos:String(token.pos||""),
+    pos_detail_1:String(token.pos_detail_1||""),
+    basic_form:overlapsBoundary?"":String(token.basic_form||""),
+    conjugated_form:overlapsBoundary?"":String(token.conjugated_form||""),
+    conjugated_type:overlapsBoundary?"":String(token.conjugated_type||""),
+    crossesLyricBoundary:overlapsBoundary
+   }];
+  });
+  self.postMessage({id,tokens,contextual:true});
  }catch(error){self.postMessage({id,error:String(error?.message||error)});}
 };
