@@ -3859,9 +3859,59 @@ function reorderPlaylistSong(id,from,to){
  if(currentSongId){activePlaylistIndex=item.songs.findIndex(song=>song.id===currentSongId);}
  saveMusicPlaylists();renderPlaylistDetail();
 }
+function getPlaylistDragAutoScrollVelocity(position,viewportStart,viewportEnd,edgeSize=84,maxSpeed=560){
+ const topDistance=position-viewportStart;
+ if(topDistance<edgeSize){
+  const intensity=Math.max(0,Math.min(1,(edgeSize-topDistance)/edgeSize));
+  return -maxSpeed*Math.pow(intensity,1.65);
+ }
+ const bottomDistance=viewportEnd-position;
+ if(bottomDistance<edgeSize){
+  const intensity=Math.max(0,Math.min(1,(edgeSize-bottomDistance)/edgeSize));
+  return maxSpeed*Math.pow(intensity,1.65);
+ }
+ return 0;
+}
 function installPlaylistDrag(row,playlistIdValue){
- let holdTimer=null,dragging=false,startX=0,startY=0,lastX=0,lastY=0,touchMode=false;
+ let holdTimer=null,dragging=false,startX=0,startY=0,lastX=0,lastY=0,touchMode=false,autoScrollFrame=0,lastAutoScrollFrameTime=0;
  const clearMarks=()=>playlistEl.songs.querySelectorAll(".playlist-song").forEach(node=>node.classList.remove("drop-before","drop-after"));
+ const stopAutoScroll=()=>{
+  if(autoScrollFrame)cancelAnimationFrame(autoScrollFrame);
+  autoScrollFrame=0;lastAutoScrollFrameTime=0;
+ };
+ const getScrollViewport=()=>{
+  let node=playlistEl.songs.parentElement;
+  while(node&&node!==document.body&&node!==document.documentElement){
+   const style=getComputedStyle(node);
+   if(/auto|scroll/.test(style.overflowY)&&node.scrollHeight>node.clientHeight+1){
+    const rect=node.getBoundingClientRect();
+    return {element:node,top:rect.top,bottom:rect.bottom};
+   }
+   node=node.parentElement;
+  }
+  return {element:document.scrollingElement||document.documentElement,top:0,bottom:window.innerHeight};
+ };
+ const runAutoScroll=now=>{
+  autoScrollFrame=0;
+  if(!dragging)return;
+  const viewport=getScrollViewport();
+  const velocity=getPlaylistDragAutoScrollVelocity(lastY,viewport.top,viewport.bottom);
+  if(!velocity){lastAutoScrollFrameTime=0;return;}
+  const elapsed=lastAutoScrollFrameTime?Math.min(40,Math.max(0,now-lastAutoScrollFrameTime)):16;
+  lastAutoScrollFrameTime=now;
+  const element=viewport.element;
+  const before=element.scrollTop;
+  const maxScroll=Math.max(0,element.scrollHeight-element.clientHeight);
+  element.scrollTop=Math.max(0,Math.min(maxScroll,before+velocity*elapsed/1000));
+  if(Math.abs(element.scrollTop-before)<0.5){lastAutoScrollFrameTime=0;return;}
+  markTarget(lastX,lastY);
+  autoScrollFrame=requestAnimationFrame(runAutoScroll);
+ };
+ const startAutoScroll=()=>{
+  if(!dragging||autoScrollFrame)return;
+  lastAutoScrollFrameTime=0;
+  autoScrollFrame=requestAnimationFrame(runAutoScroll);
+ };
  const markTarget=(x,y)=>{
   const target=document.elementFromPoint(x,y)?.closest(".playlist-song");
   clearMarks();
@@ -3873,7 +3923,7 @@ function installPlaylistDrag(row,playlistIdValue){
  const finish=(x,y,cancelled=false)=>{
   if(holdTimer){clearTimeout(holdTimer);holdTimer=null;}
   if(!dragging)return;
-  dragging=false;row.classList.remove("dragging");
+  stopAutoScroll();dragging=false;row.classList.remove("dragging");
   row.dataset.dragged="1";
   setTimeout(()=>{delete row.dataset.dragged;},500);
   const target=!cancelled?document.elementFromPoint(x,y)?.closest(".playlist-song"):null;
@@ -3894,6 +3944,7 @@ function installPlaylistDrag(row,playlistIdValue){
   holdTimer=setTimeout(()=>{
    dragging=true;row.classList.add("dragging");
    if(navigator.vibrate)navigator.vibrate(25);
+   startAutoScroll();
   },450);
  };
  const cancelHoldIfMoved=(x,y)=>{
@@ -3909,7 +3960,7 @@ function installPlaylistDrag(row,playlistIdValue){
   const t=event.touches[0];lastX=t.clientX;lastY=t.clientY;
   if(!dragging){cancelHoldIfMoved(lastX,lastY);return;}
   event.preventDefault();
-  markTarget(lastX,lastY);
+  markTarget(lastX,lastY);startAutoScroll();
  },{passive:false});
  row.addEventListener("touchend",event=>{
   if(!touchMode)return;
@@ -3931,7 +3982,7 @@ function installPlaylistDrag(row,playlistIdValue){
  row.addEventListener("pointermove",event=>{
   if(event.pointerType==="touch"||touchMode)return;
   if(!dragging){cancelHoldIfMoved(event.clientX,event.clientY);return;}
-  event.preventDefault();lastX=event.clientX;lastY=event.clientY;markTarget(lastX,lastY);
+  event.preventDefault();lastX=event.clientX;lastY=event.clientY;markTarget(lastX,lastY);startAutoScroll();
  });
  row.addEventListener("pointerup",event=>{
   if(event.pointerType==="touch"||touchMode)return;
