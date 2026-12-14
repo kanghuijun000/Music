@@ -398,7 +398,7 @@ jobs:
             CHANGED_FILES="$(git diff-tree --no-commit-id --name-only -r HEAD)"
             COMMIT_SHAS="$(git log -1 --format=%H HEAD)"
           fi
-          export CHANGED_FILES COMMIT_SHAS
+          export CHANGED_FILES COMMIT_SHAS PREVIOUS_TAG
           gh pr list --state merged --base fix/native-contextual-pronunciation-v194 --json number,title,body,mergeCommit --limit 100 > merged-prs.json
           python3 - <<'PY'
           import json, os, re
@@ -484,12 +484,12 @@ jobs:
           # Do not publish an empty or fabricated changelog.
           publish = bool(app_files or is_test_release) and bool(notes)
           with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as output:
-              output.write("publish_release=" + ("true" if publish else "false") + "\\n")
+              output.write("publish_release=" + ("true" if publish else "false") + "\n")
           if notes:
               rendered = ["- " + item for item in notes[:10]]
-              Path("release-notes.md").write_text("\\n".join(rendered) + "\\n", encoding="utf-8")
+              Path("release-notes.md").write_text("\n".join(rendered) + "\n", encoding="utf-8")
               print("Generated user-facing release notes:")
-              print("\\n".join(rendered))
+              print("\n".join(rendered))
           else:
               Path("release-notes.md").write_text("", encoding="utf-8")
               print("No reliable user-facing change description was found; release publication is blocked to avoid misleading notes.")
