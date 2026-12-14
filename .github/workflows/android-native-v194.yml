@@ -439,7 +439,7 @@ jobs:
                       item = re.sub(r"\*\*(.*?)\*\*", r"\1", item)
                       item = re.sub(r"`([^`]+)`", r"\1", item)
                       # Keep user-visible changes; omit implementation notes and statements about unchanged features.
-                      if re.search(r"(수정하지 않았|변경하지 않았|그대로 유지|기존 .*유지|보존 검증|테스트 통과|검증 완료|API 키|저장 키|내부 코드|코드 정리|파일만 변경|PWA 파일)", item, re.I):
+                      if re.search(r"(수정하지 않았|수정하지 않고|변경하지 않았|변경하지 않고|그대로 유지|유지합니다|유지|보존 검증|테스트 통과|검증 완료|API 키|저장 키|내부 코드|코드 정리|파일만 변경|PWA 파일)", item, re.I):
                           continue
                       if item and item not in items:
                           items.append(item)
