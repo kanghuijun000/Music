@@ -24,6 +24,7 @@ on:
       - 'tools/japanese_lyrics_pronunciation_test.js'
       - 'tools/playlist_lyrics_metadata_test.js'
       - 'tools/playlist_shuffle_test.js'
+      - 'tools/playlist_drag_autoscroll_test.js'
       - 'tools/repeat_one_test.js'
       - 'tools/native_updater_test.js'
       - 'tools/native_updater_runtime_test.js'
