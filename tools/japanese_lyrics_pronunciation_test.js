@@ -59,6 +59,53 @@ assert.equal(context.convertJapaneseLyricLine(aishiteruCombined,"愛してるを
 assert.equal(context.convertJapaneseLyricLine(aishiteruSplit,"愛してるを並べてみて"),"아이시테루오나라베테미테",
  "愛してる reading override must work when Kuromoji splits the phrase");
 
+// Context selects the pronoun reading 君（きみ） before the human counter 一人.
+const kimiHitoriCombined={tokenize(){return [
+ {surface_form:"結局",reading:"ケッキョク",pos:"名詞"},
+ {surface_form:"君",reading:"クン",pos:"名詞"},
+ {surface_form:"一人",reading:"ヒトリ",pos:"名詞"},
+ {surface_form:"だった",reading:"ダッタ",pos:"助動詞"},
+ {surface_form:"よね",reading:"ヨネ",pos:"助詞"}
+];}};
+const kimiHitoriSplit={tokenize(){return [
+ {surface_form:"結局",reading:"ケッキョク",pos:"名詞"},
+ {surface_form:"君",reading:"クン",pos:"名詞"},
+ {surface_form:"一",reading:"イチ",pos:"名詞"},
+ {surface_form:"人",reading:"ヒト",pos:"名詞"},
+ {surface_form:"だった",reading:"ダッタ",pos:"助動詞"},
+ {surface_form:"よね",reading:"ヨネ",pos:"助詞"}
+];}};
+assert.equal(context.convertJapaneseLyricLine(kimiHitoriCombined,"結局君一人だったよね"),"켁쿄쿠키미히토리닷타요네",
+ "君一人 must read kimi hitori, not kun hitori");
+assert.equal(context.convertJapaneseLyricLine(kimiHitoriSplit,"結局君一人だったよね"),"켁쿄쿠키미히토리닷타요네",
+ "君一人 contextual reading must survive split tokens");
+
+// 傍 is read そば in the locative construction 傍に居て.
+const sobaCombined={tokenize(){return [
+ {surface_form:"離れないで",reading:"ハナレナイデ",pos:"動詞"},
+ {surface_form:"傍",reading:"ハタ",pos:"名詞"},
+ {surface_form:"に",reading:"ニ",pos:"助詞"},
+ {surface_form:"居て",reading:"イテ",pos:"動詞"},
+ {surface_form:"くれた",reading:"クレタ",pos:"動詞"},
+ {surface_form:"の",reading:"ノ",pos:"助詞"},
+ {surface_form:"は",reading:"ハ",pos:"助詞"}
+];}};
+const sobaSplit={tokenize(){return [
+ {surface_form:"離れないで",reading:"ハナレナイデ",pos:"動詞"},
+ {surface_form:"傍",reading:"ハタ",pos:"名詞"},
+ {surface_form:"に",reading:"ニ",pos:"助詞"},
+ {surface_form:"居",reading:"イ",pos:"動詞"},
+ {surface_form:"て",reading:"テ",pos:"助詞"},
+ {surface_form:"くれた",reading:"クレタ",pos:"動詞"},
+ {surface_form:"の",reading:"ノ",pos:"助詞"},
+ {surface_form:"は",reading:"ハ",pos:"助詞"}
+];}};
+assert.equal(context.convertJapaneseLyricLine(sobaCombined,"離れないで 傍に居てくれたのは"),"하나레나이데소바니이테쿠레타노와",
+ "傍に must use the contextual locative reading soba");
+assert.equal(context.convertJapaneseLyricLine(sobaSplit,"離れないで 傍に居てくれたのは"),"하나레나이데소바니이테쿠레타노와",
+ "傍に contextual reading must survive split tokens");
+
+
 
 // YOASOBI 夜に駆ける: contextual readings must survive combined and split tokens.
 const yoruCombined={tokenize(){return [
@@ -246,6 +293,8 @@ async function verifyRealKuromoji(){
   ["白い空","시로이소라"],
   ["隣で","토나리데"],
   ["君の毎日","키미노마이니치"],
+  ["結局君一人だったよね","켁쿄쿠키미히토리닷타요네"],
+  ["離れないで 傍に居てくれたのは","하나레나이데 소바니이테쿠레타노와"],
   ["メール","메에루"],
   ["二人今夜に駆け出していく","후타리이마요루니카케다시테이쿠"]
  ];
@@ -274,5 +323,5 @@ assert.ok(nativeWorkerSource.includes("./vendor/kuromoji.js")&&nativeWorkerSourc
  "native worker must keep its bundled Kuromoji assets ahead of CDN fallback");
 assert.ok(source.includes("lyricState.lines[i-1]?.text")&&source.includes("lyricState.lines[i+1]?.text"),
  "native timed lyrics must pass adjacent lyric context");
-assert.ok(source.includes("kuromoji-0.1.2-ko-v14-aishiteru-context"),
- "native pronunciation cache must invalidate isolated-line readings");
+assert.ok(source.includes("kuromoji-0.1.2-ko-v15-contextual-kanji-readings"),
+ "native pronunciation cache must invalidate readings after contextual kanji corrections");
