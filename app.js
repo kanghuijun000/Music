@@ -3553,7 +3553,7 @@ el.searchInput.addEventListener("keydown",event=>{if(event.key==="Escape"){hideR
 document.addEventListener("click",event=>{if(!event.target.closest(".search-area"))hideRecentSearches();});
 renderRecentSearches();
 document.querySelectorAll("[data-query]").forEach(button=>button.addEventListener("click",()=>{el.searchInput.value=button.dataset.query;searchMusic(button.dataset.query);}));
-el.settingsButton.addEventListener("click",()=>openSettings());
+el.settingsButton.addEventListener("click",()=>{setSettingsTab("connection");openSettings();});
  function setSettingsTab(tab){
   const connection=tab!=="system";
   const connectionButton=document.getElementById("connectionSettingsTabButton"),systemButton=document.getElementById("systemSettingsTabButton");
