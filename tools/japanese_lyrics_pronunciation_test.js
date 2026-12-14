@@ -323,5 +323,5 @@ assert.ok(nativeWorkerSource.includes("./vendor/kuromoji.js")&&nativeWorkerSourc
  "native worker must keep its bundled Kuromoji assets ahead of CDN fallback");
 assert.ok(source.includes("lyricState.lines[i-1]?.text")&&source.includes("lyricState.lines[i+1]?.text"),
  "native timed lyrics must pass adjacent lyric context");
-assert.ok(source.includes("kuromoji-0.1.2-ko-v14-aishiteru-context"),
- "native pronunciation cache must invalidate isolated-line readings");
+assert.ok(source.includes("kuromoji-0.1.2-ko-v15-contextual-kanji-readings"),
+ "native pronunciation cache must invalidate readings after contextual kanji corrections");
