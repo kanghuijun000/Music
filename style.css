@@ -842,3 +842,29 @@ html[data-theme="light"] :focus-visible{outline-color:#c92d51}
  html[data-theme="light"] .workspace{gap:15px}
  html[data-theme="light"] .cover-art{border-radius:15px}
 }
+
+
+/* Keep the enabled admin switch clearly visible in the light theme. */
+html[data-theme="light"] .developer-switch input:checked+span{
+ background:var(--accent);
+ border-color:var(--accent);
+ box-shadow:0 0 0 3px rgba(213,47,85,.12);
+}
+html[data-theme="light"] .developer-switch input:checked+span:after{
+ background:#fff;
+}
+
+
+/* Keep the settings dialog close control visible while its content scrolls. */
+#settingsDialog > .dialog-close-row{
+ position:sticky;
+ top:0;
+ z-index:10;
+ margin:-25px -25px 0;
+ padding:14px 25px;
+ background:var(--settings-dialog-surface,#151721);
+ border-radius:19px 19px 0 0;
+}
+html[data-theme="light"] #settingsDialog > .dialog-close-row{
+ --settings-dialog-surface:linear-gradient(155deg,#fffefd,#fff 70%,#fcf8f8);
+}
