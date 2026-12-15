@@ -473,6 +473,7 @@ jobs:
                   "업데이트 변경사항",
                   "업데이트 변경 사항",
                   "업데이트 내용",
+            "수정 내용",
               })
               # Backward-compatible fallback for existing PR descriptions.
               if not items:
