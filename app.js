@@ -3588,6 +3588,7 @@ document.getElementById("apiGuideFinishButton").addEventListener("click",()=>{
  apiGuideDialog.close();setSettingsTab("connection");el.settingsDialog.showModal();el.apiKeyInput.focus();
 });
 apiGuideDialog.addEventListener("click",event=>{if(event.target===apiGuideDialog)apiGuideDialog.close();});
+document.getElementById("settingsCloseButton")?.addEventListener("click",()=>el.settingsDialog.close());
 el.apiKeyInput.addEventListener("input",()=>{if(el.apiKeyInput.value.trim())setApiKeyError("");});
 el.saveKeyButton.addEventListener("click",()=>{const value=el.apiKeyInput.value.trim();if(!value){setApiKeyError("API 키를 입력해 주세요.");el.apiKeyInput.focus();return;}if(!/^AIza[\w-]{20,}$/.test(value)){setApiKeyError("잘못된 API 키입니다.");el.apiKeyInput.focus();return;}apiKey=value;localStorage.setItem(STORAGE_KEY,apiKey);setApiKeyError("");updateConnectionStatus();el.settingsDialog.close();});
 el.removeKeyButton.addEventListener("click",()=>{apiKey="";localStorage.removeItem(STORAGE_KEY);el.apiKeyInput.value="";updateConnectionStatus();el.settingsDialog.close();showToast("저장된 API 키를 삭제했어요.");});

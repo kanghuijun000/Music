@@ -29,6 +29,9 @@ assert.match(source, /saveMusicPlaylists\(\);renderPlaylistDetail\(\)/, "The exi
 
 const css = fs.readFileSync("style.css", "utf8");
 assert.match(css, /html\[data-theme="light"\] \.developer-switch input:checked\+span\s*\{[\s\S]*?background:var\(--accent\)/, "The light-theme enabled admin switch must retain its accent color.");
-assert.match(css, /#settingsDialog > \.dialog-close-row\s*\{[\s\S]*?position:sticky;\s*top:0;/, "The settings close bar must remain pinned to the top edge.");
+assert.match(css, /\.settings-close-button\s*\{[^}]*position:absolute;[^}]*top:14px;[^}]*right:18px;/, "Only the settings close button must be pinned to the dialog corner.");
+assert.match(css, /\.settings-scroll-content\s*\{[^}]*overflow-y:auto/, "Settings content must scroll independently beneath the pinned close button.");
+assert.doesNotMatch(css, /#settingsDialog\s*>\s*\.dialog-close-row/, "A pinned full-width close bar must not be created.");
+assert.match(fs.readFileSync("index.html", "utf8"), /id="settingsCloseButton"/, "The independently pinned close button must exist.");
 
 console.log("PASS: playlist drag auto-scroll direction, smooth edge acceleration, speed limits, stop behavior, persistence path, and PR #90 styling.");

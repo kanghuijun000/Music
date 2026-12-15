@@ -855,16 +855,8 @@ html[data-theme="light"] .developer-switch input:checked+span:after{
 }
 
 
-/* Keep the settings dialog close control visible while its content scrolls. */
-#settingsDialog > .dialog-close-row{
- position:sticky;
- top:0;
- z-index:10;
- margin:-25px -25px 0;
- padding:14px 25px;
- background:var(--settings-dialog-surface,#151721);
- border-radius:19px 19px 0 0;
-}
-html[data-theme="light"] #settingsDialog > .dialog-close-row{
- --settings-dialog-surface:linear-gradient(155deg,#fffefd,#fff 70%,#fcf8f8);
-}
+/* Pin only the settings close button; the dialog content scrolls independently. */
+.settings-dialog{position:relative;max-height:calc(100dvh - 30px);overflow:hidden}
+.settings-scroll-content{max-height:calc(100dvh - 80px);overflow-y:auto;overscroll-behavior:contain}
+.settings-close-button{position:absolute;top:14px;right:18px;z-index:20}
+.settings-scroll-content>.section-kicker{padding-right:42px}
