@@ -878,11 +878,13 @@ html[data-theme="light"] body{
 }
 html[data-theme="light"] .cover-art{
   border-radius:20px;
-  clip-path:inset(0 round 20px);
   overflow:hidden;
   isolation:isolate;
   background:#eee9e8;
   box-shadow:0 10px 25px rgba(45,34,38,.085);
+}
+html[data-theme="light"] .cover-art .cover-image{
+  border-radius:inherit;
 }
 html[data-theme="light"] .cover-art:after{
   inset:0;
@@ -955,7 +957,6 @@ html[data-theme="light"] .playlist-search-dialog{
 @media(max-width:560px){
   html[data-theme="light"] .cover-art{
     border-radius:20px;
-    clip-path:inset(0 round 20px);
   }
   html[data-theme="light"] .cover-art .lyrics-card{border-radius:19px}
 }
