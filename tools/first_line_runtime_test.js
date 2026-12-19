@@ -41,6 +41,16 @@ assert.equal(context.getLyricLineIndexAtPlayerTime(0, "unlisted-video"), -1,
   "the display lead must not bypass the original song-start gate");
 assert.equal(context.getLyricLineIndexAtPlayerTime(0.02, "unlisted-video"), 0,
   "lyrics should become eligible at the original detected song-start offset");
+
+context.lyricOffsetSeconds = 0;
+context.currentVideoId = "NRm91fKbApQ";
+context.lyricState.lines = [{ time: 28, text: "drift-corrected lyric" }];
+assert.ok(Math.abs(context.getVideoLyricTimeScale("NRm91fKbApQ") - (28 / 30)) < 1e-9);
+assert.ok(Math.abs(context.getLyricTimelineTime(30, "NRm91fKbApQ") - 28) < 1e-9);
+assert.equal(context.getLyricLineIndexAtPlayerTime(30, "NRm91fKbApQ"), 0);
+assert.ok(Math.abs(context.getLyricPlayerTimeForLine({ time: 28 }, null, -1, "NRm91fKbApQ") - 30) < 1e-9);
+assert.equal(context.getVideoLyricTimeScale("unlisted-video"), 1);
+assert.ok(Math.abs(context.getLyricTimelineTime(30, "unlisted-video") - 30) < 1e-9);
 context.lyricOffsetSeconds = 0;
 context.lyricState.lines = [{ time: 0.10, text: "first lyric" }];
 assert.equal(context.getLyricLineIndexAtPlayerTime(0.31, "TKDpOEkT0cY"), 0,
