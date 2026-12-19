@@ -12,7 +12,7 @@ function recordLyricFlow(stage,details={}){
  let playerTime=null;try{const value=Number(ytPlayer?.getCurrentTime?.());if(Number.isFinite(value))playerTime=Number(value.toFixed(3));}catch(_){}
  lyricFlowAudit.events.push({stage,at:new Date().toISOString(),elapsedMs:Date.now()-lyricFlowAudit.startedAt,playerTime,
   loading:Boolean(lyricState.loading),lineCount:lyricState.lines.length,offsetSeconds:Number(lyricOffsetSeconds)||0,
-  videoManualAdvanceSeconds:getVideoManualAdvanceSeconds(currentVideoId),firstLineCalibrationSeconds:getVideoFirstLineCalibrationSeconds(currentVideoId),lyricLeadSeconds:LYRIC_LEAD_SECONDS,
+  videoManualAdvanceSeconds:getVideoManualAdvanceSeconds(currentVideoId),videoLyricTimeScale:getVideoLyricTimeScale(currentVideoId),firstLineCalibrationSeconds:getVideoFirstLineCalibrationSeconds(currentVideoId),lyricLeadSeconds:LYRIC_LEAD_SECONDS,
   effectiveAppOffsetSeconds:Number(getLyricTimelineOffsetSeconds(currentVideoId).toFixed(3)),
   timingBasis:lyricTimingBasis,...details});
  if(lyricFlowAudit.events.length>60)lyricFlowAudit.events.shift();
@@ -53,6 +53,17 @@ const VIDEO_TIMELINE_DELAY_SECONDS_BY_VIDEO=Object.freeze({
 function getVideoTimelineDelaySeconds(videoId){
  const value=VIDEO_TIMELINE_DELAY_SECONDS_BY_VIDEO[String(videoId||"")];
  return Number.isFinite(value)&&value>=0?Math.min(value,2):0;
+}
+
+// Measured linear drift correction for one exact upload. The user observed
+// lyrics about 2 seconds ahead at 30 seconds while the opening was aligned.
+// Keep this separate from shared LRC timestamps and all other uploads.
+const VIDEO_LYRIC_TIME_SCALE_BY_VIDEO=Object.freeze({
+ "NRm91fKbApQ":28/30
+});
+function getVideoLyricTimeScale(videoId){
+ const value=VIDEO_LYRIC_TIME_SCALE_BY_VIDEO[String(videoId||"")];
+ return Number.isFinite(value)&&value>0.5&&value<1.5?value:1;
 }
 
 // Upload-specific playback-layer corrections only; never rewrite shared song lyrics.
@@ -144,11 +155,14 @@ function getLyricTimelineOffsetSeconds(videoId=currentVideoId){
 }
 function getLyricTimelineTime(playerTime,videoId=currentVideoId){
  const time=Number(playerTime);
- return Number.isFinite(time)?time-getLyricTimelineOffsetSeconds(videoId):NaN;
+ if(!Number.isFinite(time))return NaN;
+ const elapsed=time-getLyricTimelineOffsetSeconds(videoId);
+ return elapsed*getVideoLyricTimeScale(videoId);
 }
 function getLyricPlayerTimeForLine(line,lines=null,index=-1,videoId=currentVideoId){
  const lineTime=getLyricLineStartTime(line,lines,index);
- return Number.isFinite(lineTime)?lineTime+getLyricTimelineOffsetSeconds(videoId):NaN;
+ const scale=getVideoLyricTimeScale(videoId);
+ return Number.isFinite(lineTime)?lineTime/scale+getLyricTimelineOffsetSeconds(videoId):NaN;
 }
 function getLyricLineIndexAtPlayerTime(playerTime,videoId=currentVideoId){
  const time=Number(playerTime);
