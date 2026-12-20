@@ -104,4 +104,23 @@ assert not verifier.measure_first_line_anchor(
 assert not verifier.measure_first_line_anchor(
     5.0, [], 0.0)["verified"], "missing vocal evidence must remain unverified"
 
-print("PASS: identity matching, first-line offset diagnostics, and conservative no-auto-correction safeguards")
+
+# Robust drift detector: distributed high-confidence anchors should reveal a
+# progressive lead, while constant offsets, sparse anchors and outliers should
+# never produce an eligible affine calibration.
+linear = [(t, 0.933333 * t + 0.12, 0.92) for t in range(0, 91, 5)]
+linear_fit = verifier.fit_affine_timing_model(linear)
+assert linear_fit["eligible"] and abs(linear_fit["scale"] - 0.933333) < 0.002, linear_fit
+assert linear_fit["median_residual_seconds"] <= 0.01, linear_fit
+constant = [(t, t + 0.18, 0.90) for t in range(0, 91, 5)]
+constant_fit = verifier.fit_affine_timing_model(constant)
+assert not constant_fit["eligible"], constant_fit
+sparse = [(t, 0.93 * t, 0.95) for t in (0, 4, 8, 12, 16)]
+assert not verifier.fit_affine_timing_model(sparse)["eligible"], "short coverage must not calibrate"
+outliers = [(t, 0.94 * t + (4.0 if t == 35 else 0.0), 0.90) for t in range(0, 91, 5)]
+outlier_fit = verifier.fit_affine_timing_model(outliers)
+assert outlier_fit["eligible"] and abs(outlier_fit["scale"] - 0.94) < 0.003, outlier_fit
+low_confidence = [(t, 0.93 * t, 0.40) for t in range(0, 91, 5)]
+assert not verifier.fit_affine_timing_model(low_confidence)["eligible"], "weak text matches must be rejected"
+
+print("PASS: identity matching, first-line diagnostics, affine drift detection, and conservative calibration safeguards")
