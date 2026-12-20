@@ -41,6 +41,23 @@ def effective_app_offset(app_snapshot):
         raise ValueError("Invalid effective lyric timeline offset")
     return value
 
+def choose_candidate_for_line(candidates, expected, used):
+    """Choose the best unused vocal phrase and preserve its own start time."""
+    options=[]
+    for candidate in candidates:
+        ratio,start,end,first,last=candidate
+        signed_error=start-expected
+        delta=abs(signed_error)
+        if delta<=8.0 and not any(i in used for i in range(first,last+1)):
+            options.append((ratio-delta*0.12,ratio,delta,signed_error,first,last,start))
+    if not options:
+        return None
+    _,ratio,delta,signed_error,first,last,start=max(options,key=lambda item:item[0])
+    if ratio<0.48:
+        return None
+    return ratio,delta,signed_error,first,last,start
+
+
 def fetch_json(url):
     request=urllib.request.Request(url,headers={"User-Agent":"Music-Live-Audio-QA/1.0"})
     with urllib.request.urlopen(request,timeout=15) as response:
