@@ -10,7 +10,6 @@ on:
   push:
     branches:
       - native-v194
-      - feature/v194-33-affine-lyric-drift
       - fix/native-contextual-pronunciation-v194
       - fix/updater-device-diagnostics
       - feature/native-auto-update-v194
