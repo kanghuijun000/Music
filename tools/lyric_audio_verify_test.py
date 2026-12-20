@@ -127,6 +127,22 @@ low_confidence = [(t, 1.07 * t, 0.40) for t in range(0, 91, 5)]
 assert not verifier.fit_affine_timing_model(low_confidence)["eligible"], "weak text matches must be rejected"
 
 
+# Affine drift approval must be supported across most of the lyric timeline,
+# with observations distributed across at least three of four time regions.
+full_coverage = [(t, 1.06 * t, 0.93) for t in range(0, 91, 5)]
+full_coverage_result = verifier.validate_affine_anchor_coverage(
+    full_coverage, list(range(0, 91, 5)))
+assert full_coverage_result["eligible"], full_coverage_result
+early_cluster = [(t, 1.06 * t, 0.93) for t in range(0, 46, 5)]
+early_cluster_result = verifier.validate_affine_anchor_coverage(
+    early_cluster, list(range(0, 91, 5)))
+assert not early_cluster_result["eligible"], early_cluster_result
+two_region = [(t, 1.06 * t, 0.93) for t in list(range(0, 21, 5)) + list(range(70, 91, 5))]
+two_region_result = verifier.validate_affine_anchor_coverage(
+    two_region, list(range(0, 91, 5)))
+assert not two_region_result["eligible"], two_region_result
+
+
 # The selected anchor must carry the start time of the winning candidate,
 # not the final candidate visited while building the options list.
 selected = verifier.choose_candidate_for_line(
