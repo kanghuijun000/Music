@@ -10,6 +10,16 @@ assert(activity.includes('FirebaseApp.getApps(this).isEmpty()'), "Firebase must 
 assert(activity.includes('"music_updates"'), "notification channel must be created by the app");
 assert(service.includes("extends FirebaseMessagingService"), "native messaging service must handle foreground messages");
 assert(service.includes("getLaunchIntentForPackage"), "notification tap must open Music");
+assert(service.includes('message.getData()'), "foreground notifications must preserve the release data payload");
+assert(service.includes('launchIntent.putExtra(key, value)'), "foreground notification taps must forward the release marker");
+assert(activity.includes("onNewIntent(Intent intent)"), "notification taps into an existing activity must refresh its intent");
+assert(activity.includes("setIntent(intent)"), "latest notification intent must be available to the native bridge");
+const updaterPlugin = fs.readFileSync("native/android/MusicUpdaterPlugin.java", "utf8");
+const updater = fs.readFileSync("native-updater.js", "utf8");
+assert(updaterPlugin.includes("consumeUpdateNotificationLaunch"), "native bridge must expose notification launch detection");
+assert(updaterPlugin.includes('"update_available"'), "notification launch detection must validate update messages");
+assert(updater.includes("consumeUpdateNotificationLaunch(native)"), "web updater must consume notification launch signals");
+assert(updater.includes("await checkForUpdate(true)"), "notification taps must bypass the regular update-check interval");
 assert(workflow.includes("MUSIC_FIREBASE_ANDROID_CONFIG_JSON"), "workflow must accept Firebase Android config");
 assert(workflow.includes("MUSIC_FIREBASE_SERVICE_ACCOUNT_JSON"), "workflow must accept Firebase sender credentials");
 assert(workflow.includes('topic: "music-updates"'), "release workflow must target subscribed Music devices");
