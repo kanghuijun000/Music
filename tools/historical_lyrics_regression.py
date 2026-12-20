@@ -37,6 +37,7 @@ COMMITS = [
     ("837a3a642253bbdaf50c9bcc934c0e7cf89bc6be", "before-title-context-improvements"),
 ]
 FIXED = [
+    {"name": "NRm91fKbApQ — exact user-reported progressive lyric drift", "video_id": "NRm91fKbApQ", "audio_check": True, "seconds": 90},
     {"name": "오래된 노래 — exact user video", "video_id": "LMyH5WT7JEM", "audio_check": False, "seconds": 25},
     {"name": "Counting Stars — exact previously tested video", "video_id": "5vilULw-9Gg", "audio_check": False, "seconds": 25},
     {"name": "Sold Out — exact previously tested lyric video", "video_id": "GspDybPhOeY", "audio_check": False, "seconds": 25},
