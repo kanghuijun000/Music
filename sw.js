@@ -1,5 +1,5 @@
 const CACHE_PREFIX="music-pwa-";
-const CACHE_VERSION="music-affine-drift-v194-20261220-1";
+const CACHE_VERSION="music-installed-version-display-v194-20261221-1";
 const CACHE_NAME=CACHE_PREFIX+CACHE_VERSION;
 const APP_SHELL=[
  "./",

@@ -589,6 +589,16 @@
   initialized=true;clearTimeout(initRetryTimer);
   const manualButton=document.getElementById("manualUpdateCheckButton");
   if(manualButton)manualButton.style.display="";
+  const installedVersionNode=document.getElementById("installedAppVersion");
+  if(installedVersionNode){
+   withTimeout(native.getAppInfo(),10000,"설치된 앱 버전 확인").then(app=>{
+    const version=String(app?.versionName||"").replace(/^v/i,"").trim();
+    installedVersionNode.textContent=version?"현재 사용 버전: v"+version:"현재 버전을 확인할 수 없습니다.";
+   }).catch(error=>{
+    console.warn("Music installed version display failed:",error);
+    installedVersionNode.textContent="현재 버전을 확인할 수 없습니다.";
+   });
+  }
   window.MusicUpdater={checkForUpdates:manualCheckForUpdates};
   manualButton?.addEventListener("click",()=>{if(dialog?.open)dialog.close();const settings=document.getElementById("settingsDialog");if(settings?.open)settings.close();manualCheckForUpdates();});
   startAutomaticCheck();
