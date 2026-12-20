@@ -12,7 +12,8 @@ const timingBlock = source.slice(start, end);
 const context = {
   lyricOffsetSeconds: 0.3,
   currentVideoId: "TKDpOEkT0cY",
-  lyricState: { lines: [{ time: 0, text: "first lyric" }] }
+  lyricState: { lines: [{ time: 0, text: "first lyric" }] },
+  getSongManualLyricOffsetSeconds: () => 0
 };
 vm.createContext(context);
 vm.runInContext(timingBlock, context);
