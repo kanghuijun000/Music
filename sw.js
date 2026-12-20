@@ -1,12 +1,12 @@
 const CACHE_PREFIX="music-pwa-";
-const CACHE_VERSION="pwa-native-parity-20261209-1";
+const CACHE_VERSION="lyric-drift-calibration-20261220-2";
 const CACHE_NAME=CACHE_PREFIX+CACHE_VERSION;
 const APP_SHELL=[
  "./",
  "./index.html",
  "./install.html",
  "./style.css",
- "./app.js?v=pwa-native-parity-20261209-1",
+ "./app.js?v=lyric-drift-calibration-20261220-2",
  "./japanese-pronunciation-worker.js",
  "./manifest.json",
  "./icons/music-icon.svg",

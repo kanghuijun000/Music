@@ -104,4 +104,36 @@ assert not verifier.measure_first_line_anchor(
 assert not verifier.measure_first_line_anchor(
     5.0, [], 0.0)["verified"], "missing vocal evidence must remain unverified"
 
-print("PASS: identity matching, first-line offset diagnostics, and conservative no-auto-correction safeguards")
+
+# Robust drift detector: distributed high-confidence anchors should reveal a
+# progressive lead, while constant offsets, sparse anchors and outliers should
+# never produce an eligible affine calibration.
+linear = [(t, 1.071429 * t + 0.12, 0.92) for t in range(0, 91, 5)]
+linear_fit = verifier.fit_affine_timing_model(linear)
+assert linear_fit["eligible"] and abs(linear_fit["scale"] - 1.071429) < 0.002, linear_fit
+assert linear_fit["median_residual_seconds"] <= 0.01, linear_fit
+constant = [(t, t + 0.18, 0.90) for t in range(0, 91, 5)]
+constant_fit = verifier.fit_affine_timing_model(constant)
+assert not constant_fit["eligible"], constant_fit
+sparse = [(t, 1.07 * t, 0.95) for t in (0, 4, 8, 12, 16)]
+assert not verifier.fit_affine_timing_model(sparse)["eligible"], "short coverage must not calibrate"
+outliers = [(t, 1.06 * t + (4.0 if t == 35 else 0.0), 0.90) for t in range(0, 91, 5)]
+outlier_fit = verifier.fit_affine_timing_model(outliers)
+assert outlier_fit["eligible"] and abs(outlier_fit["scale"] - 1.06) < 0.003, outlier_fit
+abrupt = [(time, time + (0.0 if time < 45 else 2.0), 0.92) for time in range(0, 91, 5)]
+abrupt_fit = verifier.fit_affine_timing_model(abrupt)
+assert not abrupt_fit["eligible"], "an abrupt section jump must not be misclassified as smooth linear drift"
+low_confidence = [(t, 1.07 * t, 0.40) for t in range(0, 91, 5)]
+assert not verifier.fit_affine_timing_model(low_confidence)["eligible"], "weak text matches must be rejected"
+
+
+# The selected anchor must carry the start time of the winning candidate,
+# not the final candidate visited while building the options list.
+selected = verifier.choose_candidate_for_line(
+    [(0.95, 10.0, 10.4, 0, 1), (0.60, 14.0, 14.4, 2, 3)],
+    10.5,
+    set()
+)
+assert selected is not None and selected[-1] == 10.0, selected
+
+print("PASS: identity matching, affine drift detection, and conservative calibration safeguards")

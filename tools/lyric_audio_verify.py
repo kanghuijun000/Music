@@ -41,6 +41,23 @@ def effective_app_offset(app_snapshot):
         raise ValueError("Invalid effective lyric timeline offset")
     return value
 
+def choose_candidate_for_line(candidates, expected, used):
+    """Choose the best unused vocal phrase and preserve its own start time."""
+    options=[]
+    for candidate in candidates:
+        ratio,start,end,first,last=candidate
+        signed_error=start-expected
+        delta=abs(signed_error)
+        if delta<=8.0 and not any(i in used for i in range(first,last+1)):
+            options.append((ratio-delta*0.12,ratio,delta,signed_error,first,last,start))
+    if not options:
+        return None
+    _,ratio,delta,signed_error,first,last,start=max(options,key=lambda item:item[0])
+    if ratio<0.48:
+        return None
+    return ratio,delta,signed_error,first,last,start
+
+
 def fetch_json(url):
     request=urllib.request.Request(url,headers={"User-Agent":"Music-Live-Audio-QA/1.0"})
     with urllib.request.urlopen(request,timeout=15) as response:
@@ -184,6 +201,76 @@ def measure_first_line_anchor(line_time, candidates, app_offset, max_audio_time=
         "calibration_block_reason":"ASR timestamp uncertainty has not been independently measured or repeat-confirmed",
         "automatic_correction_applied":False,
         "warning":"ASR word timestamps are diagnostic estimates; confirm independently before changing playback timing."
+    }
+
+
+def fit_affine_timing_model(anchors):
+    """Robustly fit vocal_time = scale * baseline_lyric_time + offset.
+
+    Anchors are (baseline lyric time, recognized vocal start, text similarity).
+    Theil-Sen median pairwise slopes and median intercept resist a few bad ASR
+    phrase matches. The result is a proposal only; it is never auto-applied.
+    """
+    points=[]
+    for item in anchors or []:
+        if not isinstance(item,(tuple,list)) or len(item)<2:
+            continue
+        x,y=float(item[0]),float(item[1])
+        similarity=float(item[2]) if len(item)>2 else 1.0
+        if math.isfinite(x) and math.isfinite(y) and math.isfinite(similarity) and similarity>=0.48:
+            points.append((x,y,similarity))
+    points.sort(key=lambda p:p[0])
+    if len(points)<8:
+        return {"eligible":False,"reason":"fewer_than_8_anchors","anchor_count":len(points)}
+    span=points[-1][0]-points[0][0]
+    if span<20.0:
+        return {"eligible":False,"reason":"anchors_not_distributed_over_time","anchor_count":len(points),"anchor_span_seconds":round(span,3)}
+    def fit(source):
+        slopes=[]
+        for i,left in enumerate(source):
+            for right in source[i+1:]:
+                dx=right[0]-left[0]
+                if dx>=2.0:
+                    slopes.append((right[1]-left[1])/dx)
+        if not slopes:
+            return None
+        scale=sorted(slopes)[len(slopes)//2]
+        intercepts=sorted(p[1]-scale*p[0] for p in source)
+        intercept=intercepts[len(intercepts)//2]
+        return scale,intercept
+    model=fit(points)
+    if not model:
+        return {"eligible":False,"reason":"insufficient_time_separation","anchor_count":len(points)}
+    scale,intercept=model
+    residuals=[p[1]-(scale*p[0]+intercept) for p in points]
+    inliers=[p for p,r in zip(points,residuals) if abs(r)<=0.75]
+    if len(inliers)>=8 and len(inliers)<len(points):
+        refined=fit(inliers)
+        if refined:
+            scale,intercept=refined
+            points=inliers
+            residuals=[p[1]-(scale*p[0]+intercept) for p in points]
+            span=points[-1][0]-points[0][0]
+    absolute=sorted(abs(r) for r in residuals)
+    median=absolute[len(absolute)//2]
+    p90=absolute[min(len(absolute)-1,math.ceil(len(absolute)*0.90)-1)]
+    constant_intercept=sorted(p[1]-p[0] for p in points)[len(points)//2]
+    constant_residuals=sorted(abs(p[1]-(p[0]+constant_intercept)) for p in points)
+    constant_median=constant_residuals[len(constant_residuals)//2]
+    improvement=(constant_median-median)/max(constant_median,0.001)
+    eligible=(len(points)>=8 and span>=20.0 and 0.90<=scale<=1.10
+              and median<=0.35 and p90<=0.75 and improvement>=0.35
+              and abs(scale-1.0)>=0.005)
+    reason="eligible_for_review" if eligible else "confidence_thresholds_not_met"
+    return {
+        "eligible":eligible,"reason":reason,"anchor_count":len(points),
+        "anchor_span_seconds":round(span,3),"scale":round(scale,6),
+        "offset_seconds":round(intercept,3),
+        "median_residual_seconds":round(median,3),
+        "p90_residual_seconds":round(p90,3),
+        "constant_model_median_residual_seconds":round(constant_median,3),
+        "improvement_over_constant":round(improvement,3),
+        "mean_text_similarity":round(sum(p[2] for p in points)/len(points),3)
     }
 
 def verify(audio_path,video_id,app_snapshot,identified=None):
@@ -340,18 +427,11 @@ def verify(audio_path,video_id,app_snapshot,identified=None):
             used=set()
             for line_index,line in enumerate(lines):
                 expected=float(line["time"])+offset
-                options=[]
-                for candidate in candidates_by_line[line_index]:
-                    ratio,start,end,first,last=candidate
-                    signed_error=start-expected
-                    delta=abs(signed_error)
-                    if delta<=2.5 and not any(i in used for i in range(first,last+1)):
-                        options.append((ratio-delta*0.12,ratio,delta,signed_error,first,last))
-                if options:
-                    _,ratio,delta,signed_error,first,last=max(options,key=lambda x:x[0])
-                    if ratio>=0.48:
-                        matches.append((ratio,delta,signed_error,line_index))
-                        used.update(range(first,last+1))
+                selected=choose_candidate_for_line(candidates_by_line[line_index],expected,used)
+                if selected:
+                    ratio,delta,signed_error,first,last,start=selected
+                    matches.append((ratio,delta,signed_error,line_index,start))
+                    used.update(range(first,last+1))
             if not matches:
                 return None
             errors=sorted(item[1] for item in matches)
@@ -390,18 +470,35 @@ def verify(audio_path,video_id,app_snapshot,identified=None):
         app_offset=effective_app_offset(app_snapshot)
         offset_error=abs(offset-app_offset)
         content_ok=len(matches)>=8 and ratio>=0.40 and average>=0.50
-        # Do not call a song synchronized merely because a broad search found
-        # a plausible lyric match: the app's actual constant offset must agree.
-        sync_ok=content_ok and median<=0.35 and offset_error<=0.25
+        affine_anchors=[
+            (float(lines[item[3]]["time"])+app_offset,float(item[4]),float(item[0]))
+            for item in matches if 0<=item[3]<len(lines)
+        ]
+        affine=fit_affine_timing_model(affine_anchors)
+        drift_detected=content_ok and bool(affine.get("eligible"))
+        # An affine fit is a reviewable calibration proposal, never an automatic
+        # correction. The app remains on its existing timing until approved.
+        sync_ok=(content_ok and not drift_detected and median<=0.35 and offset_error<=0.25)
         report.update(matched_vocal_lines=len(matches),eligible_lyric_lines=eligible,
                       matched_line_ratio=round(ratio,3),
-                      offset_model="single_constant_offset",
+                      offset_model="affine_drift_detected" if drift_detected else "single_constant_offset",
                       offset_search_resolution_seconds=0.025,
                       estimated_video_intro_or_lyric_offset_seconds=round(offset,3),
                       median_vocal_word_start_error_seconds=round(median,3),
                       median_signed_vocal_lyric_residual_seconds=round(median_signed,3),
                       p90_vocal_lyric_residual_seconds=round(p90_residual,3),
-                      mean_text_similarity=round(average,3))
+                      mean_text_similarity=round(average,3),
+                      drift_detected=drift_detected,
+                      affine_calibration=affine,
+                      automatic_correction_applied=False,
+                      proposed_runtime_calibration=(
+                          {"model":"affine_v1","scale":affine["scale"],
+                           "offsetSeconds":affine["offset_seconds"],
+                           "anchorCount":affine["anchor_count"],
+                           "anchorSpanSeconds":affine["anchor_span_seconds"],
+                           "medianResidualSeconds":affine["median_residual_seconds"],
+                           "p90ResidualSeconds":affine["p90_residual_seconds"]}
+                          if drift_detected else None))
         report.update(app_applied_offset_seconds=round(app_offset,3),
                       first_line_anchor=first_line_anchor,
                       video_manual_advance_seconds=round(float(app_snapshot.get("videoManualAdvanceSeconds") or 0),3),
@@ -411,8 +508,10 @@ def verify(audio_path,video_id,app_snapshot,identified=None):
         report["vocal_sync_verified"]=sync_ok
         report["overall"]="PASS" if sync_ok else "INCONCLUSIVE" if not content_ok else "FAIL"
         if not sync_ok:
-            if not content_ok:
-                report["reason"]="Too few high-confidence matching vocal lines to verify a whole-song constant offset"
+            if drift_detected:
+                report["reason"]="Progressive lyric drift detected; review the proposed affine calibration. No runtime correction was applied."
+            elif not content_ok:
+                report["reason"]="Too few high-confidence matching vocal lines to verify a whole-song timing model"
             elif offset_error>0.25:
                 report["reason"]=f"Measured constant vocal offset ({offset:.3f}s) differs from the app timeline offset ({app_offset:.3f}s)"
             else:
