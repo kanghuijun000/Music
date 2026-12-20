@@ -126,4 +126,14 @@ assert not abrupt_fit["eligible"], "an abrupt section jump must not be misclassi
 low_confidence = [(t, 1.07 * t, 0.40) for t in range(0, 91, 5)]
 assert not verifier.fit_affine_timing_model(low_confidence)["eligible"], "weak text matches must be rejected"
 
+
+# The selected anchor must carry the start time of the winning candidate,
+# not the final candidate visited while building the options list.
+selected = verifier.choose_candidate_for_line(
+    [(0.95, 10.0, 10.4, 0, 1), (0.60, 14.0, 14.4, 2, 3)],
+    10.5,
+    set()
+)
+assert selected is not None and selected[-1] == 10.0, selected
+
 print("PASS: identity matching, affine drift detection, and conservative calibration safeguards")
