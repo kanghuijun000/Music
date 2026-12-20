@@ -144,20 +144,35 @@ function getLyricWordTimingEvidence(lines=lyricState.lines,limit=5){
 function getLyricTimelineOffsetSeconds(videoId=currentVideoId){
  return (Number(lyricOffsetSeconds)||0)-getVideoManualAdvanceSeconds(videoId)-LYRIC_LEAD_SECONDS-getVideoFirstLineCalibrationSeconds(videoId)+getVideoTimelineDelaySeconds(videoId)+getSongManualLyricOffsetSeconds(videoId);
 }
-// Reviewed per-upload affine timing calibrations. Entries are added only after
-// high-confidence, full-song audio verification and human review.
-const VIDEO_LYRIC_AFFINE_CALIBRATION_BY_VIDEO=Object.freeze({});
+// Per-upload affine timing calibrations. The NRm91fKbApQ entry is an explicitly
+// experimental one-point estimate from the user's report (~2s lyric lead near
+// 30s). It is isolated to that video and must be confirmed on-device; it is not
+// treated as a verified whole-song calibration.
+const VIDEO_LYRIC_AFFINE_CALIBRATION_BY_VIDEO=Object.freeze({
+ "NRm91fKbApQ":{model:"affine_v1",experimental:true,scale:30/28,anchorPlayerTimeSeconds:30,anchorLyricTimeSeconds:28}
+});
 function getVideoLyricAffineCalibration(videoId){
  const value=VIDEO_LYRIC_AFFINE_CALIBRATION_BY_VIDEO[String(videoId||"")];
  if(!value||value.model!=="affine_v1")return null;
- const scale=finiteTimestampSeconds(value.scale),offsetSeconds=finiteTimestampSeconds(value.offsetSeconds);
+ const scale=finiteTimestampSeconds(value.scale);
+ if(!Number.isFinite(scale)||scale<0.90||scale>1.10)return null;
+ if(value.experimental===true){
+  const anchorPlayerTimeSeconds=finiteTimestampSeconds(value.anchorPlayerTimeSeconds);
+  const anchorLyricTimeSeconds=finiteTimestampSeconds(value.anchorLyricTimeSeconds);
+  if(!Number.isFinite(anchorPlayerTimeSeconds)||!Number.isFinite(anchorLyricTimeSeconds)||
+     anchorPlayerTimeSeconds<=0||anchorLyricTimeSeconds<0)return null;
+  const offsetSeconds=anchorPlayerTimeSeconds-
+   scale*(anchorLyricTimeSeconds+getLyricTimelineOffsetSeconds(videoId));
+  return Number.isFinite(offsetSeconds)?{scale,offsetSeconds,experimental:true}:null;
+ }
+ const offsetSeconds=finiteTimestampSeconds(value.offsetSeconds);
  const anchorCount=Number(value.anchorCount),anchorSpanSeconds=Number(value.anchorSpanSeconds);
  const medianResidualSeconds=Number(value.medianResidualSeconds),p90ResidualSeconds=Number(value.p90ResidualSeconds);
- if(!Number.isFinite(scale)||scale<0.90||scale>1.10||!Number.isFinite(offsetSeconds)||
-    !Number.isInteger(anchorCount)||anchorCount<8||!Number.isFinite(anchorSpanSeconds)||anchorSpanSeconds<20||
+ if(!Number.isFinite(offsetSeconds)||!Number.isInteger(anchorCount)||anchorCount<8||
+    !Number.isFinite(anchorSpanSeconds)||anchorSpanSeconds<20||
     !Number.isFinite(medianResidualSeconds)||medianResidualSeconds>0.35||
     !Number.isFinite(p90ResidualSeconds)||p90ResidualSeconds>0.75)return null;
- return {scale,offsetSeconds};
+ return {scale,offsetSeconds,experimental:false};
 }
 
 function getLyricTimelineTime(playerTime,videoId=currentVideoId){
