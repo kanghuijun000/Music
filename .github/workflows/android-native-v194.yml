@@ -88,6 +88,7 @@ jobs:
           node tools/modal_scroll_lock_test.js
           node tools/native_updater_test.js
           node tools/native_updater_runtime_test.js
+          node tools/native_push_notifications_test.js
           node tools/native_permission_gate_test.js
           node tools/playlist_lyrics_metadata_test.js
           node tools/playlist_shuffle_test.js
