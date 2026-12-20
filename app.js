@@ -1248,7 +1248,7 @@ function getSongManualLyricOffsetSeconds(videoId=currentVideoId){
  const identity=getSongManualOffsetIdentity();
  if(!identity)return 0;
  const value=Number(readSongManualOffsets()[identity.key]);
- return Number.isFinite(value)?Math.max(-10,Math.min(10,value)):0;
+ return Number.isFinite(value)?value:0;
 }
 function renderSongManualOffsetControls(){
  if(!el.manualLyricOffsetInput)return;
@@ -1272,8 +1272,8 @@ function applySongManualLyricOffset(){
   return;
  }
  const value=Number(raw);
- if(!Number.isFinite(value)||Math.abs(value)>10){
-  el.manualLyricOffsetStatus.textContent="보정값은 -10초부터 10초 사이로 입력해 주세요.";
+ if(!Number.isFinite(value)){
+  el.manualLyricOffsetStatus.textContent="유효한 숫자를 입력해 주세요.";
   return;
  }
  const offsets=readSongManualOffsets();
