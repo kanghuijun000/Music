@@ -163,12 +163,26 @@ public class MainActivity extends BridgeActivity {
 
     private void completePermissionGate() {
         permissionGateComplete = true;
+        createUpdateNotificationChannel();
         subscribeToMusicUpdateNotifications();
         if (permissionBlocker != null) {
             ViewGroup parent = (ViewGroup) permissionBlocker.getParent();
             if (parent != null) parent.removeView(permissionBlocker);
             permissionBlocker = null;
         }
+    }
+
+    private void createUpdateNotificationChannel() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return;
+        android.app.NotificationManager manager =
+                (android.app.NotificationManager) getSystemService(NOTIFICATION_SERVICE);
+        if (manager == null) return;
+        android.app.NotificationChannel channel = new android.app.NotificationChannel(
+                "music_updates",
+                "Music 업데이트 알림",
+                android.app.NotificationManager.IMPORTANCE_HIGH);
+        channel.setDescription("새 Music 버전이 출시되었을 때 알려줍니다.");
+        manager.createNotificationChannel(channel);
     }
 
     private void subscribeToMusicUpdateNotifications() {
