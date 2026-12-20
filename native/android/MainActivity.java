@@ -13,6 +13,9 @@ import android.provider.Settings;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
+
+import com.google.firebase.FirebaseApp;
+import com.google.firebase.messaging.FirebaseMessaging;
 import android.widget.FrameLayout;
 import android.widget.TextView;
 
@@ -160,11 +163,24 @@ public class MainActivity extends BridgeActivity {
 
     private void completePermissionGate() {
         permissionGateComplete = true;
+        subscribeToMusicUpdateNotifications();
         if (permissionBlocker != null) {
             ViewGroup parent = (ViewGroup) permissionBlocker.getParent();
             if (parent != null) parent.removeView(permissionBlocker);
             permissionBlocker = null;
         }
+    }
+
+    private void subscribeToMusicUpdateNotifications() {
+        // Existing installations remain fully usable without Firebase configuration.
+        // Once configured, this device subscribes to release announcements.
+        if (FirebaseApp.getApps(this).isEmpty()) return;
+        FirebaseMessaging.getInstance().subscribeToTopic("music-updates")
+                .addOnCompleteListener(task -> {
+                    if (!task.isSuccessful()) {
+                        android.util.Log.w("MusicPush", "Could not subscribe to update notifications");
+                    }
+                });
     }
 
     private void showPermissionBlocker() {
