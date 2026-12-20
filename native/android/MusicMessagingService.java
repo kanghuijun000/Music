@@ -6,6 +6,7 @@ import android.app.PendingIntent;
 import android.content.Context;
 import android.content.Intent;
 import android.os.Build;
+import java.util.Map;
 
 import androidx.core.app.NotificationCompat;
 import androidx.core.app.NotificationManagerCompat;
@@ -28,15 +29,23 @@ public class MusicMessagingService extends FirebaseMessagingService {
                 ? notification.getTitle() : "Music 새 업데이트";
         String body = notification != null && notification.getBody() != null
                 ? notification.getBody() : "새 버전을 사용할 수 있습니다. Music을 열어 업데이트하세요.";
-        showUpdateNotification(title, body);
+        showUpdateNotification(title, body, message.getData());
     }
 
-    private void showUpdateNotification(String title, String body) {
+    private void showUpdateNotification(String title, String body, Map<String, String> data) {
         createNotificationChannel();
 
         Intent launchIntent = getPackageManager().getLaunchIntentForPackage(getPackageName());
         if (launchIntent == null) return;
         launchIntent.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
+        // Preserve the release marker when the notification is tapped. The app uses
+        // this explicit signal to bypass its normal update-check interval.
+        if (data != null) {
+            for (String key : new String[]{"type", "version", "tag"}) {
+                String value = data.get(key);
+                if (value != null && !value.isEmpty()) launchIntent.putExtra(key, value);
+            }
+        }
 
         PendingIntent pendingIntent = PendingIntent.getActivity(
                 this,

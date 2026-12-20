@@ -110,6 +110,30 @@ public class MusicUpdaterPlugin extends Plugin {
     }
 
     @PluginMethod
+    public void consumeUpdateNotificationLaunch(PluginCall call) {
+        JSObject result = new JSObject();
+        boolean openedFromUpdateNotification = false;
+        Intent launchIntent = getActivity() == null ? null : getActivity().getIntent();
+        if (launchIntent != null) {
+            String type = launchIntent.getStringExtra("type");
+            String version = launchIntent.getStringExtra("version");
+            String tag = launchIntent.getStringExtra("tag");
+            openedFromUpdateNotification = "update_available".equals(type)
+                    && version != null && version.matches("\\d+(?:\\.\\d+)*")
+                    && tag != null && tag.equals("v" + version);
+            if (openedFromUpdateNotification) {
+                // Consume once so later ordinary resumes do not repeatedly force checks.
+                launchIntent.removeExtra("type");
+                launchIntent.removeExtra("version");
+                launchIntent.removeExtra("tag");
+                getActivity().setIntent(launchIntent);
+            }
+        }
+        result.put("openedFromUpdateNotification", openedFromUpdateNotification);
+        call.resolve(result);
+    }
+
+    @PluginMethod
     public void getAppInfo(PluginCall call) {
         try {
             PackageInfo info = getContext().getPackageManager().getPackageInfo(getContext().getPackageName(), 0);

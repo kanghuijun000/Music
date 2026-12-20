@@ -47,6 +47,13 @@ public class MainActivity extends BridgeActivity {
     }
 
     @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        // Keep the latest notification-tap extras available to the Capacitor plugin.
+        setIntent(intent);
+    }
+
+    @Override
     public void onResume() {
         super.onResume();
         if (!permissionGateComplete && !notificationRequestInFlight && !permissionDialogShowing) {

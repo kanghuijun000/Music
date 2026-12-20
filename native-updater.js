@@ -543,10 +543,25 @@
    actionNode.disabled=false;
   }finally{restoringAfterResume=false;}
  }
+ async function consumeUpdateNotificationLaunch(native){
+  if(!native||typeof native.consumeUpdateNotificationLaunch!=="function")return false;
+  try{
+   const launch=await native.consumeUpdateNotificationLaunch();
+   if(!launch?.openedFromUpdateNotification)return false;
+   dismissedThisSession=false;lastCheckAt=0;
+   clearTimeout(automaticRetryTimer);automaticRetryTimer=null;automaticRetryCount=0;
+   await checkForUpdate(true);
+   return true;
+  }catch(error){
+   console.warn("Music update notification handoff failed:",error);
+   return false;
+  }
+ }
  async function handleAppResume(){
   if(dialog?.open){restoreAfterExternalInstaller();return;}
   const native=plugin();
   if(native){
+   if(await consumeUpdateNotificationLaunch(native))return;
    try{
     const install=await native.getInstallStatus();
     if(install.status==="pending_user_action"||install.status==="committing"||install.status==="permission_required"){
@@ -601,7 +616,12 @@
   }
   window.MusicUpdater={checkForUpdates:manualCheckForUpdates};
   manualButton?.addEventListener("click",()=>{if(dialog?.open)dialog.close();const settings=document.getElementById("settingsDialog");if(settings?.open)settings.close();manualCheckForUpdates();});
-  startAutomaticCheck();
+  consumeUpdateNotificationLaunch(native).then(opened=>{
+   if(!opened)startAutomaticCheck();
+  }).catch(error=>{
+   console.warn("Music notification launch check failed:",error);
+   startAutomaticCheck();
+  });
   document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")handleAppResume();});
   const appPlugin=window.Capacitor?.Plugins?.App;
   if(appPlugin?.addListener)appPlugin.addListener("appStateChange",state=>{if(state?.isActive)handleAppResume();});
