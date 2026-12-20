@@ -7,6 +7,7 @@ on:
     types: [opened, synchronize, reopened, ready_for_review]
     branches:
       - fix/native-contextual-pronunciation-v194
+      - fix/unbounded-song-lyric-offset-v194
   push:
     branches:
       - native-v194
