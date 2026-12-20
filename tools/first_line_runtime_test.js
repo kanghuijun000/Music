@@ -218,4 +218,25 @@ assert.ok(Math.abs(calibratedContext.getLyricTimelineTime(expectedPlayerTime,"ca
 assert.ok(Math.abs(calibratedContext.getLyricPlayerTimeForLine({time:targetLyricTime},null,-1,"calibrated-video")-expectedPlayerTime)<1e-6);
 assert.equal(calibratedContext.getVideoLyricAffineCalibration("unknown-video"),null);
 
-console.log("PASS: native affine drift correction and video-only isolation.");
+// The reported video receives an explicitly experimental, video-only estimate.
+// The reported ~2s lead at ~30s is treated as a provisional anchor, not as a
+// verified full-song model. Every other video must remain on the legacy path.
+const experimentalContext = {
+  lyricOffsetSeconds:0.3,
+  currentVideoId:"NRm91fKbApQ",
+  lyricState:{lines:[{time:0,text:"first lyric"}]},
+  getSongManualLyricOffsetSeconds:()=>0
+};
+vm.createContext(experimentalContext);
+vm.runInContext(timingBlock,experimentalContext);
+const experimental = experimentalContext.getVideoLyricAffineCalibration("NRm91fKbApQ");
+assert.ok(experimental && experimental.experimental === true, experimental);
+assert.ok(Math.abs(experimentalContext.getLyricTimelineTime(30,"NRm91fKbApQ")-28)<1e-6,
+  "the provisional estimate must align the reported ~30s player point to the ~28s lyric point");
+const experimentalRoundTrip = experimentalContext.getLyricPlayerTimeForLine(
+  {time:28},null,-1,"NRm91fKbApQ");
+assert.ok(Math.abs(experimentalRoundTrip-30)<1e-6, experimentalRoundTrip);
+assert.equal(experimentalContext.getVideoLyricAffineCalibration("unlisted-video"),null,
+  "the experimental estimate must not leak into unrelated videos");
+
+console.log("PASS: affine drift correction, provisional target anchor, and video-only isolation.");
