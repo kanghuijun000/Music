@@ -137,7 +137,7 @@ def check_static() -> list[dict]:
         "manual vocal-start timing check is available": "auditMarkButton" in app and "medianUserMarkedOffsetMs" in app,
         "render, audit and QA use one shared lyric timeline conversion": "function getLyricTimelineTime" in app and "return getLyricLineIndexAtPlayerTime(playerTime,currentVideoId);" in app and "getLyricPlayerTimeForLine(line,lyricState.lines,index,currentVideoId)" in app,
         "audio regression includes manual correction and display lead in the app offset": "effectiveAppOffsetSeconds" in app and "def effective_app_offset(app_snapshot):" in verifier and "offset_error<=0.25" in verifier,
-        "audio regression fits one constant offset with a fine search": "offset_model=\"single_constant_offset\"" in verifier and "offset_search_resolution_seconds=0.025" in verifier and "delta<=2.5" in verifier,
+        "audio regression supports constant-offset and confidence-gated affine drift models": "offset_model=\"single_constant_offset\"" in verifier and "affine_drift_detected" in verifier and "offset_search_resolution_seconds=0.025" in verifier and "delta<=8.0" in verifier and "automatic_correction_applied=False" in verifier,
         "official YouTube descriptions reach the app identity parser": "fetch_video_description(video_id)" in verifier and '"description": description' in probe and "video_title, expected_title, expected_artist, channel, description = identified" in probe,
         "YouTube search results retain video descriptions for artist identification": 'description:String(v.snippet.description||"")' in app,
         "QA snapshot exposes provider-level lyric diagnostics": "lyricFlow:{events:lyricFlowAudit.videoId===currentVideoId" in app,
