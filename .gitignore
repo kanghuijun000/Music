@@ -1,0 +1,30 @@
+# Dependencies and generated build output
+node_modules/
+www/
+android/
+.gradle/
+local.properties
+
+# Signing material and local secrets
+.env
+.env.*
+!.env.example
+*.jks
+*.keystore
+*.p12
+
+# Generated packages and logs
+*.apk
+*.aab
+*.log
+.DS_Store
+Thumbs.db
+
+# Python caches and generated regression reports
+__pycache__/
+*.py[cod]
+.pytest_cache/
+historical-lyrics-regression-*.json
+lyrics-health-report.json
+youtube-audio-probe-report.json
+japanese-lyrics-visual-audit*.png
