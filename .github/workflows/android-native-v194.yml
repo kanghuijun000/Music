@@ -7,11 +7,11 @@ on:
     types: [opened, synchronize, reopened, ready_for_review]
     branches:
       - fix/native-contextual-pronunciation-v194
-      - fix/unbounded-song-lyric-offset-v194
   push:
     branches:
       - native-v194
       - fix/native-contextual-pronunciation-v194
+      - fix/unbounded-song-lyric-offset-v194
       - fix/updater-device-diagnostics
       - feature/native-auto-update-v194
       - feature/native-auto-update-v194-retry
@@ -27,8 +27,8 @@ on:
       - 'tools/playlist_shuffle_test.js'
       - 'tools/playlist_drag_autoscroll_test.js'
       - 'tools/repeat_one_test.js'
-      - 'tools/first_line_runtime_test.js',
-      'tools/song_manual_offset_test.js'
+      - 'tools/first_line_runtime_test.js'
+      - 'tools/song_manual_offset_test.js'
       - 'tools/lyric_audio_verify.py'
       - 'tools/lyric_audio_verify_test.py'
       - 'tools/native_updater_test.js'
