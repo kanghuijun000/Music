@@ -120,6 +120,9 @@ assert not verifier.fit_affine_timing_model(sparse)["eligible"], "short coverage
 outliers = [(t, 1.06 * t + (4.0 if t == 35 else 0.0), 0.90) for t in range(0, 91, 5)]
 outlier_fit = verifier.fit_affine_timing_model(outliers)
 assert outlier_fit["eligible"] and abs(outlier_fit["scale"] - 1.06) < 0.003, outlier_fit
+abrupt = [(time, time + (0.0 if time < 45 else 2.0), 0.92) for time in range(0, 91, 5)]
+abrupt_fit = verifier.fit_affine_timing_model(abrupt)
+assert not abrupt_fit["eligible"], "an abrupt section jump must not be misclassified as smooth linear drift"
 low_confidence = [(t, 1.07 * t, 0.40) for t in range(0, 91, 5)]
 assert not verifier.fit_affine_timing_model(low_confidence)["eligible"], "weak text matches must be rejected"
 
