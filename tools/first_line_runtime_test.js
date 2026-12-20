@@ -204,4 +204,18 @@ assert.equal(evidence[0].appliedWordAnchorDelta, 0.05,
   "QA evidence must expose the actual applied word-anchor delta");
 assert.ok(Math.abs(context.getLyricLineStartTime(lineAt200ms) - 10.20) < 1e-9);
 
-console.log("PASS: video-only calibration isolation, existing word-anchor safeguards, and read-only QA evidence.");
+
+const calibratedTimingBlock = timingBlock.replace(
+  "const VIDEO_LYRIC_AFFINE_CALIBRATION_BY_VIDEO=Object.freeze({});",
+  "const VIDEO_LYRIC_AFFINE_CALIBRATION_BY_VIDEO=Object.freeze({\"calibrated-video\":{model:\"affine_v1\",scale:1.0714286,offsetSeconds:0.12,anchorCount:12,anchorSpanSeconds:60,medianResidualSeconds:0.08,p90ResidualSeconds:0.2}});"
+);
+const calibratedContext = {lyricOffsetSeconds:0.3,currentVideoId:"calibrated-video",lyricState:{lines:[{time:0,text:"first lyric"}]},getSongManualLyricOffsetSeconds:()=>0};
+vm.createContext(calibratedContext);
+vm.runInContext(calibratedTimingBlock,calibratedContext);
+const targetLyricTime=28;
+const expectedPlayerTime=(targetLyricTime+calibratedContext.getLyricTimelineOffsetSeconds("calibrated-video"))*1.0714286+0.12;
+assert.ok(Math.abs(calibratedContext.getLyricTimelineTime(expectedPlayerTime,"calibrated-video")-targetLyricTime)<1e-6);
+assert.ok(Math.abs(calibratedContext.getLyricPlayerTimeForLine({time:targetLyricTime},null,-1,"calibrated-video")-expectedPlayerTime)<1e-6);
+assert.equal(calibratedContext.getVideoLyricAffineCalibration("unknown-video"),null);
+
+console.log("PASS: native affine drift correction and video-only isolation.");
