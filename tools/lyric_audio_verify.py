@@ -498,8 +498,10 @@ def verify(audio_path,video_id,app_snapshot,identified=None):
         report["vocal_sync_verified"]=sync_ok
         report["overall"]="PASS" if sync_ok else "INCONCLUSIVE" if not content_ok else "FAIL"
         if not sync_ok:
-            if not content_ok:
-                report["reason"]="Too few high-confidence matching vocal lines to verify a whole-song constant offset"
+            if drift_detected:
+                report["reason"]="Progressive lyric drift detected; review the proposed affine calibration. No runtime correction was applied."
+            elif not content_ok:
+                report["reason"]="Too few high-confidence matching vocal lines to verify a whole-song timing model"
             elif offset_error>0.25:
                 report["reason"]=f"Measured constant vocal offset ({offset:.3f}s) differs from the app timeline offset ({app_offset:.3f}s)"
             else:
