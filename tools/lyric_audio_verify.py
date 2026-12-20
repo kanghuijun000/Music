@@ -273,6 +273,40 @@ def fit_affine_timing_model(anchors):
     }
 
 
+
+def validate_affine_anchor_coverage(anchors, lyric_times):
+    """Require drift anchors to cover most of the lyric timeline, not one section."""
+    times=sorted(
+        float(item[0]) for item in (anchors or [])
+        if isinstance(item,(tuple,list)) and len(item)>=2
+        and math.isfinite(float(item[0]))
+    )
+    lyric_values=sorted(
+        float(value) for value in (lyric_times or [])
+        if math.isfinite(float(value))
+    )
+    if len(times)<8 or len(lyric_values)<2:
+        return {"eligible":False,"reason":"insufficient_anchors_or_lyric_timeline",
+                "anchor_count":len(times),"anchor_span_seconds":0.0,"covered_quarters":0}
+    lyric_span=lyric_values[-1]-lyric_values[0]
+    anchor_span=times[-1]-times[0]
+    required_span=max(20.0,lyric_span*0.60)
+    if lyric_span<=0 or anchor_span<required_span:
+        return {"eligible":False,"reason":"anchors_do_not_cover_most_of_lyric_timeline",
+                "anchor_count":len(times),"anchor_span_seconds":round(anchor_span,3),
+                "required_span_seconds":round(required_span,3),"covered_quarters":0}
+    counts=[0,0,0,0]
+    for value in times:
+        bucket=min(3,max(0,int((value-lyric_values[0])/lyric_span*4)))
+        counts[bucket]+=1
+    covered=sum(1 for count in counts if count>=2)
+    eligible=covered>=3
+    return {"eligible":eligible,
+            "reason":"sufficient_timeline_coverage" if eligible else "anchors_clustered_in_timeline",
+            "anchor_count":len(times),"anchor_span_seconds":round(anchor_span,3),
+            "required_span_seconds":round(required_span,3),
+            "covered_quarters":covered,"quarter_anchor_counts":counts}
+
 def verify(audio_path,video_id,app_snapshot,identified=None):
     report={"app_lyrics_loaded":False,"identity_verified":False,
             "transcription_verified":False,"lyric_content_verified":False,
@@ -474,10 +508,19 @@ def verify(audio_path,video_id,app_snapshot,identified=None):
             for item in matches if 0<=item[3]<len(lines)
         ]
         affine=fit_affine_timing_model(affine_anchors)
-        drift_detected=content_ok and bool(affine.get("eligible"))
+        affine_coverage=validate_affine_anchor_coverage(
+            affine_anchors,
+            [float(line["time"])+app_offset for line in lines
+             if float(line["time"])<=float(words[-1][1])+2.5]
+        )
+        affine_candidate=bool(affine.get("eligible"))
+        drift_detected=content_ok and affine_candidate and bool(affine_coverage.get("eligible"))
+        # A mathematically plausible fit with incomplete song coverage is not a
+        # pass: it remains inconclusive rather than being mistaken for constant sync.
+        insufficient_drift_coverage=content_ok and affine_candidate and not affine_coverage.get("eligible")
         # An affine fit is a reviewable calibration proposal, never an automatic
         # correction. The app remains on its existing timing until approved.
-        sync_ok=(content_ok and not drift_detected and median<=0.35 and offset_error<=0.25)
+        sync_ok=(content_ok and not affine_candidate and median<=0.35 and offset_error<=0.25)
         report.update(matched_vocal_lines=len(matches),eligible_lyric_lines=eligible,
                       matched_line_ratio=round(ratio,3),
                       offset_model="affine_drift_detected" if drift_detected else "single_constant_offset",
@@ -489,6 +532,7 @@ def verify(audio_path,video_id,app_snapshot,identified=None):
                       mean_text_similarity=round(average,3),
                       drift_detected=drift_detected,
                       affine_calibration=affine,
+                      affine_anchor_coverage=affine_coverage,
                       automatic_correction_applied=False,
                       proposed_runtime_calibration=(
                           {"model":"affine_v1","scale":affine["scale"],
@@ -507,7 +551,10 @@ def verify(audio_path,video_id,app_snapshot,identified=None):
         report["vocal_sync_verified"]=sync_ok
         report["overall"]="PASS" if sync_ok else "INCONCLUSIVE" if not content_ok else "FAIL"
         if not sync_ok:
-            if drift_detected:
+            if insufficient_drift_coverage:
+                report["overall"]="INCONCLUSIVE"
+                report["reason"]="A progressive-drift candidate was found, but anchors do not cover enough of the full lyric timeline"
+            elif drift_detected:
                 report["reason"]="Progressive lyric drift detected; review the proposed affine calibration. No runtime correction was applied."
             elif not content_ok:
                 report["reason"]="Too few high-confidence matching vocal lines to verify a whole-song timing model"
