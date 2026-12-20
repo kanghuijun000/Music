@@ -80,6 +80,9 @@ const htmlSource = fs.readFileSync(path.join(__dirname, "..", "index.html"), "ut
 assert.ok(htmlSource.includes('<script src="native-updater.js" defer></script>'), "native updater must load as part of the native app document");
 assert.ok(updaterSource.includes('document.addEventListener("DOMContentLoaded",init)'), "automatic update initialization must be registered for document startup");
 assert.ok(initSource.includes("if(!native)"), "automatic update initialization must tolerate a native bridge that is not ready yet");
+assert.ok(htmlSource.includes('id="installedAppVersion"'), "system settings must include a current installed-version label");
+assert.ok(initSource.includes('withTimeout(native.getAppInfo(),10000,"설치된 앱 버전 확인").then(app=>{'), "system settings must read the actual installed Android version from the native package");
+assert.ok(initSource.includes('installedVersionNode.textContent=version?"현재 사용 버전: v"+version:"현재 버전을 확인할 수 없습니다.";'), "system settings must display the installed version, not the latest release version");
 assert.ok(initSource.includes("setTimeout(init,250)"), "automatic update initialization must retry while the native bridge becomes ready");
 assert.ok(initSource.includes("startAutomaticCheck();"), "app startup must automatically invoke the non-forced update check");
 assert.ok(updaterSource.includes("scheduleAutomaticRetry"), "transient startup failures must trigger bounded automatic retries");
