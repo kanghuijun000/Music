@@ -12,14 +12,15 @@ const timingBlock = source.slice(start, end);
 const context = {
   lyricOffsetSeconds: 0.3,
   currentVideoId: "TKDpOEkT0cY",
-  lyricState: { lines: [{ time: 0, text: "first lyric" }] }
+  lyricState: { lines: [{ time: 0, text: "first lyric" }] },
+  getSongManualLyricOffsetSeconds: () => 0
 };
 vm.createContext(context);
 vm.runInContext(timingBlock, context);
 
 assert.equal(context.getVideoFirstLineCalibrationSeconds("TKDpOEkT0cY"), 0.15);
 assert.equal(context.getVideoFirstLineCalibrationSeconds("unlisted-video"), 0);
-assert.ok(Math.abs(context.getLyricTimelineOffsetSeconds("TKDpOEkT0cY") - 0.21) < 1e-9);
+assert.ok(Math.abs(context.getLyricTimelineOffsetSeconds("TKDpOEkT0cY") - 0.14) < 1e-9);
 assert.ok(Math.abs(context.getLyricTimelineOffsetSeconds("unlisted-video") - 0.26) < 1e-9);
 context.lyricOffsetSeconds = 0;
 context.lyricState.lines = [{ time: 0.30, text: "first lyric" }];
@@ -204,4 +205,38 @@ assert.equal(evidence[0].appliedWordAnchorDelta, 0.05,
   "QA evidence must expose the actual applied word-anchor delta");
 assert.ok(Math.abs(context.getLyricLineStartTime(lineAt200ms) - 10.20) < 1e-9);
 
-console.log("PASS: video-only calibration isolation, existing word-anchor safeguards, and read-only QA evidence.");
+const calibratedTimingBlock = timingBlock.replace(
+  /const VIDEO_LYRIC_AFFINE_CALIBRATION_BY_VIDEO=Object\.freeze\(\{[\s\S]*?\}\);/,
+  'const VIDEO_LYRIC_AFFINE_CALIBRATION_BY_VIDEO=Object.freeze({"calibrated-video":{model:"affine_v1",scale:1.0714286,offsetSeconds:0.12,anchorCount:12,anchorSpanSeconds:60,medianResidualSeconds:0.08,p90ResidualSeconds:0.2}});'
+);
+const calibratedContext = {lyricOffsetSeconds:0.3,currentVideoId:"calibrated-video",lyricState:{lines:[{time:0,text:"first lyric"}]},getSongManualLyricOffsetSeconds:()=>0};
+vm.createContext(calibratedContext);
+vm.runInContext(calibratedTimingBlock,calibratedContext);
+const targetLyricTime=28;
+const expectedPlayerTime=(targetLyricTime+calibratedContext.getLyricTimelineOffsetSeconds("calibrated-video"))*1.0714286+0.12;
+assert.ok(Math.abs(calibratedContext.getLyricTimelineTime(expectedPlayerTime,"calibrated-video")-targetLyricTime)<1e-6);
+assert.ok(Math.abs(calibratedContext.getLyricPlayerTimeForLine({time:targetLyricTime},null,-1,"calibrated-video")-expectedPlayerTime)<1e-6);
+assert.equal(calibratedContext.getVideoLyricAffineCalibration("unknown-video"),null);
+
+// The reported video receives an explicitly experimental, video-only estimate.
+// The reported ~2s lead at ~30s is treated as a provisional anchor, not as a
+// verified full-song model. Every other video must remain on the legacy path.
+const experimentalContext = {
+  lyricOffsetSeconds:0.3,
+  currentVideoId:"NRm91fKbApQ",
+  lyricState:{lines:[{time:0,text:"first lyric"}]},
+  getSongManualLyricOffsetSeconds:()=>0
+};
+vm.createContext(experimentalContext);
+vm.runInContext(timingBlock,experimentalContext);
+const experimental = experimentalContext.getVideoLyricAffineCalibration("NRm91fKbApQ");
+assert.ok(experimental && experimental.experimental === true, experimental);
+assert.ok(Math.abs(experimentalContext.getLyricTimelineTime(30,"NRm91fKbApQ")-28)<1e-6,
+  "the provisional estimate must align the reported ~30s player point to the ~28s lyric point");
+const experimentalRoundTrip = experimentalContext.getLyricPlayerTimeForLine(
+  {time:28},null,-1,"NRm91fKbApQ");
+assert.ok(Math.abs(experimentalRoundTrip-30)<1e-6, experimentalRoundTrip);
+assert.equal(experimentalContext.getVideoLyricAffineCalibration("unlisted-video"),null,
+  "the experimental estimate must not leak into unrelated videos");
+
+console.log("PASS: affine drift correction, provisional target anchor, and video-only isolation.");

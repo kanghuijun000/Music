@@ -26,6 +26,9 @@ on:
       - 'tools/playlist_shuffle_test.js'
       - 'tools/playlist_drag_autoscroll_test.js'
       - 'tools/repeat_one_test.js'
+      - 'tools/first_line_runtime_test.js'
+      - 'tools/lyric_audio_verify.py'
+      - 'tools/lyric_audio_verify_test.py'
       - 'tools/native_updater_test.js'
       - 'tools/native_updater_runtime_test.js'
       - 'index.html'
@@ -87,6 +90,8 @@ jobs:
           node tools/playlist_shuffle_test.js
           node tools/playlist_drag_autoscroll_test.js
           node tools/repeat_one_test.js
+          node tools/first_line_runtime_test.js
+          python tools/lyric_audio_verify_test.py
           node tools/japanese_lyrics_pronunciation_test.js
 
       - name: Set up Java
