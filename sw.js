@@ -1,12 +1,12 @@
 const CACHE_PREFIX="music-pwa-";
-const CACHE_VERSION="music-light-theme-v194-20261215-1";
+const CACHE_VERSION="music-affine-drift-v194-20261220-1";
 const CACHE_NAME=CACHE_PREFIX+CACHE_VERSION;
 const APP_SHELL=[
  "./",
  "./index.html",
  "./install.html",
  "./style.css",
- "./app.js?v=japanese-pronunciation-v194-20261209-1",
+ "./app.js?v=music-affine-drift-v194-20261220-1",
  "./native-updater.js",
  "./japanese-pronunciation-worker.js",
  "./vendor/kuromoji.js",
