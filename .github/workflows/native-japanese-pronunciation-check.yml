@@ -30,4 +30,6 @@ jobs:
       - name: Validate native pronunciation and regression behavior
         run: |
           node --check app.js
+          node tools/first_line_runtime_test.js
           node tools/japanese_lyrics_pronunciation_test.js
+          python tools/lyric_audio_verify_test.py
