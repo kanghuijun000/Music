@@ -11,7 +11,6 @@ on:
     branches:
       - native-v194
       - fix/native-contextual-pronunciation-v194
-      - fix/unbounded-song-lyric-offset-v194
       - fix/updater-device-diagnostics
       - feature/native-auto-update-v194
       - feature/native-auto-update-v194-retry
