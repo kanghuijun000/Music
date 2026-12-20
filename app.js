@@ -2035,7 +2035,7 @@ function getPlaybackAuditReport(){
   timingBasis:lyricTimingBasis,lyricOffsetSeconds,
   videoManualAdvanceSeconds:getVideoManualAdvanceSeconds(currentVideoId),firstLineCalibrationSeconds:getVideoFirstLineCalibrationSeconds(currentVideoId),lyricLeadSeconds:LYRIC_LEAD_SECONDS,
   effectiveAppOffsetSeconds:Number(getLyricTimelineOffsetSeconds(currentVideoId).toFixed(3)),
-  affineLyricCalibration:Boolean(getVideoLyricAffineCalibration(currentVideoId)),
+  affineLyricCalibration:getVideoLyricAffineCalibration(currentVideoId),
   syncedLineCount:lyricState.lines.length,plainLyricPresent:Boolean(String(lyricState.plain||"").trim()),
   wordTimingEvidence:getLyricWordTimingEvidence(lyricState.lines,5),
   playerState:ytPlayer?.getPlayerState?.()??null,playerTime:Number(ytPlayer?.getCurrentTime?.()||0),samples:playbackAudit.samples,
