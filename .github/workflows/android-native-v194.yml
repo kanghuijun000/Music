@@ -54,6 +54,8 @@ jobs:
       MUSIC_V194_KEYSTORE_PASSWORD: ${{ secrets.MUSIC_V194_KEYSTORE_PASSWORD }}
       MUSIC_V194_KEY_ALIAS: ${{ secrets.MUSIC_V194_KEY_ALIAS }}
       MUSIC_V194_KEY_PASSWORD: ${{ secrets.MUSIC_V194_KEY_PASSWORD }}
+      MUSIC_FIREBASE_ANDROID_CONFIG_BASE64: ${{ secrets.MUSIC_FIREBASE_ANDROID_CONFIG_BASE64 }}
+      MUSIC_FIREBASE_SERVICE_ACCOUNT_JSON: ${{ secrets.MUSIC_FIREBASE_SERVICE_ACCOUNT_JSON }}
     steps:
       - name: Check out v194 branch only
         uses: actions/checkout@v4
@@ -158,6 +160,51 @@ jobs:
       - name: Generate Android project
         run: npx cap add android
 
+      - name: Configure optional Firebase push notifications
+        shell: bash
+        run: |
+          if [[ -n "$MUSIC_FIREBASE_ANDROID_CONFIG_BASE64" ]]; then
+            mkdir -p android/app
+            printf '%s' "$MUSIC_FIREBASE_ANDROID_CONFIG_BASE64" | base64 --decode > android/app/google-services.json
+            python3 - <<'PY'
+          import json
+          from pathlib import Path
+          config = json.loads(Path("android/app/google-services.json").read_text())
+          package = "com.kanghuijun.music.v194"
+          clients = config.get("client", [])
+          if not any(c.get("client_info", {}).get("android_client_info", {}).get("package_name") == package for c in clients):
+              raise SystemExit("Firebase google-services.json does not contain the Music v194 Android package")
+          print("Validated Firebase configuration for Music v194")
+          PY
+          else
+            echo "Firebase Android config not supplied; push registration will remain inactive."
+          fi
+          python3 - <<'PY'
+          from pathlib import Path
+          root = Path("android/build.gradle")
+          app = Path("android/app/build.gradle")
+          root_text = root.read_text()
+          app_text = app.read_text()
+          classpath = "classpath 'com.google.gms:google-services:4.4.2'"
+          if classpath not in root_text:
+              marker = "dependencies {"
+              if marker not in root_text:
+                  raise SystemExit("Could not locate root Gradle dependencies block")
+              root_text = root_text.replace(marker, marker + "\\n        " + classpath, 1)
+          dependency = "implementation platform('com.google.firebase:firebase-bom:33.7.0')\\n    implementation 'com.google.firebase:firebase-messaging'"
+          if "firebase-messaging" not in app_text:
+              marker = "dependencies {"
+              if marker not in app_text:
+                  raise SystemExit("Could not locate app Gradle dependencies block")
+              app_text = app_text.replace(marker, marker + "\\n    " + dependency, 1)
+          plugin = "if (file('google-services.json').exists()) {\\n    apply plugin: 'com.google.gms.google-services'\\n}"
+          if "com.google.gms.google-services" not in app_text:
+              app_text += "\\n" + plugin + "\\n"
+          root.write_text(root_text)
+          app.write_text(app_text)
+          print("Configured Firebase Messaging SDK; Google Services plugin is conditional on the project config file.")
+          PY
+
       - name: Add native update installer bridge
         shell: bash
         run: |
@@ -168,6 +215,8 @@ jobs:
           package = config["appId"]
           package_path = Path("android/app/src/main/java") / Path(*package.split("."))
           package_path.mkdir(parents=True, exist_ok=True)
+          messaging_source = Path("native/android/MusicMessagingService.java").read_text()
+          (package_path / "MusicMessagingService.java").write_text(messaging_source.replace("__PACKAGE__", package))
           source = Path("native/android/MusicUpdaterPlugin.java").read_text()
           (package_path / "MusicUpdaterPlugin.java").write_text(source.replace("__PACKAGE__", package))
           receiver_source = Path("native/android/MusicInstallStatusReceiver.java").read_text()
@@ -188,6 +237,16 @@ jobs:
           if notification_permission not in xml:
               xml = xml.replace("<application", notification_permission + "\n    <application", 1)
           receiver = '<receiver android:name="' + package + '.MusicInstallStatusReceiver" android:enabled="true" android:exported="false" />'
+          messaging_service = f'''<service
+              android:name="{package}.MusicMessagingService"
+              android:enabled="true"
+              android:exported="false">
+              <intent-filter>
+                  <action android:name="com.google.firebase.MESSAGING_EVENT" />
+              </intent-filter>
+          </service>'''
+          if "MusicMessagingService" not in xml:
+              xml = xml.replace("</application>", messaging_service + "\\n    </application>", 1)
           if "MusicInstallStatusReceiver" not in xml:
               xml = xml.replace("</application>", receiver + "\n    </application>", 1)
           confirmation_activity = f'''<activity
@@ -542,6 +601,42 @@ jobs:
           fail_on_unmatched_files: true
           body_path: release-notes.md
           generate_release_notes: false
+
+      - name: Authenticate with Firebase for update notifications
+        id: firebase_auth
+        if: ${{ env.MUSIC_FIREBASE_ANDROID_CONFIG_BASE64 != '' && env.MUSIC_FIREBASE_SERVICE_ACCOUNT_JSON != '' && (startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'push' && github.ref == 'refs/heads/fix/native-contextual-pronunciation-v194' && steps.release_notes.outputs.publish_release == 'true')) }}
+        uses: google-github-actions/auth@v2
+        with:
+          credentials_json: ${{ env.MUSIC_FIREBASE_SERVICE_ACCOUNT_JSON }}
+          token_format: access_token
+
+      - name: Notify Music Android devices about the new release
+        if: ${{ steps.firebase_auth.outcome == 'success' }}
+        shell: bash
+        env:
+          FIREBASE_ACCESS_TOKEN: ${{ steps.firebase_auth.outputs.access_token }}
+        run: |
+          PROJECT_ID="$(python3 -c 'import json; print(json.load(open("android/app/google-services.json"))["project_info"]["project_id"])')"
+          VERSION="$MUSIC_VERSION"
+          TAG="v$VERSION"
+          BODY="$(cat release-notes.md)"
+          MESSAGE="$(jq -n --arg tag "$TAG" --arg version "$VERSION" --arg body "$BODY" '{
+            message: {
+              topic: "music-updates",
+              notification: {
+                title: ("Music 새 업데이트: " + $tag),
+                body: (if ($body | length) > 0 then $body else "새 버전을 사용할 수 있습니다. Music을 열어 업데이트하세요." end)
+              },
+              data: { version: $version, tag: $tag, type: "update_available" },
+              android: { priority: "HIGH", notification: { channel_id: "music_updates", tag: "music-update" } }
+            }
+          }')"
+          curl --fail-with-body --silent --show-error \
+            -X POST "https://fcm.googleapis.com/v1/projects/$PROJECT_ID/messages:send" \
+            -H "Authorization: Bearer $FIREBASE_ACCESS_TOKEN" \
+            -H "Content-Type: application/json; charset=UTF-8" \
+            -d "$MESSAGE"
+
 
 # Rebuild trigger: include native-v194 playlist shuffle and its regression checks in the signed APK.
 # Staged release: verify the fixed v194.17 updater discovers the next signed APK on-device.
