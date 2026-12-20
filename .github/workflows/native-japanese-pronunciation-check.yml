@@ -7,6 +7,9 @@ on:
       - "app.js"
       - "japanese-pronunciation-worker.js"
       - "tools/japanese_lyrics_pronunciation_test.js"
+      - "tools/first_line_runtime_test.js"
+      - "tools/lyric_audio_verify.py"
+      - "tools/lyric_audio_verify_test.py"
       - "package.json"
       - ".github/workflows/native-japanese-pronunciation-check.yml"
 
@@ -31,6 +34,8 @@ jobs:
         run: |
           node --check app.js
           node --check japanese-pronunciation-worker.js
+          node tools/first_line_runtime_test.js
+          python tools/lyric_audio_verify_test.py
           node tools/japanese_lyrics_pronunciation_test.js
           node tools/playlist_lyrics_metadata_test.js
           node tools/playlist_shuffle_test.js

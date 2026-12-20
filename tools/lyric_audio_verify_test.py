@@ -64,6 +64,28 @@ assert newjeans_identity[1] == "Ditto" and norm(newjeans_identity[2]) == norm("N
 assert newjeans_result["identity_verified"], newjeans_result
 
 
+# Japanese script must remain part of the identity instead of normalizing to an empty string.
+assert norm("夜に駆ける") == "夜に駆ける", "Japanese kanji/kana title must be retained by identity normalization"
+assert norm("ヒロイン") == "ヒロイン", "Japanese katakana title must be retained by identity normalization"
+
+yoasobi_identity, yoasobi_result = verify_parsed_identity(
+    "YOASOBI (요아소비) - 夜に駆ける (밤을 달리다) [가사/Lyrics]",
+    "웅키", "夜に駆ける", "YOASOBI")
+assert yoasobi_identity[1] == "夜に駆ける" and norm(yoasobi_identity[2]) == norm("YOASOBI"), yoasobi_identity
+assert yoasobi_result["identity_verified"], yoasobi_result
+
+yoasobi_pipe_identity, yoasobi_pipe_result = verify_parsed_identity(
+    "YOASOBI | 밤을 달리다「夜に駆ける」 | 가사/자막",
+    "Hakhava", "夜に駆ける", "YOASOBI")
+assert yoasobi_pipe_identity[1] == "夜に駆ける" and norm(yoasobi_pipe_identity[2]) == norm("YOASOBI"), yoasobi_pipe_identity
+assert yoasobi_pipe_result["identity_verified"], yoasobi_pipe_result
+
+heroine_identity, heroine_result = verify_parsed_identity(
+    "눈이 예쁘다고 웃는 네가 좋아❄️: 백넘버 - 히로인(ヒロイン) [가사/발음/한글 자막/해석]",
+    "한본냥", "ヒロイン", "back number")
+assert heroine_identity[1] == "ヒロイン" and norm(heroine_identity[2]) == norm("백넘버"), heroine_identity
+assert heroine_result["identity_verified"], heroine_result
+
 # First-line calibration diagnostics must detect small signed offsets without
 # treating them as automatic corrections.
 near_late = verifier.measure_first_line_anchor(
@@ -82,4 +104,26 @@ assert not verifier.measure_first_line_anchor(
 assert not verifier.measure_first_line_anchor(
     5.0, [], 0.0)["verified"], "missing vocal evidence must remain unverified"
 
-print("PASS: identity matching, first-line offset diagnostics, and conservative no-auto-correction safeguards")
+
+# Robust drift detector: distributed high-confidence anchors should reveal a
+# progressive lead, while constant offsets, sparse anchors and outliers should
+# never produce an eligible affine calibration.
+linear = [(t, 1.071429 * t + 0.12, 0.92) for t in range(0, 91, 5)]
+linear_fit = verifier.fit_affine_timing_model(linear)
+assert linear_fit["eligible"] and abs(linear_fit["scale"] - 1.071429) < 0.002, linear_fit
+assert linear_fit["median_residual_seconds"] <= 0.01, linear_fit
+constant = [(t, t + 0.18, 0.90) for t in range(0, 91, 5)]
+constant_fit = verifier.fit_affine_timing_model(constant)
+assert not constant_fit["eligible"], constant_fit
+sparse = [(t, 1.07 * t, 0.95) for t in (0, 4, 8, 12, 16)]
+assert not verifier.fit_affine_timing_model(sparse)["eligible"], "short coverage must not calibrate"
+outliers = [(t, 1.06 * t + (4.0 if t == 35 else 0.0), 0.90) for t in range(0, 91, 5)]
+outlier_fit = verifier.fit_affine_timing_model(outliers)
+assert outlier_fit["eligible"] and abs(outlier_fit["scale"] - 1.06) < 0.003, outlier_fit
+abrupt = [(time, time + (0.0 if time < 45 else 2.0), 0.92) for time in range(0, 91, 5)]
+abrupt_fit = verifier.fit_affine_timing_model(abrupt)
+assert not abrupt_fit["eligible"], "an abrupt section jump must not be misclassified as smooth linear drift"
+low_confidence = [(t, 1.07 * t, 0.40) for t in range(0, 91, 5)]
+assert not verifier.fit_affine_timing_model(low_confidence)["eligible"], "weak text matches must be rejected"
+
+print("PASS: identity matching, affine drift detection, and conservative calibration safeguards")
