@@ -207,7 +207,7 @@ assert.ok(Math.abs(context.getLyricLineStartTime(lineAt200ms) - 10.20) < 1e-9);
 
 const calibratedTimingBlock = timingBlock.replace(
   "const VIDEO_LYRIC_AFFINE_CALIBRATION_BY_VIDEO=Object.freeze({});",
-  "const VIDEO_LYRIC_AFFINE_CALIBRATION_BY_VIDEO=Object.freeze({\\"calibrated-video\\":{model:\\"affine_v1\\",scale:1.0714286,offsetSeconds:0.12,anchorCount:12,anchorSpanSeconds:60,medianResidualSeconds:0.08,p90ResidualSeconds:0.2}});"
+  'const VIDEO_LYRIC_AFFINE_CALIBRATION_BY_VIDEO=Object.freeze({"calibrated-video":{model:"affine_v1",scale:1.0714286,offsetSeconds:0.12,anchorCount:12,anchorSpanSeconds:60,medianResidualSeconds:0.08,p90ResidualSeconds:0.2}});'
 );
 const calibratedContext = {lyricOffsetSeconds:0.3,currentVideoId:"calibrated-video",lyricState:{lines:[{time:0,text:"first lyric"}]},getSongManualLyricOffsetSeconds:()=>0};
 vm.createContext(calibratedContext);
