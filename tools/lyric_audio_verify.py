@@ -410,18 +410,11 @@ def verify(audio_path,video_id,app_snapshot,identified=None):
             used=set()
             for line_index,line in enumerate(lines):
                 expected=float(line["time"])+offset
-                options=[]
-                for candidate in candidates_by_line[line_index]:
-                    ratio,start,end,first,last=candidate
-                    signed_error=start-expected
-                    delta=abs(signed_error)
-                    if delta<=8.0 and not any(i in used for i in range(first,last+1)):
-                        options.append((ratio-delta*0.12,ratio,delta,signed_error,first,last))
-                if options:
-                    _,ratio,delta,signed_error,first,last=max(options,key=lambda x:x[0])
-                    if ratio>=0.48:
-                        matches.append((ratio,delta,signed_error,line_index,start))
-                        used.update(range(first,last+1))
+                selected=choose_candidate_for_line(candidates_by_line[line_index],expected,used)
+                if selected:
+                    ratio,delta,signed_error,first,last,start=selected
+                    matches.append((ratio,delta,signed_error,line_index,start))
+                    used.update(range(first,last+1))
             if not matches:
                 return None
             errors=sorted(item[1] for item in matches)
