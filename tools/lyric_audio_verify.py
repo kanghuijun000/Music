@@ -465,7 +465,7 @@ def verify(audio_path,video_id,app_snapshot,identified=None):
             for item in matches if 0<=item[3]<len(lines)
         ]
         affine=fit_affine_timing_model(affine_anchors)
-        drift_detected=bool(affine.get("eligible"))
+        drift_detected=content_ok and bool(affine.get("eligible"))
         # An affine fit is a reviewable calibration proposal, never an automatic
         # correction. The app remains on its existing timing until approved.
         sync_ok=(content_ok and not drift_detected and median<=0.35 and offset_error<=0.25)
