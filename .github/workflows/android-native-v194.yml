@@ -190,16 +190,16 @@ jobs:
               marker = "dependencies {"
               if marker not in root_text:
                   raise SystemExit("Could not locate root Gradle dependencies block")
-              root_text = root_text.replace(marker, marker + "\\n        " + classpath, 1)
-          dependency = "implementation platform('com.google.firebase:firebase-bom:33.7.0')\\n    implementation 'com.google.firebase:firebase-messaging'"
+              root_text = root_text.replace(marker, marker + "\n        " + classpath, 1)
+          dependency = "implementation platform('com.google.firebase:firebase-bom:33.7.0')\n    implementation 'com.google.firebase:firebase-messaging'"
           if "firebase-messaging" not in app_text:
               marker = "dependencies {"
               if marker not in app_text:
                   raise SystemExit("Could not locate app Gradle dependencies block")
-              app_text = app_text.replace(marker, marker + "\\n    " + dependency, 1)
-          plugin = "if (file('google-services.json').exists()) {\\n    apply plugin: 'com.google.gms.google-services'\\n}"
+              app_text = app_text.replace(marker, marker + "\n    " + dependency, 1)
+          plugin = "if (file('google-services.json').exists()) {\n    apply plugin: 'com.google.gms.google-services'\n}"
           if "com.google.gms.google-services" not in app_text:
-              app_text += "\\n" + plugin + "\\n"
+              app_text += "\n" + plugin + "\n"
           root.write_text(root_text)
           app.write_text(app_text)
           print("Configured Firebase Messaging SDK; Google Services plugin is conditional on the project config file.")
@@ -246,7 +246,7 @@ jobs:
               </intent-filter>
           </service>'''
           if "MusicMessagingService" not in xml:
-              xml = xml.replace("</application>", messaging_service + "\\n    </application>", 1)
+              xml = xml.replace("</application>", messaging_service + "\n    </application>", 1)
           if "MusicInstallStatusReceiver" not in xml:
               xml = xml.replace("</application>", receiver + "\n    </application>", 1)
           confirmation_activity = f'''<activity
