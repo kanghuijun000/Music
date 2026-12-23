@@ -12,6 +12,7 @@ on:
       - native-v194
       - fix/native-contextual-pronunciation-v194
       - fix/updater-device-diagnostics
+      - perf/lyric-render-v194.40
       - feature/native-auto-update-v194
       - feature/native-auto-update-v194-retry
     tags:
@@ -96,6 +97,7 @@ jobs:
           node tools/repeat_one_test.js
           node tools/first_line_runtime_test.js
           node tools/song_manual_offset_test.js
+          node tools/lyric_render_reuse_test.js
           python tools/lyric_audio_verify_test.py
           node tools/japanese_lyrics_pronunciation_test.js
 
@@ -333,7 +335,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          if [[ "$GITHUB_EVENT_NAME" == "push" && "$GITHUB_REF" == "refs/heads/fix/native-contextual-pronunciation-v194" ]]; then
+          if [[ "$GITHUB_EVENT_NAME" == "push" && ( "$GITHUB_REF" == "refs/heads/fix/native-contextual-pronunciation-v194" || "$GITHUB_REF" == "refs/heads/perf/lyric-render-v194.40" ) ]]; then
             existing_patches="$(gh api --paginate "repos/${GITHUB_REPOSITORY}/git/matching-refs/tags/v194." --jq '.[].ref | select(test("^refs/tags/v194\\.[0-9]+$")) | sub("^refs/tags/v194\\."; "")')"
             latest_patch="$(printf '%s\n' "$existing_patches" | sort -n | tail -1)"
             latest_patch="${latest_patch:-8}"
@@ -598,7 +600,7 @@ jobs:
           retention-days: 30
 
       - name: Publish versioned GitHub Release
-        if: "${{ startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'push' && github.ref == 'refs/heads/fix/native-contextual-pronunciation-v194' && steps.release_notes.outputs.publish_release == 'true') }}"
+        if: "${{ startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'push' && (github.ref == 'refs/heads/fix/native-contextual-pronunciation-v194' || github.ref == 'refs/heads/perf/lyric-render-v194.40') && steps.release_notes.outputs.publish_release == 'true') }}"
         uses: softprops/action-gh-release@v2
         with:
           tag_name: v${{ env.MUSIC_VERSION }}
