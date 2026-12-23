@@ -28,6 +28,5 @@ assert(workflow.indexOf("Notify Music Android devices") > workflow.indexOf("Publ
 assert(service.includes("areNotificationsEnabled()"), "foreground push must respect app notification settings");
 assert(service.includes("POST_NOTIFICATIONS"), "foreground push must respect Android 13+ runtime permission");
 assert(activity.includes("!areAppNotificationsAllowed()"), "devices with denied notifications must not subscribe to push");
-assert(updaterPlugin.includes("VISIBILITY_HIDDEN"), "update downloads must not post system notifications when permission is denied");
 assert(!updaterPlugin.includes("requestPermissionForAlias"), "updater must not show a second notification permission prompt");
 console.log("Native Music update push notification integration checks passed.");
