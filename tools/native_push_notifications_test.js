@@ -24,4 +24,10 @@ assert(workflow.includes("MUSIC_FIREBASE_ANDROID_CONFIG_JSON"), "workflow must a
 assert(workflow.includes("MUSIC_FIREBASE_SERVICE_ACCOUNT_JSON"), "workflow must accept Firebase sender credentials");
 assert(workflow.includes('topic: "music-updates"'), "release workflow must target subscribed Music devices");
 assert(workflow.indexOf("Notify Music Android devices") > workflow.indexOf("Publish versioned GitHub Release"), "push must only be sent after release publication");
+
+assert(service.includes("areNotificationsEnabled()"), "foreground push must respect app notification settings");
+assert(service.includes("POST_NOTIFICATIONS"), "foreground push must respect Android 13+ runtime permission");
+assert(activity.includes("if (!areAppNotificationsAllowed()) return;"), "devices with denied notifications must not subscribe to push");
+assert(updaterPlugin.includes("VISIBILITY_HIDDEN"), "update downloads must not post system notifications when permission is denied");
+assert(!updaterPlugin.includes("requestPermissionForAlias"), "updater must not show a second notification permission prompt");
 console.log("Native Music update push notification integration checks passed.");
