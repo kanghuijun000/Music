@@ -175,7 +175,7 @@ assert.ok(nativeSource.includes("KEY_INSTALL_SHA256"), "installer status must re
 assert.ok(nativeSource.includes('"permission_required"'), "unknown-source permission state must replace stale success state");
 assert.ok(nativeSource.includes("notificationChannelImportance"), "diagnostics must expose Android notification channel state");
 assert.ok(nativeSource.includes('@Permission(alias = "notifications"'), "notification permission must be declared through Capacitor's permission alias");
-assert.ok(nativeSource.includes('requestPermissionForAlias("notifications"'), "Android 13+ notification permission must be requested through Capacitor's permission flow");
+assert.ok(nativeSource.includes("only reads the current state"), "updater permission API must report permission state without prompting a second time");
 assert.ok(updaterSource.includes("native.requestNotificationPermission()"), "updater must request optional notification permission before background handoff");
 assert.ok(updaterSource.includes("installActionInProgress"), "permission prompts and app-resume callbacks must not start duplicate install actions");
 assert.ok(nativeSource.includes("notificationPermission"), "diagnostics must expose Android notification permission state");
