@@ -3499,6 +3499,43 @@ renderRecentSearches();
 document.querySelectorAll("[data-query]").forEach(button=>button.addEventListener("click",()=>{el.searchInput.value=button.dataset.query;searchMusic(button.dataset.query);}));
 el.settingsButton.addEventListener("click",()=>openSettings());
 const apiGuideDialog=document.getElementById("apiGuideDialog");
+const apiGuideDragHandle=apiGuideDialog.querySelector(".api-guide-drag-handle");
+let apiGuideDragStartY=0,apiGuideDragStartTime=0,apiGuideDragging=false;
+apiGuideDragHandle.addEventListener("pointerdown",event=>{
+ if(!event.isPrimary||event.button!==0)return;
+ apiGuideDragging=true;
+ apiGuideDragStartY=event.clientY;
+ apiGuideDragStartTime=performance.now();
+ apiGuideDragHandle.setPointerCapture(event.pointerId);
+ apiGuideDialog.style.transition="none";
+ event.preventDefault();
+});
+apiGuideDragHandle.addEventListener("pointermove",event=>{
+ if(!apiGuideDragging)return;
+ const distance=Math.max(0,event.clientY-apiGuideDragStartY);
+ apiGuideDialog.style.transform=`translateY(${Math.min(distance,180)}px)`;
+});
+const finishApiGuideDrag=event=>{
+ if(!apiGuideDragging)return;
+ apiGuideDragging=false;
+ const distance=Math.max(0,event.clientY-apiGuideDragStartY);
+ const elapsed=Math.max(1,performance.now()-apiGuideDragStartTime);
+ const velocity=distance/elapsed;
+ apiGuideDialog.style.transition="transform .2s ease";
+ apiGuideDialog.style.transform="";
+ if(distance>=90||(distance>=38&&velocity>=0.7))apiGuideDialog.close();
+};
+apiGuideDragHandle.addEventListener("pointerup",finishApiGuideDrag);
+apiGuideDragHandle.addEventListener("pointercancel",event=>{
+ if(!apiGuideDragging)return;
+ apiGuideDragging=false;
+ apiGuideDialog.style.transition="transform .2s ease";
+ apiGuideDialog.style.transform="";
+});
+apiGuideDialog.addEventListener("close",()=>{
+ apiGuideDialog.style.transition="";
+ apiGuideDialog.style.transform="";
+});
 document.getElementById("apiGuideOpenButton").addEventListener("click",()=>apiGuideDialog.showModal());
 document.getElementById("copyApiOriginButton").addEventListener("click",async()=>{
  const button=document.getElementById("copyApiOriginButton");
