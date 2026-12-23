@@ -237,25 +237,15 @@ public class MusicUpdaterPlugin extends Plugin {
 
     @PluginMethod
     public void requestNotificationPermission(PluginCall call) {
-        if (Build.VERSION.SDK_INT < 33
-                || androidx.core.content.ContextCompat.checkSelfPermission(
+        // The system permission is requested once at first launch by MainActivity.
+        // This updater API only reads the current state; it must never prompt again.
+        boolean granted = Build.VERSION.SDK_INT < 33
+                || (androidx.core.content.ContextCompat.checkSelfPermission(
                         getContext(), android.Manifest.permission.POST_NOTIFICATIONS)
-                == android.content.pm.PackageManager.PERMISSION_GRANTED) {
-            JSObject result = new JSObject();
-            result.put("granted", true);
-            call.resolve(result);
-            return;
-        }
-        requestPermissionForAlias("notifications", call, "notificationPermissionCallback");
-    }
-
-    @PermissionCallback
-    private void notificationPermissionCallback(PluginCall call) {
+                == android.content.pm.PackageManager.PERMISSION_GRANTED
+                && androidx.core.app.NotificationManagerCompat.from(getContext()).areNotificationsEnabled());
         JSObject result = new JSObject();
-        result.put("granted", Build.VERSION.SDK_INT < 33
-                || androidx.core.content.ContextCompat.checkSelfPermission(
-                        getContext(), android.Manifest.permission.POST_NOTIFICATIONS)
-                == android.content.pm.PackageManager.PERMISSION_GRANTED);
+        result.put("granted", granted);
         call.resolve(result);
     }
 
@@ -433,11 +423,18 @@ public class MusicUpdaterPlugin extends Plugin {
                 return;
             }
             DownloadManager manager = (DownloadManager) getContext().getSystemService(Context.DOWNLOAD_SERVICE);
+            boolean notificationsAllowed = Build.VERSION.SDK_INT < 33
+                    || (androidx.core.content.ContextCompat.checkSelfPermission(
+                            getContext(), android.Manifest.permission.POST_NOTIFICATIONS)
+                    == android.content.pm.PackageManager.PERMISSION_GRANTED
+                    && androidx.core.app.NotificationManagerCompat.from(getContext()).areNotificationsEnabled());
             DownloadManager.Request request = new DownloadManager.Request(uri)
                     .setTitle("Music 업데이트")
                     .setDescription("최신 Music 앱을 다운로드하고 있습니다.")
                     .setMimeType("application/vnd.android.package-archive")
-                    .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
+                    .setNotificationVisibility(notificationsAllowed
+                            ? DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED
+                            : DownloadManager.Request.VISIBILITY_HIDDEN)
                     .setDestinationInExternalFilesDir(getContext(), Environment.DIRECTORY_DOWNLOADS, APK_NAME)
                     .setAllowedOverMetered(true)
                     .setAllowedOverRoaming(false);
