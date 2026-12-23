@@ -369,7 +369,27 @@ body.developer-mode .developer-only[hidden]{display:none!important}
 .cover-art .lyric-line.current .lyric-pronunciation{color:#e4f6d0;text-shadow:0 1px 5px #0009}
 
 
-/* API guide: dedicated touch-safe drag handle; keep the guide body natively scrollable. */
-.api-guide-drag-handle{height:30px;margin:-8px 0 2px;display:flex;align-items:center;justify-content:center;touch-action:none;cursor:grab;user-select:none;-webkit-user-select:none;}
-.api-guide-drag-handle::before{content:"";display:block;width:42px;height:4px;border-radius:4px;background:#777780;opacity:.75;}
-.api-guide-drag-handle:active::before{background:#ff7189;opacity:1;}
+
+/* API guide: fixed header and close button; the full instruction body scrolls vertically. */
+.api-guide-dialog{
+ display:flex;
+ flex-direction:column;
+ width:min(560px,calc(100% - 24px));
+ max-height:calc(100dvh - 24px - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px));
+ overflow:hidden;
+ overscroll-behavior:contain;
+}
+.api-guide-dialog>.dialog-close-row{flex:0 0 auto;position:relative;z-index:2;padding-bottom:10px;}
+.api-guide-scroll-content{
+ flex:1 1 auto;
+ min-height:0;
+ overflow-x:hidden;
+ overflow-y:auto;
+ overscroll-behavior-y:contain;
+ -webkit-overflow-scrolling:touch;
+ touch-action:pan-y;
+}
+@media(max-width:560px){
+ .api-guide-dialog{max-height:calc(100dvh - 16px - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px));}
+ .api-guide-dialog>.dialog-close-row{padding-bottom:8px;}
+}
