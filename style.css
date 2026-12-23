@@ -367,3 +367,9 @@ body.developer-mode .developer-only[hidden]{display:none!important}
 .lyric-line.current .lyric-pronunciation{font-size:.62em;font-weight:650;color:#d8f0b8}
 .lyric-line.past .lyric-pronunciation{font-size:.72em;opacity:.68}
 .cover-art .lyric-line.current .lyric-pronunciation{color:#e4f6d0;text-shadow:0 1px 5px #0009}
+
+
+/* API guide: dedicated touch-safe drag handle; keep the guide body natively scrollable. */
+.api-guide-drag-handle{height:30px;margin:-8px 0 2px;display:flex;align-items:center;justify-content:center;touch-action:none;cursor:grab;user-select:none;-webkit-user-select:none;}
+.api-guide-drag-handle::before{content:"";display:block;width:42px;height:4px;border-radius:4px;background:#777780;opacity:.75;}
+.api-guide-drag-handle:active::before{background:#ff7189;opacity:1;}
