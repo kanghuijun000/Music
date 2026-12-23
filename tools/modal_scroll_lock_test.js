@@ -13,7 +13,7 @@ assert.match(updater, /dialog\.showModal\(\)/, "update prompt must use the modal
 assert.match(updater, /completionDialog\.showModal\(\)/, "completion notice must use the modal top layer");
 assert.match(app, /settingsDialog\.showModal\(\)/, "settings prompt must use the modal top layer");
 assert.match(app, /apiGuideDialog\.showModal\(\)/, "settings guide must use the modal top layer");
-assert.match(html, /<dialog[^>]*id="apiGuideDialog">[\\s\\S]*?<div class="api-guide-drag-handle"/, "API guide must expose a dedicated drag handle");
+assert.ok(html.includes('<dialog class="settings-dialog api-guide-dialog" id="apiGuideDialog">\n<div class="api-guide-drag-handle"'), "API guide must expose a dedicated drag handle");
 assert.match(css, /\.api-guide-drag-handle[^}]*touch-action:none/, "drag handle must own touch gestures without blocking content scrolling");
 assert.match(app, /apiGuideDragHandle\.addEventListener\("pointerdown"/, "API guide drag must capture pointer start");
 assert.match(app, /apiGuideDragHandle\.addEventListener\("pointermove"/, "API guide drag must track downward movement");
