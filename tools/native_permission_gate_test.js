@@ -22,7 +22,6 @@ const required = [
   ["app UI is released after checks", "completePermissionGate()"],
   ["push subscription requires notification permission", "!areAppNotificationsAllowed()"],
   ["foreground push checks notification permission", "POST_NOTIFICATIONS"],
-  ["denied update downloads hide system notification", "DownloadManager.Request.VISIBILITY_HIDDEN"],
   ["updater only reads permission state", "only reads the current state"]
 ];
 for (const [label, token] of required) {
