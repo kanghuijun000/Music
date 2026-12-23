@@ -56,8 +56,16 @@ public class MainActivity extends BridgeActivity {
     @Override
     public void onResume() {
         super.onResume();
-        if (!permissionGateComplete && !notificationRequestInFlight && !permissionDialogShowing) {
-            // Re-check actual Android state every time the user returns from Settings.
+        if (permissionGateComplete) {
+            // If the user later enables notifications in Android Settings, resume
+            // release announcements without showing another permission prompt.
+            if (areAppNotificationsAllowed()) {
+                createUpdateNotificationChannel();
+                subscribeToMusicUpdateNotifications();
+            }
+            return;
+        }
+        if (!notificationRequestInFlight && !permissionDialogShowing) {
             enforcePermissionGate();
         }
     }
@@ -69,13 +77,8 @@ public class MainActivity extends BridgeActivity {
         if (requestCode != REQUEST_POST_NOTIFICATIONS) return;
 
         notificationRequestInFlight = false;
-        boolean granted = grantResults.length > 0
-                && grantResults[0] == PackageManager.PERMISSION_GRANTED;
-        if (!granted) {
-            // A denied notification request intentionally prevents entry to Music.
-            finishAndRemoveTask();
-            return;
-        }
+        // Notification permission is optional. A denial must never block Music;
+        // it only disables notification delivery until the user enables it in Settings.
         enforcePermissionGate();
     }
 
@@ -85,13 +88,12 @@ public class MainActivity extends BridgeActivity {
         if (Build.VERSION.SDK_INT >= 33
                 && ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS)
                 != PackageManager.PERMISSION_GRANTED) {
-            requestNotificationPermissionOrOpenSettings();
-            return;
-        }
-
-        if (!NotificationManagerCompat.from(this).areNotificationsEnabled()) {
-            showNotificationSettingsDialog();
-            return;
+            SharedPreferences prefs = getSharedPreferences(PERMISSION_PREFS, MODE_PRIVATE);
+            if (!prefs.getBoolean(KEY_NOTIFICATION_REQUESTED, false)) {
+                requestNotificationPermissionOnce();
+                return;
+            }
+            // Already asked and denied: continue silently, without a second prompt.
         }
 
         if (Build.VERSION.SDK_INT >= 26
@@ -103,47 +105,16 @@ public class MainActivity extends BridgeActivity {
         completePermissionGate();
     }
 
-    private void requestNotificationPermissionOrOpenSettings() {
+    private void requestNotificationPermissionOnce() {
         if (notificationRequestInFlight || permissionDialogShowing) return;
 
-        SharedPreferences prefs = getSharedPreferences(PERMISSION_PREFS, MODE_PRIVATE);
-        boolean requestedBefore = prefs.getBoolean(KEY_NOTIFICATION_REQUESTED, false);
-        boolean shouldExplain = Build.VERSION.SDK_INT >= 33
-                && shouldShowRequestPermissionRationale(Manifest.permission.POST_NOTIFICATIONS);
-
-        if (!requestedBefore || shouldExplain) {
-            prefs.edit().putBoolean(KEY_NOTIFICATION_REQUESTED, true).apply();
-            notificationRequestInFlight = true;
-            requestPermissions(
-                    new String[]{Manifest.permission.POST_NOTIFICATIONS},
-                    REQUEST_POST_NOTIFICATIONS);
-            return;
-        }
-
-        // Android may stop showing its runtime prompt after repeated denials.
-        // In that case, offer the app's notification settings instead of trapping the user.
-        showNotificationSettingsDialog();
-    }
-
-    private void showNotificationSettingsDialog() {
-        if (permissionDialogShowing || isFinishing()) return;
-        permissionDialogShowing = true;
-        new AlertDialog.Builder(this)
-                .setTitle("알림 권한이 필요합니다")
-                .setMessage("Music의 업데이트 알림과 설치 진행 상황을 받으려면 알림을 허용해야 합니다.")
-                .setCancelable(false)
-                .setPositiveButton("알림 설정 열기", (dialog, which) -> {
-                    permissionDialogShowing = false;
-                    try {
-                        Intent settings = new Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS);
-                        settings.putExtra(Settings.EXTRA_APP_PACKAGE, getPackageName());
-                        startActivity(settings);
-                    } catch (Exception error) {
-                        finishAndRemoveTask();
-                    }
-                })
-                .setNegativeButton("종료", (dialog, which) -> finishAndRemoveTask())
-                .show();
+        getSharedPreferences(PERMISSION_PREFS, MODE_PRIVATE).edit()
+                .putBoolean(KEY_NOTIFICATION_REQUESTED, true)
+                .apply();
+        notificationRequestInFlight = true;
+        requestPermissions(
+                new String[]{Manifest.permission.POST_NOTIFICATIONS},
+                REQUEST_POST_NOTIFICATIONS);
     }
 
     private void showUnknownSourcesDialog() {
@@ -170,8 +141,10 @@ public class MainActivity extends BridgeActivity {
 
     private void completePermissionGate() {
         permissionGateComplete = true;
-        createUpdateNotificationChannel();
-        subscribeToMusicUpdateNotifications();
+        if (areAppNotificationsAllowed()) {
+            createUpdateNotificationChannel();
+            subscribeToMusicUpdateNotifications();
+        }
         if (permissionBlocker != null) {
             ViewGroup parent = (ViewGroup) permissionBlocker.getParent();
             if (parent != null) parent.removeView(permissionBlocker);
@@ -192,10 +165,17 @@ public class MainActivity extends BridgeActivity {
         manager.createNotificationChannel(channel);
     }
 
+    private boolean areAppNotificationsAllowed() {
+        if (!NotificationManagerCompat.from(this).areNotificationsEnabled()) return false;
+        return Build.VERSION.SDK_INT < 33
+                || ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS)
+                == PackageManager.PERMISSION_GRANTED;
+    }
+
     private void subscribeToMusicUpdateNotifications() {
-        // Existing installations remain fully usable without Firebase configuration.
-        // Once configured, this device subscribes to release announcements.
-        if (FirebaseApp.getApps(this).isEmpty()) return;
+        // Never subscribe while notifications are disabled. onResume retries this
+        // after the user explicitly enables notifications in Android Settings.
+        if (!areAppNotificationsAllowed() || FirebaseApp.getApps(this).isEmpty()) return;
         FirebaseMessaging.getInstance().subscribeToTopic("music-updates")
                 .addOnCompleteListener(task -> {
                     if (!task.isSuccessful()) {
