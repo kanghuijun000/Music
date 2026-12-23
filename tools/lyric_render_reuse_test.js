@@ -41,7 +41,10 @@ const context={
  console
 };
 vm.createContext(context);
-vm.runInContext(extractFunction("renderLyrics"),context);
+const rendererSource=extractFunction("renderLyrics");
+const timedRendererSource=rendererSource.slice(rendererSource.indexOf("const {start,end}"));
+assert.ok(!timedRendererSource.includes("replaceChildren"),"timed transitions must not clear and rebuild the entire lyric view");
+vm.runInContext(rendererSource,context);
 playerTime=0.1;context.renderLyrics();
 assert.equal(view.children.length,3,"initial render should create the visible three-row window");
 const original=new Map(view.children.map(row=>[Number(row.dataset.lyricIndex),row]));
