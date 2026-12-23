@@ -1977,7 +1977,7 @@ function renderLyrics(){
  }
  const {start,end}=getLyricRenderWindow(index,lyricState.lines.length);
  const existingRows=new Map(Array.from(el.lyricsView.children).map(row=>[Number(row.dataset.lyricIndex),row]).filter(([lineIndex])=>Number.isInteger(lineIndex)));
- const retainedRows=new Set();
+ const retainedRows=new Set(),orderedRows=[],pronunciationRequests=[];
  for(let i=start;i<end;i++){
   const item=lyricState.lines[i];
   let row=existingRows.get(i);
@@ -1987,7 +1987,7 @@ function renderLyrics(){
    row.dataset.lyricSource=item.text;
    row.textContent=item.text;
   }
-  retainedRows.add(row);
+  retainedRows.add(row);orderedRows.push(row);
   const animateCurrent=i===index&&index>=0&&previousIndex>=0&&index===previousIndex+1&&timelineReady&&observedDelta!==null&&observedDelta>=-0.05&&observedDelta<=0.35;
   row.className="lyric-line"+(i===index?" current":"")+(i<index?" past":"")+(animateCurrent?" entering":"");
   if(animateCurrent)row.style.setProperty("--lyric-transition-ms",getLyricTransitionDuration(index)+"ms");
@@ -1997,10 +1997,14 @@ function renderLyrics(){
    row.dataset.lyricSource=item.text;
    row.textContent=item.text;
   }
-  el.lyricsView.append(row);
-  if(hasJapaneseText(item.text,currentLyricsTrack?.title||""))attachJapanesePronunciation(row,item.text,currentVideoId,lyricLoadToken,lyricState.lines[i-1]?.text||"",lyricState.lines[i+1]?.text||"",i);
+  if(hasJapaneseText(item.text,currentLyricsTrack?.title||""))pronunciationRequests.push({row,item,index:i});
  }
  for(const row of Array.from(el.lyricsView.children))if(!retainedRows.has(row))row.remove();
+ orderedRows.forEach((row,position)=>{
+  const currentAtPosition=el.lyricsView.children[position]||null;
+  if(currentAtPosition!==row)el.lyricsView.insertBefore(row,currentAtPosition);
+ });
+ pronunciationRequests.forEach(({row,item,index:i})=>attachJapanesePronunciation(row,item.text,currentVideoId,lyricLoadToken,lyricState.lines[i-1]?.text||"",lyricState.lines[i+1]?.text||"",i));
  lyricRenderedLinesRef=lyricState.lines;
  recordPlaybackAuditRender(index,current);
  recordLyricFlow("lyrics_rendered",{currentLineIndex:index,renderedLineCount:end-start});
