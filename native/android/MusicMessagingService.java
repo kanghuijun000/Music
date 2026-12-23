@@ -3,13 +3,16 @@ package __PACKAGE__;
 import android.app.NotificationChannel;
 import android.app.NotificationManager;
 import android.app.PendingIntent;
+import android.Manifest;
 import android.content.Context;
+import android.content.pm.PackageManager;
 import android.content.Intent;
 import android.os.Build;
 import java.util.Map;
 
 import androidx.core.app.NotificationCompat;
 import androidx.core.app.NotificationManagerCompat;
+import androidx.core.content.ContextCompat;
 
 import com.google.firebase.messaging.FirebaseMessagingService;
 import com.google.firebase.messaging.RemoteMessage;
@@ -33,6 +36,12 @@ public class MusicMessagingService extends FirebaseMessagingService {
     }
 
     private void showUpdateNotification(String title, String body, Map<String, String> data) {
+        // FCM data may still arrive while notification permission is denied.
+        // Do not create a channel or post any app notification in that state.
+        if (!NotificationManagerCompat.from(this).areNotificationsEnabled()) return;
+        if (Build.VERSION.SDK_INT >= 33
+                && ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS)
+                != PackageManager.PERMISSION_GRANTED) return;
         createNotificationChannel();
 
         Intent launchIntent = getPackageManager().getLaunchIntentForPackage(getPackageName());
