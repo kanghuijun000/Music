@@ -1891,14 +1891,13 @@ function convertJapaneseLyricLine(tokenizer,line){
  if(!pronunciation||/[ぁ-ゖァ-ヺー一-龯々〆ヵヶ]/u.test(pronunciation))return null;
  return /[가-힣]/u.test(pronunciation)?pronunciation:null;
 }
-function attachJapanesePronunciation(row,line,videoId,requestToken,contextBefore="",contextAfter=""){
+function attachJapanesePronunciation(row,line,videoId,requestToken,contextBefore="",contextAfter="",lineIndex=null){
  const cached=getCachedJapanesePronunciation(line,videoId);
  const append=pronunciation=>{
-  // Lyric rows are recreated whenever the three-line window advances.
-  // Attach to the currently rendered matching row(s), not only the stale
-  // element that originally started the asynchronous pronunciation request.
   if(!pronunciation||currentVideoId!==videoId||lyricLoadToken!==requestToken)return;
-  const targets=Array.from(el.lyricsView.children).filter(candidate=>candidate.dataset.lyricSource===line);
+  const targets=Number.isInteger(lineIndex)
+   ?Array.from(el.lyricsView.children).filter(candidate=>candidate.dataset.lyricIndex===String(lineIndex)&&candidate.dataset.lyricSource===line)
+   :[row].filter(candidate=>candidate?.isConnected&&candidate.dataset.lyricSource===line);
   targets.forEach(target=>{
    if(target.querySelector(".lyric-pronunciation"))return;
    const reading=document.createElement("span");reading.className="lyric-pronunciation";
@@ -1906,13 +1905,11 @@ function attachJapanesePronunciation(row,line,videoId,requestToken,contextBefore
   });
  };
  if(cached){append(cached);return;}
- // Kana-only lines need no dictionary or network request (e.g. ヒロイン).
  if(!/[一-龯々〆ヵヶ]/u.test(String(line||""))){
   const direct=convertJapaneseLyricLine(null,line);
   if(direct){saveJapanesePronunciation(line,direct,videoId);append(direct);return;}
  }
  const task=requestJapaneseTokensWithRetry(line,contextBefore,contextAfter).then(tokens=>{
-  // Cache valid work even if the lyric row was replaced while the worker ran.
   if(currentVideoId!==videoId||lyricLoadToken!==requestToken)return;
   const pronunciation=convertJapaneseLyricLine({tokenize:()=>tokens},line);if(!pronunciation)return;
   saveJapanesePronunciation(line,pronunciation,videoId);
@@ -1943,10 +1940,10 @@ function renderLyrics(){
   el.lyricsView.replaceChildren();
   lyricRenderedLinesRef=null;
   if(lyricState.plain){
-   lyricState.plain.split(/\r?\n/).filter(Boolean).slice(0,100).forEach(text=>{
-    const row=document.createElement("div");row.className="lyric-line plain";row.dataset.lyricSource=text;
+   lyricState.plain.split(/\r?\n/).filter(Boolean).slice(0,100).forEach((text,lineIndex)=>{
+    const row=document.createElement("div");row.className="lyric-line plain";row.dataset.lyricIndex=String(lineIndex);row.dataset.lyricSource=text;
     row.textContent=text;el.lyricsView.append(row);
-    if(hasJapaneseText(text,currentLyricsTrack?.title||""))attachJapanesePronunciation(row,text,currentVideoId,lyricLoadToken);
+    if(hasJapaneseText(text,currentLyricsTrack?.title||""))attachJapanesePronunciation(row,text,currentVideoId,lyricLoadToken,"","",lineIndex);
    });
    el.lyricsStatus.textContent="일반 가사 · 실시간 싱크 미지원";
    el.lyricsStatus.hidden=false;
@@ -1978,18 +1975,32 @@ function renderLyrics(){
   lyricFlowAudit.renderedRequests.push(lyricLoadToken);
   recordLyricFlow("first_lyrics_rendered_for_request",{requestId:lyricLoadToken,firstLineTime:finiteTimestampSeconds(lyricState.lines[0]?.time),currentLineIndex:index,timelineReady,playerTime:Number(current)||0});
  }
- el.lyricsView.replaceChildren();
  const {start,end}=getLyricRenderWindow(index,lyricState.lines.length);
+ const existingRows=new Map(Array.from(el.lyricsView.children).map(row=>[Number(row.dataset.lyricIndex),row]).filter(([lineIndex])=>Number.isInteger(lineIndex)));
+ const retainedRows=new Set();
  for(let i=start;i<end;i++){
-  const item=lyricState.lines[i],row=document.createElement("div");
+  const item=lyricState.lines[i];
+  let row=existingRows.get(i);
+  if(!row){
+   row=document.createElement("div");
+   row.dataset.lyricIndex=String(i);
+   row.dataset.lyricSource=item.text;
+   row.textContent=item.text;
+  }
+  retainedRows.add(row);
   const animateCurrent=i===index&&index>=0&&previousIndex>=0&&index===previousIndex+1&&timelineReady&&observedDelta!==null&&observedDelta>=-0.05&&observedDelta<=0.35;
   row.className="lyric-line"+(i===index?" current":"")+(i<index?" past":"")+(animateCurrent?" entering":"");
   if(animateCurrent)row.style.setProperty("--lyric-transition-ms",getLyricTransitionDuration(index)+"ms");
-  row.dataset.lyricSource=item.text;
-  row.textContent=item.text;
+  else row.style.removeProperty("--lyric-transition-ms");
+  row.dataset.lyricIndex=String(i);
+  if(row.dataset.lyricSource!==item.text){
+   row.dataset.lyricSource=item.text;
+   row.textContent=item.text;
+  }
   el.lyricsView.append(row);
-  if(hasJapaneseText(item.text,currentLyricsTrack?.title||""))attachJapanesePronunciation(row,item.text,currentVideoId,lyricLoadToken,lyricState.lines[i-1]?.text||"",lyricState.lines[i+1]?.text||"");
+  if(hasJapaneseText(item.text,currentLyricsTrack?.title||""))attachJapanesePronunciation(row,item.text,currentVideoId,lyricLoadToken,lyricState.lines[i-1]?.text||"",lyricState.lines[i+1]?.text||"",i);
  }
+ for(const row of Array.from(el.lyricsView.children))if(!retainedRows.has(row))row.remove();
  lyricRenderedLinesRef=lyricState.lines;
  recordPlaybackAuditRender(index,current);
  recordLyricFlow("lyrics_rendered",{currentLineIndex:index,renderedLineCount:end-start});
