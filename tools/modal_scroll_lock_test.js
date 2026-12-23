@@ -4,6 +4,7 @@ const fs = require("node:fs");
 const css = fs.readFileSync("style.css", "utf8");
 const updater = fs.readFileSync("native-updater.js", "utf8");
 const app = fs.readFileSync("app.js", "utf8");
+const html = fs.readFileSync("index.html", "utf8");
 assert.match(css, /html:has\(dialog\[open\]\)/, "open dialogs must lock document scrolling");
 assert.match(css, /body:has\(dialog\[open\]\)/, "open dialogs must lock body scrolling");
 assert.match(css, /overscroll-behavior:none!important/, "background scroll chaining must be disabled");
@@ -12,5 +13,13 @@ assert.match(updater, /dialog\.showModal\(\)/, "update prompt must use the modal
 assert.match(updater, /completionDialog\.showModal\(\)/, "completion notice must use the modal top layer");
 assert.match(app, /settingsDialog\.showModal\(\)/, "settings prompt must use the modal top layer");
 assert.match(app, /apiGuideDialog\.showModal\(\)/, "settings guide must use the modal top layer");
+assert.match(html, /<dialog[^>]*id="apiGuideDialog">[\\s\\S]*?<div class="api-guide-drag-handle"/, "API guide must expose a dedicated drag handle");
+assert.match(css, /\.api-guide-drag-handle[^}]*touch-action:none/, "drag handle must own touch gestures without blocking content scrolling");
+assert.match(app, /apiGuideDragHandle\.addEventListener\("pointerdown"/, "API guide drag must capture pointer start");
+assert.match(app, /apiGuideDragHandle\.addEventListener\("pointermove"/, "API guide drag must track downward movement");
+assert.match(app, /apiGuideDragHandle\.addEventListener\("pointerup"/, "API guide drag must finish on pointer release");
+assert.match(app, /apiGuideDragHandle\.addEventListener\("pointercancel"/, "API guide drag must recover from cancelled gestures");
+assert.match(app, /distance>=90\|\|\(distance>=38&&velocity>=0\.7\)/, "API guide must close on deliberate downward swipe");
+
 assert.match(app, /playlistEl\.searchDialog\.showModal\(\)/, "playlist search dialog must use the modal top layer");
 console.log("Modal scroll-lock regression checks passed.");
