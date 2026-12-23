@@ -25,8 +25,8 @@ import androidx.core.content.ContextCompat;
 import com.getcapacitor.BridgeActivity;
 
 /**
- * Blocks the Music UI until notification and APK-install permissions are ready.
- * Android owns both permission decisions; Music only requests or opens the relevant settings.
+ * Requests Android notification permission once on first launch.
+ * Notifications are optional; denying them never blocks Music playback or other app features.
  */
 public class MainActivity extends BridgeActivity {
     private static final int REQUEST_POST_NOTIFICATIONS = 19401;
@@ -36,6 +36,7 @@ public class MainActivity extends BridgeActivity {
     private boolean notificationRequestInFlight = false;
     private boolean permissionDialogShowing = false;
     private boolean permissionGateComplete = false;
+    private boolean updateTopicSubscribed = false;
     private FrameLayout permissionBlocker;
 
     @Override
@@ -175,10 +176,13 @@ public class MainActivity extends BridgeActivity {
     private void subscribeToMusicUpdateNotifications() {
         // Never subscribe while notifications are disabled. onResume retries this
         // after the user explicitly enables notifications in Android Settings.
-        if (!areAppNotificationsAllowed() || FirebaseApp.getApps(this).isEmpty()) return;
+        if (!areAppNotificationsAllowed() || updateTopicSubscribed
+                || FirebaseApp.getApps(this).isEmpty()) return;
         FirebaseMessaging.getInstance().subscribeToTopic("music-updates")
                 .addOnCompleteListener(task -> {
-                    if (!task.isSuccessful()) {
+                    if (task.isSuccessful()) {
+                        updateTopicSubscribed = true;
+                    } else {
                         android.util.Log.w("MusicPush", "Could not subscribe to update notifications");
                     }
                 });
