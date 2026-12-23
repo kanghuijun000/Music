@@ -3627,6 +3627,7 @@ el.settingsButton.addEventListener("click",()=>{setSettingsTab("connection");ope
  }
  document.getElementById("connectionSettingsTabButton")?.addEventListener("click",()=>setSettingsTab("connection"));
  document.getElementById("systemSettingsTabButton")?.addEventListener("click",()=>setSettingsTab("system"));
+// The API guide has its own touch-safe downward drag handle.
 const apiGuideDialog=document.getElementById("apiGuideDialog");
 const apiGuideDragHandle=apiGuideDialog.querySelector(".api-guide-drag-handle");
 let apiGuideDragStartY=0,apiGuideDragStartTime=0,apiGuideDragging=false;
