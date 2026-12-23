@@ -15,11 +15,13 @@ assert.match(app, /settingsDialog\.showModal\(\)/, "settings prompt must use the
 assert.match(app, /apiGuideDialog\.showModal\(\)/, "settings guide must use the modal top layer");
 assert.ok(html.includes('<dialog class="settings-dialog api-guide-dialog" id="apiGuideDialog">'), "API guide dialog must remain present");
 assert.ok(!html.includes("api-guide-drag-handle"), "API guide must not contain swipe-to-dismiss handle");
-assert.match(html, /<div class="api-guide-scroll-content">[\\s\\S]*api-guide-steps[\\s\\S]*<\\/div>\\s*<\\/dialog>/, "API guide instructions must be inside a dedicated scroll container");
-assert.match(html, /<button class="icon-button close-button" aria-label="닫기">×<\\/button>/, "API guide must retain its explicit X close button");
-assert.match(css, /\\.api-guide-scroll-content[\\s\\S]*?overflow-y:auto[\\s\\S]*?touch-action:pan-y/, "API guide content must support native vertical touch scrolling");
-assert.match(css, /\\.api-guide-dialog[\\s\\S]*?overflow:hidden/, "API guide dialog must keep the close header fixed while content scrolls");
-assert.doesNotMatch(app, /apiGuideDragHandle|finishApiGuideDrag|apiGuideDialog\\.style\\.transform/, "API guide must not implement swipe-to-dismiss");
+assert.match(html, /<div class="api-guide-scroll-content">[\s\S]*api-guide-steps[\s\S]*<\/div>\s*<\/dialog>/, "API guide instructions must be inside a dedicated scroll container");
+assert.match(html, /<button class="icon-button close-button" aria-label="닫기">×<\/button>/, "API guide must retain its explicit X close button");
+assert.match(css, /\.api-guide-scroll-content[\s\S]*?overflow-y:auto[\s\S]*?touch-action:pan-y/, "API guide content must support native vertical touch scrolling");
+assert.match(css, /\.api-guide-dialog\[open\]\{\s*display:flex/, "API guide must use a flex layout when opened");
+assert.match(css, /\.api-guide-dialog>\.dialog-close-row\{flex:0 0 auto/, "API guide close button row must remain fixed above the scroll area");
+assert.match(css, /\.api-guide-dialog\[open\][\s\S]*?overflow:hidden/, "API guide dialog must keep the close header fixed while content scrolls");
+assert.doesNotMatch(app, /apiGuideDragHandle|finishApiGuideDrag|apiGuideDialog\.style\.transform/, "API guide must not implement swipe-to-dismiss");
 
 
 assert.match(app, /playlistEl\.searchDialog\.showModal\(\)/, "playlist search dialog must use the modal top layer");
