@@ -423,18 +423,11 @@ public class MusicUpdaterPlugin extends Plugin {
                 return;
             }
             DownloadManager manager = (DownloadManager) getContext().getSystemService(Context.DOWNLOAD_SERVICE);
-            boolean notificationsAllowed = Build.VERSION.SDK_INT < 33
-                    || (androidx.core.content.ContextCompat.checkSelfPermission(
-                            getContext(), android.Manifest.permission.POST_NOTIFICATIONS)
-                    == android.content.pm.PackageManager.PERMISSION_GRANTED
-                    && androidx.core.app.NotificationManagerCompat.from(getContext()).areNotificationsEnabled());
             DownloadManager.Request request = new DownloadManager.Request(uri)
                     .setTitle("Music 업데이트")
                     .setDescription("최신 Music 앱을 다운로드하고 있습니다.")
                     .setMimeType("application/vnd.android.package-archive")
-                    .setNotificationVisibility(notificationsAllowed
-                            ? DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED
-                            : DownloadManager.Request.VISIBILITY_HIDDEN)
+                    .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
                     .setDestinationInExternalFilesDir(getContext(), Environment.DIRECTORY_DOWNLOADS, APK_NAME)
                     .setAllowedOverMetered(true)
                     .setAllowedOverRoaming(false);
