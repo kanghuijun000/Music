@@ -961,3 +961,8 @@ html[data-theme="light"] .playlist-search-dialog{
   html[data-theme="light"] .cover-art .lyrics-card{border-radius:19px}
 }
 
+
+/* API guide: dedicated touch-safe drag handle; guide content remains natively scrollable. */
+.api-guide-drag-handle{height:30px;margin:-8px 0 2px;display:flex;align-items:center;justify-content:center;touch-action:none;cursor:grab;user-select:none;-webkit-user-select:none;}
+.api-guide-drag-handle::before{content:"";display:block;width:42px;height:4px;border-radius:4px;background:#777780;opacity:.75;}
+.api-guide-drag-handle:active::before{background:var(--accent);opacity:1;}
