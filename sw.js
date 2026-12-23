@@ -1,4 +1,5 @@
 const CACHE_PREFIX="music-pwa-";
+// YouTube API 발급 안내 창의 드래그 제스처 수정 버전.
 const CACHE_VERSION="api-guide-drag-v194-20261224-1";
 const CACHE_NAME=CACHE_PREFIX+CACHE_VERSION;
 const APP_SHELL=[
