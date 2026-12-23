@@ -964,7 +964,7 @@ html[data-theme="light"] .playlist-search-dialog{
 
 
 /* API guide: fixed header and close button; the full instruction body scrolls vertically. */
-.api-guide-dialog{
+.api-guide-dialog[open]{
  display:flex;
  flex-direction:column;
  width:min(560px,calc(100% - 24px));
