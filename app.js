@@ -1982,6 +1982,8 @@ function renderLyrics(){
   }else {showLyricsMessage("동기화 가능한 가사가 없거나, 가사 정보를 불러오지 못했어요.");lyricState.lastIndex=-3;}
   return;
  }
+ // Build the immutable lyric timeline while lyrics are first rendered, not at a later phrase boundary.
+ getLyricTimelineStarts(lyricState.lines);
  const timelineReady=contentTimelineReady;
  const current=timelineReady&&ytPlayer&&typeof ytPlayer.getCurrentTime==="function"?ytPlayer.getCurrentTime():0;
  const relativeTime=Number(current)-(Number(lyricOffsetSeconds)||0)+getVideoManualAdvanceSeconds(currentVideoId);
