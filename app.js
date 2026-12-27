@@ -3645,7 +3645,11 @@ apiGuideDialog.addEventListener("click",event=>{if(event.target===apiGuideDialog
 document.getElementById("settingsCloseButton")?.addEventListener("click",()=>el.settingsDialog.close());
 el.apiKeyInput.addEventListener("input",()=>{if(el.apiKeyInput.value.trim())setApiKeyError("");});
 el.saveKeyButton.addEventListener("click",()=>{const value=el.apiKeyInput.value.trim();if(!value){setApiKeyError("API 키를 입력해 주세요.");el.apiKeyInput.focus();return;}if(!/^AIza[\w-]{20,}$/.test(value)){setApiKeyError("잘못된 API 키입니다.");el.apiKeyInput.focus();return;}apiKey=value;localStorage.setItem(STORAGE_KEY,apiKey);setApiKeyError("");updateConnectionStatus();el.settingsDialog.close();});
-el.removeKeyButton.addEventListener("click",()=>{apiKey="";localStorage.removeItem(STORAGE_KEY);el.apiKeyInput.value="";updateConnectionStatus();el.settingsDialog.close();showToast("저장된 API 키를 삭제했어요.");});
+const apiKeyDeleteDialog=document.getElementById("apiKeyDeleteDialog");
+el.removeKeyButton.addEventListener("click",()=>{if(apiKeyDeleteDialog&&!apiKeyDeleteDialog.open)apiKeyDeleteDialog.showModal();});
+document.getElementById("cancelApiKeyDeleteButton")?.addEventListener("click",()=>apiKeyDeleteDialog?.close());
+document.getElementById("confirmApiKeyDeleteButton")?.addEventListener("click",()=>{apiKeyDeleteDialog?.close();apiKey="";localStorage.removeItem(STORAGE_KEY);el.apiKeyInput.value="";updateConnectionStatus();el.settingsDialog.close();showToast("저장된 API 키를 삭제했어요.");});
+apiKeyDeleteDialog?.addEventListener("click",event=>{if(event.target===apiKeyDeleteDialog)apiKeyDeleteDialog.close();});
 el.settingsDialog.addEventListener("click",event=>{if(event.target===el.settingsDialog)el.settingsDialog.close();});
 el.developerModeToggle?.addEventListener("change",()=>setDeveloperMode(el.developerModeToggle.checked));
 el.themeDarkRadio?.addEventListener("change",()=>{if(el.themeDarkRadio.checked)setTheme("dark");});
