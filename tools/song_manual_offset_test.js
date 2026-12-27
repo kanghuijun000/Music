@@ -60,8 +60,12 @@ let persisted = JSON.parse(storage.get(context.SONG_LYRIC_MANUAL_OFFSETS_KEY));
 assert.equal(persisted[keyB], -0.42,
   "manual correction must be persisted under the current video ID");
 assert.equal(context.getSongManualLyricOffsetSeconds("test-video-b"), -0.42);
+currentVideoId = "test-video-a";
+currentVideoMetadata = { id: currentVideoId, title: "Test Song", channelTitle: "Test Artist" };
 assert.equal(context.getSongManualLyricOffsetSeconds("test-video-a"), 0.275,
-  "saving another upload's correction must not overwrite the first video's value");
+  "switching back to the first upload must restore its independently saved correction");
+currentVideoId = "test-video-b";
+currentVideoMetadata = { id: currentVideoId, title: "Test Song (Official Audio)", channelTitle: "Test Artist - Topic" };
 
 context.el.manualLyricOffsetInput.value = "0";
 context.applySongManualLyricOffset();
