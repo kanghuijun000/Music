@@ -69,6 +69,12 @@
 </div>
 
 </dialog>
+<dialog class="playlist-create-dialog api-key-delete-dialog" id="apiKeyDeleteDialog" aria-labelledby="apiKeyDeleteTitle" aria-describedby="apiKeyDeleteDescription">
+<div class="dialog-close-row"><span class="section-kicker">API KEY</span></div>
+<h2 id="apiKeyDeleteTitle">저장된 API 키를 삭제할까요?</h2>
+<p id="apiKeyDeleteDescription">앱에 저장된 API 키가 삭제됩니다. 삭제하더라도 API 키 자체가 폐기되는 것은 아니며, 나중에 다시 입력하여 사용할 수 있습니다.</p>
+<div class="dialog-actions"><button type="button" class="text-button" id="cancelApiKeyDeleteButton">취소</button><button type="button" class="primary-button api-key-delete-confirm-button" id="confirmApiKeyDeleteButton">삭제</button></div>
+</dialog>
 <dialog class="settings-dialog api-guide-dialog" id="apiGuideDialog">
 <form method="dialog" class="dialog-close-row"><span class="section-kicker">쉬운 설명서</span><button class="icon-button close-button" aria-label="닫기">×</button></form>
 <div class="api-guide-scroll-content">
