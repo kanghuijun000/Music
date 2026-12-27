@@ -187,31 +187,60 @@ function getLyricPlayerTimeForLine(line,lines=null,index=-1,videoId=currentVideo
  const offset=getLyricTimelineOffsetSeconds(videoId),calibration=getVideoLyricAffineCalibration(videoId);
  return calibration?calibration.scale*(lineTime+offset)+calibration.offsetSeconds:lineTime+offset;
 }
+// Lyric line timestamps are immutable after a lines array is published.
+// Cache their effective word-anchored starts once per array, then use binary search
+// for every playback poll instead of re-filtering/sorting every line 20 times/second.
+const lyricTimelineStartsCache=new WeakMap();
+function getLyricTimelineStarts(lines=lyricState.lines){
+ if(!Array.isArray(lines)||!lines.length)return {starts:[],searchableCount:0,monotonic:true};
+ const cached=lyricTimelineStartsCache.get(lines);
+ if(cached)return cached;
+ const starts=new Array(lines.length);
+ let searchableCount=0,monotonic=true,previous=-Infinity;
+ for(let i=0;i<lines.length;i++){
+  const start=getLyricLineStartTime(lines[i],lines,i);
+  starts[i]=start;
+  if(!Number.isFinite(start))break;
+  if(i>0&&start<previous)monotonic=false;
+  previous=start;
+  searchableCount=i+1;
+ }
+ const result={starts,searchableCount,monotonic};
+ lyricTimelineStartsCache.set(lines,result);
+ return result;
+}
+function getLyricLineIndexAtTimelineTime(lyricTime,lines=lyricState.lines){
+ const time=Number(lyricTime);
+ if(!Number.isFinite(time))return -1;
+ const {starts,searchableCount,monotonic}=getLyricTimelineStarts(lines);
+ const target=time+LYRIC_TIMELINE_EPSILON_SECONDS;
+ if(!searchableCount)return -1;
+ if(!monotonic){
+  let index=-1;
+  for(let i=0;i<searchableCount;i++){
+   if(starts[i]<=target)index=i;
+   else break;
+  }
+  return index;
+ }
+ let low=0,high=searchableCount;
+ while(low<high){
+  const middle=(low+high)>>>1;
+  if(starts[middle]<=target)low=middle+1;
+  else high=middle;
+ }
+ return low-1;
+}
 function getLyricLineIndexAtPlayerTime(playerTime,videoId=currentVideoId){
  const time=Number(playerTime);
  const relativeTime=time-(Number(lyricOffsetSeconds)||0)+getVideoManualAdvanceSeconds(videoId);
  const lyricTime=getLyricTimelineTime(time,videoId);
  if(!Number.isFinite(relativeTime)||relativeTime<0||!Number.isFinite(lyricTime))return -1;
- let index=-1;
- for(let i=0;i<lyricState.lines.length;i++){
-  if(getLyricLineStartTime(lyricState.lines[i],lyricState.lines,i)<=lyricTime+LYRIC_TIMELINE_EPSILON_SECONDS)index=i;
-  else break;
- }
- return index;
+ return getLyricLineIndexAtTimelineTime(lyricTime,lyricState.lines);
 }
 
 let lyricPreviewRenderedToken=0;
 let lyricRenderedLinesRef=null;
-let lyricLastObservedPlayerTime=null;
-function getLyricTransitionDuration(index){
- const start=finiteTimestampSeconds(lyricState.lines[index]?.time),next=finiteTimestampSeconds(lyricState.lines[index+1]?.time);
- if(!Number.isFinite(start)||!Number.isFinite(next))return 180;
- const gap=next-start;
- if(gap<=0)return 110;
- // Match the visual hand-off to phrase spacing: quicker for rapid lines,
- // gently longer for sustained phrases, without delaying the lyric timestamp.
- return Math.round(Math.max(110,Math.min(260,gap*160)));
-}
 const lyricCache=new Map();
 // TrackID.dev: video-level track timestamps. Results are cached per YouTube video.
 const TRACK_ANALYSIS_CACHE_KEY="music_track_timing_v1";
@@ -1955,18 +1984,11 @@ function renderLyrics(){
  }
  const timelineReady=contentTimelineReady;
  const current=timelineReady&&ytPlayer&&typeof ytPlayer.getCurrentTime==="function"?ytPlayer.getCurrentTime():0;
- const previousObservedTime=lyricLastObservedPlayerTime;
- const previousIndex=lyricState.lastIndex;
- const observedDelta=Number.isFinite(Number(current))&&Number.isFinite(Number(previousObservedTime))?Number(current)-Number(previousObservedTime):null;
- lyricLastObservedPlayerTime=Number.isFinite(Number(current))?Number(current):null;
  const relativeTime=Number(current)-(Number(lyricOffsetSeconds)||0)+getVideoManualAdvanceSeconds(currentVideoId);
  const lyricTime=getLyricTimelineTime(current,currentVideoId);
  let index=-1;
  if(timelineReady&&Number.isFinite(relativeTime)&&relativeTime>=0&&Number.isFinite(lyricTime)){
-  for(let i=0;i<lyricState.lines.length;i++){
-   if(getLyricLineStartTime(lyricState.lines[i],lyricState.lines,i)<=lyricTime+LYRIC_TIMELINE_EPSILON_SECONDS)index=i;
-   else break;
-  }
+  index=getLyricLineIndexAtTimelineTime(lyricTime,lyricState.lines);
  }
  const wordIndex=-1;
  if(index===lyricState.lastIndex&&wordIndex===lyricState.lastWordIndex&&
@@ -1990,10 +2012,7 @@ function renderLyrics(){
    row.textContent=item.text;
   }
   retainedRows.add(row);orderedRows.push(row);
-  const animateCurrent=i===index&&index>=0&&previousIndex>=0&&index===previousIndex+1&&timelineReady&&observedDelta!==null&&observedDelta>=-0.05&&observedDelta<=0.35;
-  row.className="lyric-line"+(i===index?" current":"")+(i<index?" past":"")+(animateCurrent?" entering":"");
-  if(animateCurrent)row.style.setProperty("--lyric-transition-ms",getLyricTransitionDuration(index)+"ms");
-  else row.style.removeProperty("--lyric-transition-ms");
+  row.className="lyric-line"+(i===index?" current":"")+(i<index?" past":"");
   row.dataset.lyricIndex=String(i);
   if(row.dataset.lyricSource!==item.text){
    row.dataset.lyricSource=item.text;
