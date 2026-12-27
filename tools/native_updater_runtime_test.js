@@ -7,6 +7,7 @@ const vm = require("node:vm");
 const updaterSource = fs.readFileSync(path.join(__dirname, "..", "native-updater.js"), "utf8");
 assert.ok(updaterSource.includes("이전 다운로드 기록을 확인할 수 없어요. 업데이트 파일을 다시 받으면 설치를 계속할 수 있습니다."),"missing DownloadManager metadata must not be described as a missing APK file");
 assert.ok(!updaterSource.includes("저장된 업데이트 파일을 찾지 못했어요. 다시 다운로드할 수 있습니다."),"avoid falsely reporting that the saved APK file itself is missing");
+assert.ok(updaterSource.includes('actionNode.textContent="다시 다운로드"'),"keep the recovery action available when DownloadManager metadata is unavailable");
 const digest = "a".repeat(64);
 function release(version) {
   return {
