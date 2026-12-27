@@ -987,5 +987,7 @@ html[data-theme="light"] .playlist-search-dialog{
  .api-guide-dialog>.dialog-close-row{padding-bottom:8px;}
 }
 
-/* Immediately clear the former current-line emphasis when it becomes a past line. */
-.lyric-line.past{transition:none}
+/* Lyrics change state immediately; keep animation only outside the lyric display. */
+.lyric-line,
+.lyric-word{transition:none!important}
+.lyric-line.current.entering{animation:none!important;will-change:auto}
