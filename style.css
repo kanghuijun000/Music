@@ -36,8 +36,8 @@
 .lyric-line{width:100%;font-size:14px;line-height:1.55;font-weight:600;color:#737c8e;transition:color .2s,transform .2s,font-size .2s;overflow-wrap:anywhere}
 .lyric-line.past{color:#525b6c;font-size:12px;font-weight:500}
 .lyric-line.current{color:var(--accent);font-size:19px;font-weight:800;transform:scale(1.02);text-shadow:0 0 22px #b6f36a25}
-.lyric-line.current.entering{animation:lyric-line-enter var(--lyric-transition-ms,180ms) cubic-bezier(.22,.72,.24,1) both;will-change:transform,opacity}
-@keyframes lyric-line-enter{from{opacity:.58;transform:translateY(8px) scale(.99)}to{opacity:1;transform:translateY(0) scale(1.02)}}
+.lyric-line.current.entering{animation:lyric-line-enter var(--lyric-transition-ms,180ms) cubic-bezier(.22,.72,.24,1) both;will-change:transform}
+@keyframes lyric-line-enter{from{opacity:1;transform:scale(.99)}to{opacity:1;transform:scale(1.02)}}
 @media(prefers-reduced-motion:reduce){.lyric-line.current.entering{animation:none;will-change:auto}}
 .lyric-line.plain{color:#c3c8d4;font-size:13px;font-weight:500}
 .lyrics-view:has(.plain){justify-content:flex-start;overflow-y:auto;mask-image:none;gap:10px}
@@ -961,3 +961,43 @@ html[data-theme="light"] .playlist-search-dialog{
   html[data-theme="light"] .cover-art .lyrics-card{border-radius:19px}
 }
 
+
+
+/* API guide: fixed header and close button; the full instruction body scrolls vertically. */
+.api-guide-dialog[open]{
+ display:flex;
+ flex-direction:column;
+ width:min(560px,calc(100% - 24px));
+ max-height:calc(100dvh - 24px - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px));
+ overflow:hidden;
+ overscroll-behavior:contain;
+}
+.api-guide-dialog>.dialog-close-row{flex:0 0 auto;position:relative;z-index:2;padding-bottom:10px;}
+.api-guide-scroll-content{
+ flex:1 1 auto;
+ min-height:0;
+ overflow-x:hidden;
+ overflow-y:auto;
+ overscroll-behavior-y:contain;
+ -webkit-overflow-scrolling:touch;
+ touch-action:pan-y;
+}
+@media(max-width:560px){
+ .api-guide-dialog{max-height:calc(100dvh - 16px - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px));}
+ .api-guide-dialog>.dialog-close-row{padding-bottom:8px;}
+}
+
+/* Lyrics change state immediately; keep animation only outside the lyric display. */
+.lyric-line,
+.lyric-word{transition:none!important}
+.lyric-line.current.entering{animation:none!important;will-change:auto}
+
+/* Confirm before removing the locally stored YouTube API key. */
+.api-key-delete-dialog{max-width:440px}
+.api-key-delete-dialog .dialog-actions{margin-top:22px}
+.api-key-delete-confirm-button{background:#c83f55;color:#fff}
+.api-key-delete-confirm-button:hover{background:#dc5268}
+.api-key-delete-confirm-button:focus-visible,
+#cancelApiKeyDeleteButton:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+html[data-theme="light"] .api-key-delete-confirm-button{background:#c83f55;color:#fff}
+html[data-theme="light"] .api-key-delete-confirm-button:hover{background:#dc5268}

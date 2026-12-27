@@ -237,25 +237,15 @@ public class MusicUpdaterPlugin extends Plugin {
 
     @PluginMethod
     public void requestNotificationPermission(PluginCall call) {
-        if (Build.VERSION.SDK_INT < 33
-                || androidx.core.content.ContextCompat.checkSelfPermission(
+        // The system permission is requested once at first launch by MainActivity.
+        // This updater API only reads the current state; it must never prompt again.
+        boolean granted = Build.VERSION.SDK_INT < 33
+                || (androidx.core.content.ContextCompat.checkSelfPermission(
                         getContext(), android.Manifest.permission.POST_NOTIFICATIONS)
-                == android.content.pm.PackageManager.PERMISSION_GRANTED) {
-            JSObject result = new JSObject();
-            result.put("granted", true);
-            call.resolve(result);
-            return;
-        }
-        requestPermissionForAlias("notifications", call, "notificationPermissionCallback");
-    }
-
-    @PermissionCallback
-    private void notificationPermissionCallback(PluginCall call) {
+                == android.content.pm.PackageManager.PERMISSION_GRANTED
+                && androidx.core.app.NotificationManagerCompat.from(getContext()).areNotificationsEnabled());
         JSObject result = new JSObject();
-        result.put("granted", Build.VERSION.SDK_INT < 33
-                || androidx.core.content.ContextCompat.checkSelfPermission(
-                        getContext(), android.Manifest.permission.POST_NOTIFICATIONS)
-                == android.content.pm.PackageManager.PERMISSION_GRANTED);
+        result.put("granted", granted);
         call.resolve(result);
     }
 

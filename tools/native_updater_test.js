@@ -175,7 +175,7 @@ assert.ok(nativeSource.includes("KEY_INSTALL_SHA256"), "installer status must re
 assert.ok(nativeSource.includes('"permission_required"'), "unknown-source permission state must replace stale success state");
 assert.ok(nativeSource.includes("notificationChannelImportance"), "diagnostics must expose Android notification channel state");
 assert.ok(nativeSource.includes('@Permission(alias = "notifications"'), "notification permission must be declared through Capacitor's permission alias");
-assert.ok(nativeSource.includes('requestPermissionForAlias("notifications"'), "Android 13+ notification permission must be requested through Capacitor's permission flow");
+assert.ok(nativeSource.includes("only reads the current state"), "updater permission API must report permission state without prompting a second time");
 assert.ok(updaterSource.includes("native.requestNotificationPermission()"), "updater must request optional notification permission before background handoff");
 assert.ok(updaterSource.includes("installActionInProgress"), "permission prompts and app-resume callbacks must not start duplicate install actions");
 assert.ok(nativeSource.includes("notificationPermission"), "diagnostics must expose Android notification permission state");
@@ -203,7 +203,7 @@ assert.ok(workflowSource.includes("git/matching-refs/tags/v194."), "automatic re
 assert.ok(workflowSource.includes("fix/updater-device-diagnostics"), "the updater PR head branch must trigger CI validation on pushes");
 assert.ok(workflowSource.includes("ready_for_review"), "marking a draft PR ready must trigger the native CI workflow");
 assert.ok(workflowSource.includes("github.ref == 'refs/heads/fix/native-contextual-pronunciation-v194'"), "automatic release publication must be restricted to the native target branch");
-assert.ok(workflowSource.includes('if [[ "$GITHUB_EVENT_NAME" == "push" && "$GITHUB_REF" == "refs/heads/fix/native-contextual-pronunciation-v194" ]]; then'), "every native branch push must select the next patch release version");
+assert.ok(workflowSource.includes('if [[ "$GITHUB_EVENT_NAME" == "push" && ( "$GITHUB_REF" == "refs/heads/fix/native-contextual-pronunciation-v194" || "$GITHUB_REF" == "refs/heads/perf/lyric-render-v194.40" ) ]]; then'), "isolated lyric-render branch pushes must select the next patch release version");
 assert.ok(workflowSource.includes("version_name = os.environ.get(\"MUSIC_VERSION\", \"194\")"), "Android versionName must use the selected release version");
 assert.ok(workflowSource.includes("target_commitish: ${{ github.sha }}"), "automatically created release tags must point to the exact merged commit");
 assert.ok(!workflowSource.includes("MERGE_COMMIT_MESSAGE"), "release version selection must not depend on merge-message formatting");

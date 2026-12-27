@@ -187,31 +187,60 @@ function getLyricPlayerTimeForLine(line,lines=null,index=-1,videoId=currentVideo
  const offset=getLyricTimelineOffsetSeconds(videoId),calibration=getVideoLyricAffineCalibration(videoId);
  return calibration?calibration.scale*(lineTime+offset)+calibration.offsetSeconds:lineTime+offset;
 }
+// Lyric line timestamps are immutable after a lines array is published.
+// Cache their effective word-anchored starts once per array, then use binary search
+// for every playback poll instead of re-filtering/sorting every line 20 times/second.
+const lyricTimelineStartsCache=new WeakMap();
+function getLyricTimelineStarts(lines=lyricState.lines){
+ if(!Array.isArray(lines)||!lines.length)return {starts:[],searchableCount:0,monotonic:true};
+ const cached=lyricTimelineStartsCache.get(lines);
+ if(cached)return cached;
+ const starts=new Array(lines.length);
+ let searchableCount=0,monotonic=true,previous=-Infinity;
+ for(let i=0;i<lines.length;i++){
+  const start=getLyricLineStartTime(lines[i],lines,i);
+  starts[i]=start;
+  if(!Number.isFinite(start))break;
+  if(i>0&&start<previous)monotonic=false;
+  previous=start;
+  searchableCount=i+1;
+ }
+ const result={starts,searchableCount,monotonic};
+ lyricTimelineStartsCache.set(lines,result);
+ return result;
+}
+function getLyricLineIndexAtTimelineTime(lyricTime,lines=lyricState.lines){
+ const time=Number(lyricTime);
+ if(!Number.isFinite(time))return -1;
+ const {starts,searchableCount,monotonic}=getLyricTimelineStarts(lines);
+ const target=time+LYRIC_TIMELINE_EPSILON_SECONDS;
+ if(!searchableCount)return -1;
+ if(!monotonic){
+  let index=-1;
+  for(let i=0;i<searchableCount;i++){
+   if(starts[i]<=target)index=i;
+   else break;
+  }
+  return index;
+ }
+ let low=0,high=searchableCount;
+ while(low<high){
+  const middle=(low+high)>>>1;
+  if(starts[middle]<=target)low=middle+1;
+  else high=middle;
+ }
+ return low-1;
+}
 function getLyricLineIndexAtPlayerTime(playerTime,videoId=currentVideoId){
  const time=Number(playerTime);
  const relativeTime=time-(Number(lyricOffsetSeconds)||0)+getVideoManualAdvanceSeconds(videoId);
  const lyricTime=getLyricTimelineTime(time,videoId);
  if(!Number.isFinite(relativeTime)||relativeTime<0||!Number.isFinite(lyricTime))return -1;
- let index=-1;
- for(let i=0;i<lyricState.lines.length;i++){
-  if(getLyricLineStartTime(lyricState.lines[i],lyricState.lines,i)<=lyricTime+LYRIC_TIMELINE_EPSILON_SECONDS)index=i;
-  else break;
- }
- return index;
+ return getLyricLineIndexAtTimelineTime(lyricTime,lyricState.lines);
 }
 
 let lyricPreviewRenderedToken=0;
 let lyricRenderedLinesRef=null;
-let lyricLastObservedPlayerTime=null;
-function getLyricTransitionDuration(index){
- const start=finiteTimestampSeconds(lyricState.lines[index]?.time),next=finiteTimestampSeconds(lyricState.lines[index+1]?.time);
- if(!Number.isFinite(start)||!Number.isFinite(next))return 180;
- const gap=next-start;
- if(gap<=0)return 110;
- // Match the visual hand-off to phrase spacing: quicker for rapid lines,
- // gently longer for sustained phrases, without delaying the lyric timestamp.
- return Math.round(Math.max(110,Math.min(260,gap*160)));
-}
 const lyricCache=new Map();
 // TrackID.dev: video-level track timestamps. Results are cached per YouTube video.
 const TRACK_ANALYSIS_CACHE_KEY="music_track_timing_v1";
@@ -1229,13 +1258,15 @@ function setDeveloperMode(enabled){
 }
 function getSongManualOffsetIdentity(){
  if(!currentVideoMetadata)return null;
+ const videoId=String(currentVideoMetadata.id||"").trim();
+ if(!videoId||videoId!==String(currentVideoId||""))return null;
  const preferred=currentLyricsTrack?.title&&currentLyricsTrack?.artist?currentLyricsTrack:
   currentIdentifiedTrack?.title&&currentIdentifiedTrack?.artist?currentIdentifiedTrack:null;
  const identity=getLyricsIdentity(currentVideoMetadata,preferred);
  const title=String(identity?.title||"").trim(),artist=String(identity?.artist||"").trim();
  if(!title||!artist)return null;
- const version=String(identity?.versionKey||"").trim();
- return {title,artist,version,key:"song:"+trackText(title)+"|"+trackText(artist)+"|version:"+trackText(version)};
+ // Manual synchronization is specific to one YouTube upload, never to a song alias.
+ return {videoId,title,artist,key:"video:"+videoId};
 }
 function readSongManualOffsets(){
  try{
@@ -1257,7 +1288,7 @@ function renderSongManualOffsetControls(){
  el.manualLyricOffsetInput.disabled=!enabled||!identity;
  el.manualLyricOffsetApplyButton.disabled=!enabled||!identity;
  if(!enabled){el.manualLyricOffsetStatus.textContent="설정에서 개발자용 화면을 켜면 사용할 수 있습니다.";return;}
- if(!identity){el.manualLyricOffsetStatus.textContent="곡 제목과 아티스트를 확인한 뒤 사용할 수 있습니다.";return;}
+ if(!identity){el.manualLyricOffsetStatus.textContent="현재 YouTube 영상 정보를 확인한 뒤 사용할 수 있습니다.";return;}
  const value=Number(readSongManualOffsets()[identity.key])||0;
  el.manualLyricOffsetInput.value=String(value);
  el.manualLyricOffsetStatus.textContent=identity.title+" — "+identity.artist+" · 현재 보정 "+value.toFixed(3)+"초";
@@ -1287,7 +1318,7 @@ function applySongManualLyricOffset(){
   return;
  }
  renderSongManualOffsetControls();
- showToast(value===0?"이 곡의 수동 싱크 보정을 해제했습니다.":"이 곡의 수동 싱크 보정값을 저장했습니다.");
+ showToast(value===0?"이 영상의 수동 싱크 보정을 해제했습니다.":"이 영상의 수동 싱크 보정값을 저장했습니다.");
 }
 
 
@@ -1891,14 +1922,13 @@ function convertJapaneseLyricLine(tokenizer,line){
  if(!pronunciation||/[ぁ-ゖァ-ヺー一-龯々〆ヵヶ]/u.test(pronunciation))return null;
  return /[가-힣]/u.test(pronunciation)?pronunciation:null;
 }
-function attachJapanesePronunciation(row,line,videoId,requestToken,contextBefore="",contextAfter=""){
+function attachJapanesePronunciation(row,line,videoId,requestToken,contextBefore="",contextAfter="",lineIndex=null){
  const cached=getCachedJapanesePronunciation(line,videoId);
  const append=pronunciation=>{
-  // Lyric rows are recreated whenever the three-line window advances.
-  // Attach to the currently rendered matching row(s), not only the stale
-  // element that originally started the asynchronous pronunciation request.
   if(!pronunciation||currentVideoId!==videoId||lyricLoadToken!==requestToken)return;
-  const targets=Array.from(el.lyricsView.children).filter(candidate=>candidate.dataset.lyricSource===line);
+  const targets=Number.isInteger(lineIndex)
+   ?Array.from(el.lyricsView.children).filter(candidate=>candidate.dataset.lyricIndex===String(lineIndex)&&candidate.dataset.lyricSource===line)
+   :[row].filter(candidate=>candidate?.isConnected&&candidate.dataset.lyricSource===line);
   targets.forEach(target=>{
    if(target.querySelector(".lyric-pronunciation"))return;
    const reading=document.createElement("span");reading.className="lyric-pronunciation";
@@ -1906,13 +1936,11 @@ function attachJapanesePronunciation(row,line,videoId,requestToken,contextBefore
   });
  };
  if(cached){append(cached);return;}
- // Kana-only lines need no dictionary or network request (e.g. ヒロイン).
  if(!/[一-龯々〆ヵヶ]/u.test(String(line||""))){
   const direct=convertJapaneseLyricLine(null,line);
   if(direct){saveJapanesePronunciation(line,direct,videoId);append(direct);return;}
  }
  const task=requestJapaneseTokensWithRetry(line,contextBefore,contextAfter).then(tokens=>{
-  // Cache valid work even if the lyric row was replaced while the worker ran.
   if(currentVideoId!==videoId||lyricLoadToken!==requestToken)return;
   const pronunciation=convertJapaneseLyricLine({tokenize:()=>tokens},line);if(!pronunciation)return;
   saveJapanesePronunciation(line,pronunciation,videoId);
@@ -1943,10 +1971,10 @@ function renderLyrics(){
   el.lyricsView.replaceChildren();
   lyricRenderedLinesRef=null;
   if(lyricState.plain){
-   lyricState.plain.split(/\r?\n/).filter(Boolean).slice(0,100).forEach(text=>{
-    const row=document.createElement("div");row.className="lyric-line plain";row.dataset.lyricSource=text;
+   lyricState.plain.split(/\r?\n/).filter(Boolean).slice(0,100).forEach((text,lineIndex)=>{
+    const row=document.createElement("div");row.className="lyric-line plain";row.dataset.lyricIndex=String(lineIndex);row.dataset.lyricSource=text;
     row.textContent=text;el.lyricsView.append(row);
-    if(hasJapaneseText(text,currentLyricsTrack?.title||""))attachJapanesePronunciation(row,text,currentVideoId,lyricLoadToken);
+    if(hasJapaneseText(text,currentLyricsTrack?.title||""))attachJapanesePronunciation(row,text,currentVideoId,lyricLoadToken,"","",lineIndex);
    });
    el.lyricsStatus.textContent="일반 가사 · 실시간 싱크 미지원";
    el.lyricsStatus.hidden=false;
@@ -1954,20 +1982,15 @@ function renderLyrics(){
   }else {showLyricsMessage("동기화 가능한 가사가 없거나, 가사 정보를 불러오지 못했어요.");lyricState.lastIndex=-3;}
   return;
  }
+ // Build the immutable lyric timeline while lyrics are first rendered, not at a later phrase boundary.
+ getLyricTimelineStarts(lyricState.lines);
  const timelineReady=contentTimelineReady;
  const current=timelineReady&&ytPlayer&&typeof ytPlayer.getCurrentTime==="function"?ytPlayer.getCurrentTime():0;
- const previousObservedTime=lyricLastObservedPlayerTime;
- const previousIndex=lyricState.lastIndex;
- const observedDelta=Number.isFinite(Number(current))&&Number.isFinite(Number(previousObservedTime))?Number(current)-Number(previousObservedTime):null;
- lyricLastObservedPlayerTime=Number.isFinite(Number(current))?Number(current):null;
  const relativeTime=Number(current)-(Number(lyricOffsetSeconds)||0)+getVideoManualAdvanceSeconds(currentVideoId);
  const lyricTime=getLyricTimelineTime(current,currentVideoId);
  let index=-1;
  if(timelineReady&&Number.isFinite(relativeTime)&&relativeTime>=0&&Number.isFinite(lyricTime)){
-  for(let i=0;i<lyricState.lines.length;i++){
-   if(getLyricLineStartTime(lyricState.lines[i],lyricState.lines,i)<=lyricTime+LYRIC_TIMELINE_EPSILON_SECONDS)index=i;
-   else break;
-  }
+  index=getLyricLineIndexAtTimelineTime(lyricTime,lyricState.lines);
  }
  const wordIndex=-1;
  if(index===lyricState.lastIndex&&wordIndex===lyricState.lastWordIndex&&
@@ -1978,18 +2001,33 @@ function renderLyrics(){
   lyricFlowAudit.renderedRequests.push(lyricLoadToken);
   recordLyricFlow("first_lyrics_rendered_for_request",{requestId:lyricLoadToken,firstLineTime:finiteTimestampSeconds(lyricState.lines[0]?.time),currentLineIndex:index,timelineReady,playerTime:Number(current)||0});
  }
- el.lyricsView.replaceChildren();
  const {start,end}=getLyricRenderWindow(index,lyricState.lines.length);
+ const existingRows=new Map(Array.from(el.lyricsView.children).map(row=>[Number(row.dataset.lyricIndex),row]).filter(([lineIndex])=>Number.isInteger(lineIndex)));
+ const retainedRows=new Set(),orderedRows=[],pronunciationRequests=[];
  for(let i=start;i<end;i++){
-  const item=lyricState.lines[i],row=document.createElement("div");
-  const animateCurrent=i===index&&index>=0&&previousIndex>=0&&index===previousIndex+1&&timelineReady&&observedDelta!==null&&observedDelta>=-0.05&&observedDelta<=0.35;
-  row.className="lyric-line"+(i===index?" current":"")+(i<index?" past":"")+(animateCurrent?" entering":"");
-  if(animateCurrent)row.style.setProperty("--lyric-transition-ms",getLyricTransitionDuration(index)+"ms");
-  row.dataset.lyricSource=item.text;
-  row.textContent=item.text;
-  el.lyricsView.append(row);
-  if(hasJapaneseText(item.text,currentLyricsTrack?.title||""))attachJapanesePronunciation(row,item.text,currentVideoId,lyricLoadToken,lyricState.lines[i-1]?.text||"",lyricState.lines[i+1]?.text||"");
+  const item=lyricState.lines[i];
+  let row=existingRows.get(i);
+  if(!row){
+   row=document.createElement("div");
+   row.dataset.lyricIndex=String(i);
+   row.dataset.lyricSource=item.text;
+   row.textContent=item.text;
+  }
+  retainedRows.add(row);orderedRows.push(row);
+  row.className="lyric-line"+(i===index?" current":"")+(i<index?" past":"");
+  row.dataset.lyricIndex=String(i);
+  if(row.dataset.lyricSource!==item.text){
+   row.dataset.lyricSource=item.text;
+   row.textContent=item.text;
+  }
+  if(hasJapaneseText(item.text,currentLyricsTrack?.title||""))pronunciationRequests.push({row,item,index:i});
  }
+ for(const row of Array.from(el.lyricsView.children))if(!retainedRows.has(row))row.remove();
+ orderedRows.forEach((row,position)=>{
+  const currentAtPosition=el.lyricsView.children[position]||null;
+  if(currentAtPosition!==row)el.lyricsView.insertBefore(row,currentAtPosition);
+ });
+ pronunciationRequests.forEach(({row,item,index:i})=>attachJapanesePronunciation(row,item.text,currentVideoId,lyricLoadToken,lyricState.lines[i-1]?.text||"",lyricState.lines[i+1]?.text||"",i));
  lyricRenderedLinesRef=lyricState.lines;
  recordPlaybackAuditRender(index,current);
  recordLyricFlow("lyrics_rendered",{currentLineIndex:index,renderedLineCount:end-start});
@@ -3612,6 +3650,7 @@ el.settingsButton.addEventListener("click",()=>{setSettingsTab("connection");ope
  }
  document.getElementById("connectionSettingsTabButton")?.addEventListener("click",()=>setSettingsTab("connection"));
  document.getElementById("systemSettingsTabButton")?.addEventListener("click",()=>setSettingsTab("system"));
+// The API guide has its own touch-safe downward drag handle.
 const apiGuideDialog=document.getElementById("apiGuideDialog");
 document.getElementById("apiGuideOpenButton").addEventListener("click",()=>apiGuideDialog.showModal());
 document.getElementById("copyApiOriginButton").addEventListener("click",async()=>{
@@ -3627,7 +3666,11 @@ apiGuideDialog.addEventListener("click",event=>{if(event.target===apiGuideDialog
 document.getElementById("settingsCloseButton")?.addEventListener("click",()=>el.settingsDialog.close());
 el.apiKeyInput.addEventListener("input",()=>{if(el.apiKeyInput.value.trim())setApiKeyError("");});
 el.saveKeyButton.addEventListener("click",()=>{const value=el.apiKeyInput.value.trim();if(!value){setApiKeyError("API 키를 입력해 주세요.");el.apiKeyInput.focus();return;}if(!/^AIza[\w-]{20,}$/.test(value)){setApiKeyError("잘못된 API 키입니다.");el.apiKeyInput.focus();return;}apiKey=value;localStorage.setItem(STORAGE_KEY,apiKey);setApiKeyError("");updateConnectionStatus();el.settingsDialog.close();});
-el.removeKeyButton.addEventListener("click",()=>{apiKey="";localStorage.removeItem(STORAGE_KEY);el.apiKeyInput.value="";updateConnectionStatus();el.settingsDialog.close();showToast("저장된 API 키를 삭제했어요.");});
+const apiKeyDeleteDialog=document.getElementById("apiKeyDeleteDialog");
+el.removeKeyButton.addEventListener("click",()=>{if(apiKeyDeleteDialog&&!apiKeyDeleteDialog.open)apiKeyDeleteDialog.showModal();});
+document.getElementById("cancelApiKeyDeleteButton")?.addEventListener("click",()=>apiKeyDeleteDialog?.close());
+document.getElementById("confirmApiKeyDeleteButton")?.addEventListener("click",()=>{apiKeyDeleteDialog?.close();apiKey="";localStorage.removeItem(STORAGE_KEY);el.apiKeyInput.value="";updateConnectionStatus();el.settingsDialog.close();showToast("저장된 API 키를 삭제했어요.");});
+apiKeyDeleteDialog?.addEventListener("click",event=>{if(event.target===apiKeyDeleteDialog)apiKeyDeleteDialog.close();});
 el.settingsDialog.addEventListener("click",event=>{if(event.target===el.settingsDialog)el.settingsDialog.close();});
 el.developerModeToggle?.addEventListener("change",()=>setDeveloperMode(el.developerModeToggle.checked));
 el.themeDarkRadio?.addEventListener("change",()=>{if(el.themeDarkRadio.checked)setTheme("dark");});

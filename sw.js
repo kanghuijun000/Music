@@ -1,12 +1,13 @@
 const CACHE_PREFIX="music-pwa-";
-const CACHE_VERSION="music-installed-version-display-v194-20261221-1";
+// YouTube API 발급 안내 창의 드래그 제스처 수정 버전.
+const CACHE_VERSION="api-guide-scroll-v194-20261224-1";
 const CACHE_NAME=CACHE_PREFIX+CACHE_VERSION;
 const APP_SHELL=[
  "./",
  "./index.html",
  "./install.html",
  "./style.css",
- "./app.js?v=music-affine-drift-v194-20261220-1",
+ "./app.js?v=api-guide-scroll-v194-20261224-1",
  "./native-updater.js",
  "./japanese-pronunciation-worker.js",
  "./vendor/kuromoji.js",
