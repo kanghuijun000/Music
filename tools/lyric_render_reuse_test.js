@@ -4,9 +4,8 @@ const fs=require("node:fs");
 const vm=require("node:vm");
 const source=fs.readFileSync("app.js","utf8");
 const css=fs.readFileSync("style.css","utf8");
-assert.match(css, /\.lyric-line\.current\.entering\{animation:lyric-line-enter[^}]*;will-change:transform\}/,"current-line entrance animation must not animate opacity");
-assert.match(css, /@keyframes lyric-line-enter\{from\{opacity:1;transform:scale\(\.99\)\}to\{opacity:1;transform:scale\(1\.02\)\}\}/,"current-line entrance animation must preserve opacity and avoid vertical movement");
-assert.match(css, /\.lyric-line\.past\{transition:none\}/,"former current line must lose emphasis immediately when it becomes past");
+assert.match(css, /\.lyric-line,\s*\.lyric-word\{transition:none!important\}/,"lyric rows and word highlights must change without transitions");
+assert.match(css, /\.lyric-line\.current\.entering\{animation:none!important;will-change:auto\}/,"current-line entrance animation must be disabled");
 function extractFunction(name){
  const start=source.indexOf("function "+name+"(");
  assert.ok(start>=0,"missing "+name);
