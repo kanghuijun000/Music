@@ -991,3 +991,13 @@ html[data-theme="light"] .playlist-search-dialog{
 .lyric-line,
 .lyric-word{transition:none!important}
 .lyric-line.current.entering{animation:none!important;will-change:auto}
+
+/* Confirm before removing the locally stored YouTube API key. */
+.api-key-delete-dialog{max-width:440px}
+.api-key-delete-dialog .dialog-actions{margin-top:22px}
+.api-key-delete-confirm-button{background:#c83f55;color:#fff}
+.api-key-delete-confirm-button:hover{background:#dc5268}
+.api-key-delete-confirm-button:focus-visible,
+#cancelApiKeyDeleteButton:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+html[data-theme="light"] .api-key-delete-confirm-button{background:#c83f55;color:#fff}
+html[data-theme="light"] .api-key-delete-confirm-button:hover{background:#dc5268}
