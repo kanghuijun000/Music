@@ -30,6 +30,7 @@ on:
       - 'tools/repeat_one_test.js'
       - 'tools/first_line_runtime_test.js'
       - 'tools/song_manual_offset_test.js'
+      - 'tools/lyric_render_reuse_test.js'
       - 'tools/lyric_audio_verify.py'
       - 'tools/lyric_audio_verify_test.py'
       - 'tools/native_updater_test.js'
