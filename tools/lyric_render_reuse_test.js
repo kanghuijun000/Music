@@ -56,6 +56,8 @@ const unsortedLines=[{time:0},{time:2},{time:1},{time:3}];
 assert.equal(context.getLyricLineIndexAtTimelineTime(1.5,unsortedLines),0,"non-monotonic timestamps must retain the legacy sequential boundary behavior");
 const invalidLines=[{time:0},{time:NaN},{time:2}];
 assert.equal(context.getLyricLineIndexAtTimelineTime(3,invalidLines),0,"an invalid timestamp must preserve the legacy stop-at-first-invalid behavior");
+context.lyricState.lines=sortedLines.map(line=>({...line}));
+timestampComputations=0;
 const rendererSource=extractFunction("renderLyrics");
 const timedRendererSource=rendererSource.slice(rendererSource.indexOf("const {start,end}"));
 assert.ok(!timedRendererSource.includes("replaceChildren"),"timed transitions must not clear and rebuild the entire lyric view");
