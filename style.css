@@ -986,3 +986,6 @@ html[data-theme="light"] .playlist-search-dialog{
  .api-guide-dialog{max-height:calc(100dvh - 16px - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px));}
  .api-guide-dialog>.dialog-close-row{padding-bottom:8px;}
 }
+
+/* Immediately clear the former current-line emphasis when it becomes a past line. */
+.lyric-line.past{transition:none}
