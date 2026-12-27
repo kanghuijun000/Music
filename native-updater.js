@@ -534,7 +534,7 @@
    }
    if(!saved?.hasDownload){
     activeDownloadId=null;progressNode.style.width="0%";
-    statusNode.textContent="저장된 업데이트 파일을 찾지 못했어요. 다시 다운로드할 수 있습니다.";
+    statusNode.textContent="이전 다운로드 기록을 확인할 수 없어요. 업데이트 파일을 다시 받으면 설치를 계속할 수 있습니다.";
     actionNode.textContent="다시 다운로드";actionNode.disabled=false;
    }
   }catch(error){
