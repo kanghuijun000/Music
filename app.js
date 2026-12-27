@@ -1229,13 +1229,15 @@ function setDeveloperMode(enabled){
 }
 function getSongManualOffsetIdentity(){
  if(!currentVideoMetadata)return null;
+ const videoId=String(currentVideoMetadata.id||"").trim();
+ if(!videoId||videoId!==String(currentVideoId||""))return null;
  const preferred=currentLyricsTrack?.title&&currentLyricsTrack?.artist?currentLyricsTrack:
   currentIdentifiedTrack?.title&&currentIdentifiedTrack?.artist?currentIdentifiedTrack:null;
  const identity=getLyricsIdentity(currentVideoMetadata,preferred);
  const title=String(identity?.title||"").trim(),artist=String(identity?.artist||"").trim();
  if(!title||!artist)return null;
- const version=String(identity?.versionKey||"").trim();
- return {title,artist,version,key:"song:"+trackText(title)+"|"+trackText(artist)+"|version:"+trackText(version)};
+ // Manual synchronization is specific to one YouTube upload, never to a song alias.
+ return {videoId,title,artist,key:"video:"+videoId};
 }
 function readSongManualOffsets(){
  try{
@@ -1257,7 +1259,7 @@ function renderSongManualOffsetControls(){
  el.manualLyricOffsetInput.disabled=!enabled||!identity;
  el.manualLyricOffsetApplyButton.disabled=!enabled||!identity;
  if(!enabled){el.manualLyricOffsetStatus.textContent="설정에서 개발자용 화면을 켜면 사용할 수 있습니다.";return;}
- if(!identity){el.manualLyricOffsetStatus.textContent="곡 제목과 아티스트를 확인한 뒤 사용할 수 있습니다.";return;}
+ if(!identity){el.manualLyricOffsetStatus.textContent="현재 YouTube 영상 정보를 확인한 뒤 사용할 수 있습니다.";return;}
  const value=Number(readSongManualOffsets()[identity.key])||0;
  el.manualLyricOffsetInput.value=String(value);
  el.manualLyricOffsetStatus.textContent=identity.title+" — "+identity.artist+" · 현재 보정 "+value.toFixed(3)+"초";
@@ -1287,7 +1289,7 @@ function applySongManualLyricOffset(){
   return;
  }
  renderSongManualOffsetControls();
- showToast(value===0?"이 곡의 수동 싱크 보정을 해제했습니다.":"이 곡의 수동 싱크 보정값을 저장했습니다.");
+ showToast(value===0?"이 영상의 수동 싱크 보정을 해제했습니다.":"이 영상의 수동 싱크 보정값을 저장했습니다.");
 }
 
 
